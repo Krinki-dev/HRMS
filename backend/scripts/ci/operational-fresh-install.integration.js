@@ -53,7 +53,7 @@ async function main() {
     }
 
     const parity = await assertPrismaCatalogParity(client, Prisma.dmmf.datamodel.models, 'public');
-    console.log(`[Operational fresh install] Catalog parity passed: models=${parity.modelCount}, fields=${parity.checkedFields}.`);
+    console.log(`[Operational fresh install] Catalog parity passed: models=${parity.modelCount}, fields=${parity.checkedFields}, relations=${parity.checkedRelations}.`);
     console.log(`[Operational fresh install] Prisma baseline + ${manifest.migrations.length} migrations applied; ${Prisma.dmmf.datamodel.models.length} Prisma models queried successfully.`);
   } finally {
     await client.end();
