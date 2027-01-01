@@ -173,3 +173,44 @@ test('RLS policy generation remains blocked until catalog and runtime evidence i
   assert.equal(inventory.prisma_relation_inventory.status, 'STATIC_PRISMA_RELATIONS_ONLY__POSTGRES_CATALOG_UNVERIFIED');
   assert.ok(inventory.prisma_relation_inventory.constraints.some((item) => /PostgreSQL FK existence/i.test(item)));
 });
+
+
+test('the explicit policy design matrix covers all 91 models without authorizing generation', () => {
+  assert.equal(inventory.policy_design.model_count, 91);
+  assert.equal(inventory.policy_design.models.length, 91);
+  assert.equal(new Set(inventory.policy_design.models.map((item) => item.model)).size, 91);
+  assert.equal(inventory.policy_design.policy_generation_allowed, false);
+  assert.equal(inventory.policy_generation_allowed, false);
+  for (const model of inventory.inherited_company_scoped) {
+    const policy = inventory.policy_design.models.find((item) => item.model === model);
+    assert.ok(policy, model + ' requires a policy design record');
+    assert.ok(policy.all_parent_guards.length > 0, model + ' requires explicit parent guards');
+    assert.ok(policy.all_parent_guards.every((guard) => guard.status !== 'MANUAL_REVIEW_REQUIRED'), model + ' has an unresolved parent path');
+  }
+  for (const model of inventory.retained_shared) {
+    const policy = inventory.policy_design.models.find((item) => item.model === model);
+    assert.equal(policy.status, 'PLATFORM_ONLY');
+  }
+});
+
+test('organization-integrity migration is ordered, preflights cross-company references and adds seven composite FKs', () => {
+  const name = '20270101130000_company_organization_reference_integrity.sql';
+  const index = migrationManifest.migrations.findIndex((item) => item.name === name);
+  assert.ok(index > 0, 'organization integrity migration must be registered');
+  assert.ok(migrationManifest.migrations[index - 1].name === '20270101120000_protected_runtime_role_identity.sql');
+  for (const constraint of [
+    'departments_parent_company_fk',
+    'employees_company_branch_fk',
+    'employees_company_department_fk',
+    'employees_company_designation_fk',
+    'employees_company_manager_fk',
+    'users_company_employee_fk',
+    'employee_onboarding_draft_company_employee_fk',
+  ]) {
+    assert.match(organizationMigration, new RegExp('ADD CONSTRAINT ' + constraint));
+  }
+  assert.match(organizationMigration, /BEGIN;/);
+  assert.match(organizationMigration, /COMMIT;/);
+  assert.match(organizationMigration, /DROP CONSTRAINT IF EXISTS/);
+  assert.match(organizationMigration, /IS DISTINCT FROM/);
+});
