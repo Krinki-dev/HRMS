@@ -222,3 +222,8 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Exact PR head `a14f66d16c0e25a583018ae313d20d50e60aec4f` has all four automatic CI workflows successful: Backend Tests #?; Frontend Build; Tenant PostgreSQL Baseline Generation; Tenant Migration PostgreSQL Integration. This head includes the Batch 226 Expense changes and later same-branch schema/manifest reconciliation. No failing or pending workflow was reported at this exact head.
 - GAP-0002 remains OPEN / P0. No model is promoted to VERIFIED. RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
 - Next in-scope candidates remain under GAP-0002; inspect the current schema and mounted paths before selecting the next scalar-reference model. Continue this GAP only; do not switch to GAP-0102.
+
+### CI checkpoint clarification for Batch 226
+
+- The four CI workflows were confirmed successful on code head `a14f66d16c0e25a583018ae313d20d50e60aec4f`: Backend Tests, Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration.
+- The subsequent documentation-only handover commits move PR #35 to `f5358d95b565f34692a33488b981431dff2d32bc`. Automatic workflows for this newer exact PR head are queued/in progress at the current checkpoint; do not treat the earlier green result as final-head certification.
