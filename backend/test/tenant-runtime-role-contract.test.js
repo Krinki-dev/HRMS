@@ -31,17 +31,17 @@ test('managed tenant runtime-role credential contract is consistent across Centr
     assert.match(migration, new RegExp('\\b' + field + '\\b'), 'upgrade migration is missing ' + field);
   }
 
-  assert.match(prisma, /runtime_role_status\\s+String\\s+@default\\("not_configured"\\)/);
+  assert.match(prisma, /runtime_role_status\s+String\s+@default\("not_configured"\)/);
   assert.match(prisma, /runtime_role_generation\s+Int\s+@default\(0\)/);
   assert.match(migration, /runtime_role_status_check/);
   assert.match(migration, /runtime_role_generation_check/);
-  assert.match(migration, /runtime_role_status IN \\('not_configured', 'pending', 'provisioning', 'ready', 'rotating', 'revoked', 'failed'\\)/);
+  assert.match(migration, /runtime_role_status IN \('not_configured', 'pending', 'provisioning', 'ready', 'rotating', 'revoked', 'failed'\)/);
   assert.match(migration, /runtime_role_generation >= 0/);
 
   const entry = manifest.migrations.find((item) => item.name === '20270101100000_tenant_runtime_role_credentials.sql');
   assert.ok(entry, 'runtime-role credential migration must be registered in Central manifest');
   assert.equal(entry.file, '20270101100000_tenant_runtime_role_credentials.sql');
-  assert.match(migration, /COMMENT ON COLUMN public\\.tenants\\.runtime_db_url_enc/);
+  assert.match(migration, /COMMENT ON COLUMN public\.tenants\.runtime_db_url_enc/);
 });
 
 test('managed runtime credentials remain separate from customer-managed database URLs', () => {
