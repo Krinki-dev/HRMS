@@ -58,7 +58,7 @@ test('Employee Shift Swap overrides enforce same-company Employee, Shift and req
     () => db.employee_shift_overrides.create({
       data: {
         company_id: companyA.id,
-        employee_id: employeeA.id,
+        employee_id: employeeA2.id,
         shift_id: shiftB.id,
         shift_date: new Date('2027-01-06T00:00:00.000Z'),
         shift_swap_request_id: request.id,
