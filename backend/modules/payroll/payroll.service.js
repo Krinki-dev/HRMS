@@ -1099,7 +1099,7 @@ const payrollService = {
     const s = await tx.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
     const assignedCount = await tx.employee_salaries.count({
-      where: { salary_structure_id: id, employee: { company_id: companyId } },
+      where: { company_id: companyId, salary_structure_id: id, employee: { company_id: companyId } },
     });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     const deleted = await tx.salary_structures.updateMany({
