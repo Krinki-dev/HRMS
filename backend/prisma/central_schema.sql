@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS tenants (
   runtime_role_provisioned_at TIMESTAMPTZ,
   runtime_role_rotated_at TIMESTAMPTZ,
   runtime_role_error_code TEXT,
+  runtime_role_lease_token UUID,
+  runtime_role_lease_expires_at TIMESTAMPTZ,
+  runtime_role_attempts INTEGER NOT NULL DEFAULT 0 CHECK (runtime_role_attempts >= 0 AND runtime_role_attempts <= 5),
   schema_name         TEXT,                                            -- for shared DB: schema name (e.g., 'tenant_abc')
   local_db_type       TEXT,                                            -- 'postgres' | 'mysql' | 'mssql'
   local_db_host       TEXT,                                            -- encrypted host
@@ -152,6 +155,10 @@ CREATE INDEX IF NOT EXISTS idx_tenants_storage_lifecycle
 CREATE INDEX IF NOT EXISTS tenants_runtime_role_status_idx
   ON public.tenants (runtime_role_status)
   WHERE runtime_role_status <> 'not_configured';
+
+CREATE INDEX IF NOT EXISTS tenants_runtime_role_lease_idx
+  ON public.tenants (runtime_role_status, runtime_role_lease_expires_at)
+  WHERE runtime_role_status IN ('pending', 'provisioning', 'failed');
 
 -- Immutable identity between this Central tenant and its operational companies.id.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_operational_company_id

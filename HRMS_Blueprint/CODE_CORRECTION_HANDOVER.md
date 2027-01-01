@@ -346,3 +346,13 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added source regression coverage for dedicated provisioning URL selection, no application-URL fallback, schema identifier validation and PostgreSQL-only URL enforcement.
 - No role was created, no grant or RLS policy was applied, no database migration was executed, and no production/customer database or infrastructure was accessed. No tests, builds, Prisma commands or CI workflows were manually run.
 - Next bounded correction: implement the isolated managed runtime-role provisioner and its lease/idempotency/rollback lifecycle, then connect registration activation to successful provisioning. GAP-0002 remains OPEN / P0.
+
+
+### Batch 234 — GAP-0002 dedicated-schema runtime-role provisioner (2027-01-01)
+
+- Added `backend/shared/utils/tenantRuntimeRoleProvisioner.js` for managed Standard Paid tenants allocated to an isolated PostgreSQL schema. It uses deterministic tenant-bound role names, cryptographically generated credentials, a tenant marker to prevent unsafe role-name reuse, and post-provision privilege checks.
+- Runtime roles are explicitly `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT`; they receive only database CONNECT, schema USAGE, table DML and sequence privileges in their assigned schema. Default privileges are set for the schema owner. Role memberships and ownership are rejected.
+- Added a five-minute Central lease and five-attempt ceiling, token-bound completion/failure transitions, encrypted runtime URL persistence, and idempotent recovery for a role carrying the exact HRMS tenant marker.
+- Added Central migration 24 and aligned `central.prisma` and `central_schema.sql`. Added pure helper contract tests; no tests/builds/Prisma commands/CI were run.
+- Shared-schema Free/Trial provisioning remains intentionally blocked until protected role-to-company mapping and complete Operational RLS exist. Customer-managed DBs and Enterprise dedicated DBs are untouched. The service is not yet wired to registration/background jobs, so no tenant is activated by this batch. No DB connection, role/grant execution, migration, production/customer data or infrastructure action occurred.
+- GAP-0002 remains OPEN / P0. Next: shared-schema RLS identity mapping and full policy coverage, then lifecycle orchestration/activation integration.
