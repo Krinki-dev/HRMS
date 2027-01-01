@@ -31,7 +31,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     data: { company_id: companyA.id, name: 'Company A Deletable Leave', code: 'A-DELETE' },
   });
   const policyVersionA = await db.leave_policy_versions.create({
-    data: { leave_type_id: leaveTypeA.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeA.name } },
+    data: { leave_type_id: leaveTypeA.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeA.name, code: leaveTypeA.code, is_paid: true, accrual_type: 'yearly', accrual_days: 12, accrual_from: 'joining', prorate_first_month: true, max_balance: null, carry_forward: false, max_carry_forward: null, encashable: false, min_days_per_app: 0.5, max_days_per_app: null, advance_notice_days: 0, allow_past_date: false, gap_between_apps_days: 0, half_day_allowed: true, document_required: 'never', document_after_days: null, gender_specific: 'all', min_service_months: 0, is_active: true } },
   });
   const policyVersionB = await db.leave_policy_versions.create({
     data: { leave_type_id: leaveTypeB.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeB.name } },
