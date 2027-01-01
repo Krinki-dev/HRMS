@@ -81,3 +81,13 @@ test('dedicated-schema runtime provisioning binds the database login to its tena
     'protected identity mapping must be bound before runtime credentials are marked ready'
   );
 });
+
+test('failed dedicated-role finalization deactivates its protected identity mapping before reporting failure', () => {
+  const provisioner = read('shared/utils/tenantRuntimeRoleProvisioner.js');
+  assert.match(provisioner, /deactivateTenantRuntimeRole\(cleanupClient/);
+  assert.match(provisioner, /error\.runtimeRoleCleanupCode/);
+  assert.ok(
+    provisioner.indexOf('await deactivateTenantRuntimeRole(cleanupClient') < provisioner.indexOf('runtime_role_status = \'failed\''),
+    'identity mapping cleanup must precede the Central failed-state transition'
+  );
+});

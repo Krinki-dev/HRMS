@@ -7,7 +7,7 @@ const { withPlatformAdminRLS } = require('./rlsContext');
 const { encrypt } = require('./encryption');
 const { assertSchemaName } = require('./tenantStorageConfig');
 const { resolveManagedTenantProvisioningUrl } = require('./tenantProvisioningConfig');
-const { bindTenantRuntimeRole } = require('./tenantRuntimeIdentity');
+const { bindTenantRuntimeRole, deactivateTenantRuntimeRole } = require('./tenantRuntimeIdentity');
 
 const MAX_ATTEMPTS = 5;
 const LEASE_SECONDS = 300;
@@ -261,7 +261,26 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
     }
     return { tenantId: tenant.id, roleName, generation: saved[0].runtime_role_generation, status: 'ready' };
   } catch (error) {
-    const safeCode = /^[A-Z0-9_]{1,80}$/.test(error.code || '') ? error.code : 'TENANT_RUNTIME_ROLE_PROVISIONING_FAILED';
+    // If identity binding succeeded but Central credential persistence or lease completion failed,
+    // disable the protected mapping before releasing the provisioning connection pool.
+    if (pool && tenant.operational_company_id) {
+      let cleanupClient;
+      try {
+        cleanupClient = await pool.connect();
+        await deactivateTenantRuntimeRole(cleanupClient, {
+          tenantId: tenant.id,
+          companyId: tenant.operational_company_id,
+          roleName: deriveRuntimeRoleName(tenant.id),
+        });
+      } catch (cleanupError) {
+        error.runtimeRoleCleanupCode = /^[A-Z0-9_]{1,80}$/.test(cleanupError.code || '')
+          ? cleanupError.code
+          : 'TENANT_RUNTIME_ROLE_CLEANUP_FAILED';
+      } finally {
+        if (cleanupClient) cleanupClient.release();
+      }
+    }
+    const safeCode = error.runtimeRoleCleanupCode || (/^[A-Z0-9_]{1,80}$/.test(error.code || '') ? error.code : 'TENANT_RUNTIME_ROLE_PROVISIONING_FAILED');
     await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
       UPDATE tenants
       SET runtime_role_status = 'failed',

@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   assertRuntimeIdentity,
+  deactivateTenantRuntimeRole,
 } = require('../shared/utils/tenantRuntimeIdentity');
 
 const identity = {
@@ -40,4 +41,15 @@ test('protected runtime identity mapping uses session_user and a non-caller-cont
   assert.match(sql, /REVOKE ALL ON TABLE hrms_security\.tenant_runtime_role_map FROM PUBLIC/);
   assert.doesNotMatch(sql, /current_setting\s*\(\s*'app\.current_tenant'/i);
   assert.doesNotMatch(sql, /CREATE POLICY|ENABLE ROW LEVEL SECURITY/i);
+});
+
+test('runtime identity deactivation is scoped to the exact role, tenant and company tuple', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => { calls.push({ sql, values }); return { rowCount: 1, rows: [{ role_name: identity.roleName }] }; } };
+  assert.equal(await deactivateTenantRuntimeRole(client, identity), true);
+  assert.match(calls[0].sql, /SET is_active = FALSE/);
+  assert.match(calls[0].sql, /WHERE role_name = \$1/);
+  assert.match(calls[0].sql, /tenant_id = \$2::uuid/);
+  assert.match(calls[0].sql, /company_id = \$3/);
+  assert.deepEqual(calls[0].values, [identity.roleName, identity.tenantId, identity.companyId]);
 });

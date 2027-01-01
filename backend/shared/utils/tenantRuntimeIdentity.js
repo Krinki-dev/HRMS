@@ -49,8 +49,28 @@ async function bindTenantRuntimeRole(client, identity) {
   return result.rows[0];
 }
 
+async function deactivateTenantRuntimeRole(client, identity) {
+  if (!client || typeof client.query !== 'function') {
+    const error = new Error('A privileged Operational provisioning client is required.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_PROVISIONER_REQUIRED';
+    throw error;
+  }
+  const { tenantId, companyId, roleName } = assertRuntimeIdentity(identity);
+  const result = await client.query(`
+    UPDATE hrms_security.tenant_runtime_role_map
+    SET is_active = FALSE, updated_at = NOW()
+    WHERE role_name = $1
+      AND tenant_id = $2::uuid
+      AND company_id = $3
+      AND is_active = TRUE
+    RETURNING role_name
+  `, [roleName, tenantId, companyId]);
+  return result.rowCount === 1;
+}
+
 module.exports = {
   RUNTIME_ROLE_PATTERN,
   assertRuntimeIdentity,
   bindTenantRuntimeRole,
+  deactivateTenantRuntimeRole,
 };

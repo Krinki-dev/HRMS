@@ -3478,3 +3478,10 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Classified pt_slabs, lwf_rules and portal_urls separately as global-reference candidates, and sync_conflict_logs/system_logs as retained shared-source records. No global-reference write access or retained-shared tenant access is authorized by this inventory.
 - Updated inventory source-contract tests for exclusive counts and logical-parent FK prerequisites. RLS remains NOT_ENABLED and policy generation remains blocked.
 - No tests/builds/Prisma commands/manual CI were run; no database, migration, role/grant, production/customer or infrastructure operation was performed.
+
+### Batch 241 — GAP-0002 runtime-role failure cleanup hardening (2027-01-01)
+
+- Added exact-tuple deactivation for protected runtime identity mappings: role name, Central tenant UUID and Operational company ID must all match before the mapping can be disabled.
+- Dedicated-schema provisioning now attempts to deactivate its protected mapping if identity binding succeeded but Central credential persistence or lease completion later fails. Cleanup failure is surfaced through a non-secret failure code in Central rather than silently discarded.
+- This prevents a failed finalization path from leaving an active session_user-to-company mapping behind. It does not revoke/drop the PostgreSQL role or replace complete rotation/revocation lifecycle work; runtime credentials remain fail-closed through Central status and mapping state.
+- Added source-contract coverage for exact-tuple deactivation and cleanup ordering. No tests/builds/Prisma/manual CI were run; no database connection, migration, role/grant, production/customer DB or infrastructure operation was performed.
