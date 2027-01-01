@@ -19,7 +19,7 @@ BEGIN
   IF invalid_count > 0 THEN
     RAISE EXCEPTION 'otp_store contains % records without a valid tenant/company namespace; manual review is required', invalid_count;
   END IF;
-END $$;
+END; $;
 
 DO $
 BEGIN
@@ -52,7 +52,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'otp_store explicit ownership does not match its legacy identifier namespace';
   END IF;
-END $$;
+END; $;
 
 ALTER TABLE otp_store
   ALTER COLUMN tenant_id SET NOT NULL,
@@ -72,6 +72,6 @@ BEGIN
     ALTER TABLE otp_store ADD CONSTRAINT otp_store_tenant_company_identifier_ck
       CHECK (identifier LIKE ('tenant:' || tenant_id || ':company:' || company_id || ':email:%'));
   END IF;
-END $$;
+END; $;
 
 COMMIT;
