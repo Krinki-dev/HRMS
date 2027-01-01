@@ -1,0 +1,56 @@
+'use strict';
+
+const RUNTIME_ROLE_PATTERN = /^hrms_rt_[a-f0-9]{32}$/;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function assertRuntimeIdentity({ tenantId, companyId, roleName }) {
+  if (!UUID_PATTERN.test(String(tenantId || ''))) {
+    const error = new Error('A valid Central tenant UUID is required.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_INVALID_TENANT';
+    throw error;
+  }
+  if (!UUID_PATTERN.test(String(companyId || ''))) {
+    const error = new Error('A valid Operational company UUID is required.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_INVALID_COMPANY';
+    throw error;
+  }
+  if (!RUNTIME_ROLE_PATTERN.test(String(roleName || ''))) {
+    const error = new Error('The runtime role name does not match the HRMS tenant role contract.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_INVALID_ROLE';
+    throw error;
+  }
+  return { tenantId: String(tenantId), companyId: String(companyId), roleName: String(roleName) };
+}
+
+async function bindTenantRuntimeRole(client, identity) {
+  if (!client || typeof client.query !== 'function') {
+    const error = new Error('A privileged Operational provisioning client is required.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_PROVISIONER_REQUIRED';
+    throw error;
+  }
+  const { tenantId, companyId, roleName } = assertRuntimeIdentity(identity);
+  const result = await client.query(`
+    INSERT INTO hrms_security.tenant_runtime_role_map
+      (role_name, tenant_id, company_id, is_active, created_at, updated_at)
+    VALUES ($1, $2::uuid, $3, TRUE, NOW(), NOW())
+    ON CONFLICT (role_name) DO UPDATE
+      SET is_active = TRUE,
+          updated_at = NOW()
+      WHERE hrms_security.tenant_runtime_role_map.tenant_id = EXCLUDED.tenant_id
+        AND hrms_security.tenant_runtime_role_map.company_id = EXCLUDED.company_id
+    RETURNING role_name, tenant_id, company_id, is_active
+  `, [roleName, tenantId, companyId]);
+
+  if (result.rowCount !== 1) {
+    const error = new Error('The runtime role is already bound to a different tenant or company.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT';
+    throw error;
+  }
+  return result.rows[0];
+}
+
+module.exports = {
+  RUNTIME_ROLE_PATTERN,
+  assertRuntimeIdentity,
+  bindTenantRuntimeRole,
+};

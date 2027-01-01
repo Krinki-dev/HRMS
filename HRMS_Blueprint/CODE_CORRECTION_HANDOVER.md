@@ -356,3 +356,12 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added Central migration 24 and aligned `central.prisma` and `central_schema.sql`. Added pure helper contract tests; no tests/builds/Prisma commands/CI were run.
 - Shared-schema Free/Trial provisioning remains intentionally blocked until protected role-to-company mapping and complete Operational RLS exist. Customer-managed DBs and Enterprise dedicated DBs are untouched. The service is not yet wired to registration/background jobs, so no tenant is activated by this batch. No DB connection, role/grant execution, migration, production/customer data or infrastructure action occurred.
 - GAP-0002 remains OPEN / P0. Next: shared-schema RLS identity mapping and full policy coverage, then lifecycle orchestration/activation integration.
+
+
+### Batch 235 — GAP-0002 protected runtime-role identity foundation (2027-01-01)
+
+- Added Operational migration `20270101120000_protected_runtime_role_identity.sql` with a protected `hrms_security.tenant_runtime_role_map` table binding each deterministic runtime login to one Central tenant UUID and one Operational company ID.
+- Added `hrms_security.current_runtime_company_id()` as a `STABLE SECURITY DEFINER` function keyed only by PostgreSQL `session_user`, with fixed search path. Runtime roles cannot read or modify the mapping table. The helper does not trust caller-settable tenant GUCs.
+- Added `tenantRuntimeIdentity.js` with strict tenant/company/role validation and idempotent binding. Conflicting mappings fail closed rather than being reassigned.
+- Registered Operational migration 28 and added source-level regression coverage. No RLS policies are enabled yet: direct-table-only RLS would leave inherited and child tables unprotected. No tests/builds/Prisma commands/CI or database migrations were run; no database role/grant or production/customer operation occurred.
+- GAP-0002 remains OPEN / P0. Next: complete all 91 model ownership paths, child-table derivation and worker/raw-SQL coverage, then apply complete RLS policy coverage and integrate shared-schema provisioning.
