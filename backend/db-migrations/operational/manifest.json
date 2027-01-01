@@ -112,6 +112,10 @@
     {
       "name": "20270101120000_protected_runtime_role_identity.sql",
       "file": "20270101120000_protected_runtime_role_identity.sql"
+    },
+    {
+      "name": "20270101130000_company_organization_reference_integrity.sql",
+      "file": "20270101130000_company_organization_reference_integrity.sql"
     }
   ]
 }
