@@ -71,6 +71,7 @@ test('OTP schema enforces direct company ownership and indexed tenant scope', ()
 test('OTP migration validates legacy namespaces and fails closed on orphaned companies', () => {
   assert.match(migration, /regexp_match\(/);
   assert.match(migration, /manual review is required/);
+  assert.match(migration, /pre-existing tenant\/company columns that conflict/);
   assert.match(migration, /LEFT JOIN companies c ON c\.id = o\.company_id/);
   assert.match(migration, /otp_store_company_fk/);
   assert.match(migration, /otp_store_tenant_company_identifier_ck/);
