@@ -31,3 +31,9 @@ The new credential field is deliberately separate from `db_url`. Existing `db_ur
 2. Implement a provisioning-only service using a dedicated administrative connection, with role name validation, transaction-safe grants, non-owner/non-BYPASSRLS guarantees and encrypted credential persistence.
 3. Only after provisioning tests pass, wire managed-cloud tenant resolution to the runtime credential and fail closed for a managed tenant whose role is not ready.
 4. Build and test the complete Operational RLS policy matrix before any RLS migration is eligible for deployment.
+
+## Follow-up correction
+
+- The first CI run failed only because two existing manifest tests still expected 22 Central migrations; actual manifest count was 23. The failing assertions were in `backend/test/migration-manifests.test.js` and `backend/test/migration-runner.test.js`.
+- Updated both counts to 23 and added `backend/test/tenant-runtime-role-contract.test.js` to assert field parity across Central Prisma, generated schema, fresh-install SQL, migration SQL and manifest registration, and to guard separation from customer-managed `db_url`.
+- Exact follow-up head: `2fce222581db799ab5241acb4ced5165e8d36569`. Four CI checks have started again; results are pending.
