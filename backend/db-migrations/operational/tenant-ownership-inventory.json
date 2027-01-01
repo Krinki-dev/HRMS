@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 239,
+  "batch": 245,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
@@ -126,7 +126,8 @@
     "Batch 237 source trace distinguishes tenant-derived dormant records, global-reference candidates, and retained shared dormant logs. These are evidence-backed provisional dispositions, not owner-approved domain changes or verified database constraints.",
     "Batch 237 does not authorize RLS policy generation: temp_auth_tokens/compoff_records still require verified parent FK/catalog and lifecycle disposition; pt_slabs/lwf_rules/portal_urls require explicit global-reference/write-boundary confirmation; sync_conflict_logs/system_logs remain excluded from tenant runtime access.",
     "Batch 239 reconciles the two scalar parent-key records as logical_parent_scoped, not Prisma-inherited: temp_auth_tokens.user_id and compoff_records.employee_id have no Prisma @relation. This is an ownership-category correction only; neither parent FK/catalog integrity nor policy eligibility is verified.",
-    "Global-reference candidates and retained shared-source records are separate inventory classes, not unlinked omissions. Global-reference tenant read access and all writes remain gated pending owner/domain confirmation; retained shared records remain unavailable to tenant runtime."
+    "Global-reference candidates and retained shared-source records are separate inventory classes, not unlinked omissions. Global-reference tenant read access and all writes remain gated pending owner/domain confirmation; retained shared records remain unavailable to tenant runtime.",
+    "Batch 245 reconciles all 30 Prisma-inherited models to a complete parent path ending at a direct company-scoped ancestor (31 relation edges). This is source-graph evidence only. PostgreSQL FK catalog parity, constraint validation/actions, and adversarial write-path integrity remain unverified; policy_generation_allowed remains false."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -190,5 +191,672 @@
       "isolation_requirement": "If retained, enforce employee ownership through a verified employee_id FK and derive company scope from employees.company_id; no company_id backfill or FK is introduced without orphan/cutover handling.",
       "action": "Keep unassessed for policy generation until dormant-table retention and legacy-row integrity are reconciled."
     }
+  },
+  "inherited_parent_integrity": {
+    "source_schema_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
+    "status": "PRISMA_RELATION_PATHS_RECONCILED__DATABASE_FK_CATALOG_UNVERIFIED",
+    "model_count": 30,
+    "relation_edge_count": 32,
+    "models": [
+      {
+        "model": "employee_documents",
+        "ownership_path": [
+          {
+            "model": "employee_documents",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_bank_accounts",
+        "ownership_path": [
+          {
+            "model": "employee_bank_accounts",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "password_resets",
+        "ownership_path": [
+          {
+            "model": "password_resets",
+            "parent": "users",
+            "relation": "user",
+            "child_fields": [
+              "user_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "users",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "token_blacklist",
+        "ownership_path": [
+          {
+            "model": "token_blacklist",
+            "parent": "users",
+            "relation": "user",
+            "child_fields": [
+              "user_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "users",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "attendance",
+        "ownership_path": [
+          {
+            "model": "attendance",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_transfers",
+        "ownership_path": [
+          {
+            "model": "employee_transfers",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_exits",
+        "ownership_path": [
+          {
+            "model": "employee_exits",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "exit_checklist_items",
+        "ownership_path": [
+          {
+            "model": "exit_checklist_items",
+            "parent": "employee_exits",
+            "relation": "exit",
+            "child_fields": [
+              "exit_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employee_exits",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "candidate_stage_history",
+        "ownership_path": [
+          {
+            "model": "candidate_stage_history",
+            "parent": "candidates",
+            "relation": "candidate",
+            "child_fields": [
+              "candidate_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "candidates",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "interviews",
+        "ownership_path": [
+          {
+            "model": "interviews",
+            "parent": "candidates",
+            "relation": "candidate",
+            "child_fields": [
+              "candidate_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "candidates",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "interview_feedback",
+        "ownership_path": [
+          {
+            "model": "interview_feedback",
+            "parent": "interviews",
+            "relation": "interview",
+            "child_fields": [
+              "interview_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "interviews",
+            "parent": "candidates",
+            "relation": "candidate",
+            "child_fields": [
+              "candidate_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "candidates",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "offers",
+        "ownership_path": [
+          {
+            "model": "offers",
+            "parent": "candidates",
+            "relation": "candidate",
+            "child_fields": [
+              "candidate_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "candidates",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "performance_goals",
+        "ownership_path": [
+          {
+            "model": "performance_goals",
+            "parent": "appraisal_cycles",
+            "relation": "cycle",
+            "child_fields": [
+              "cycle_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "appraisal_cycles",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "appraisals",
+        "ownership_path": [
+          {
+            "model": "appraisals",
+            "parent": "appraisal_cycles",
+            "relation": "cycle",
+            "child_fields": [
+              "cycle_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "appraisal_cycles",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "training_nominations",
+        "ownership_path": [
+          {
+            "model": "training_nominations",
+            "parent": "trainings",
+            "relation": "training",
+            "child_fields": [
+              "training_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "trainings",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "training_attendance",
+        "ownership_path": [
+          {
+            "model": "training_attendance",
+            "parent": "trainings",
+            "relation": "training",
+            "child_fields": [
+              "training_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "trainings",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "training_feedback",
+        "ownership_path": [
+          {
+            "model": "training_feedback",
+            "parent": "trainings",
+            "relation": "training",
+            "child_fields": [
+              "training_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "trainings",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "training_certificates",
+        "ownership_path": [
+          {
+            "model": "training_certificates",
+            "parent": "trainings",
+            "relation": "training",
+            "child_fields": [
+              "training_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "trainings",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "asset_allocations",
+        "ownership_path": [
+          {
+            "model": "asset_allocations",
+            "parent": "assets",
+            "relation": "asset",
+            "child_fields": [
+              "asset_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "assets",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "expense_items",
+        "ownership_path": [
+          {
+            "model": "expense_items",
+            "parent": "expense_claims",
+            "relation": "claim",
+            "child_fields": [
+              "claim_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "expense_claims",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "automation_logs",
+        "ownership_path": [
+          {
+            "model": "automation_logs",
+            "parent": "automation_tasks",
+            "relation": "task",
+            "child_fields": [
+              "task_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "automation_tasks",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "automation_screenshots",
+        "ownership_path": [
+          {
+            "model": "automation_screenshots",
+            "parent": "automation_tasks",
+            "relation": "task",
+            "child_fields": [
+              "task_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "automation_tasks",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "announcement_reads",
+        "ownership_path": [
+          {
+            "model": "announcement_reads",
+            "parent": "announcements",
+            "relation": "announcement",
+            "child_fields": [
+              "announcement_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "announcements",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "survey_questions",
+        "ownership_path": [
+          {
+            "model": "survey_questions",
+            "parent": "surveys",
+            "relation": "survey",
+            "child_fields": [
+              "survey_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "surveys",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "survey_responses",
+        "ownership_path": [
+          {
+            "model": "survey_responses",
+            "parent": "surveys",
+            "relation": "survey",
+            "child_fields": [
+              "survey_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "surveys",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_addresses",
+        "ownership_path": [
+          {
+            "model": "employee_addresses",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_education",
+        "ownership_path": [
+          {
+            "model": "employee_education",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_family",
+        "ownership_path": [
+          {
+            "model": "employee_family",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "employee_prev_employment",
+        "ownership_path": [
+          {
+            "model": "employee_prev_employment",
+            "parent": "employees",
+            "relation": "employee",
+            "child_fields": [
+              "employee_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "employees",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      },
+      {
+        "model": "leave_policy_versions",
+        "ownership_path": [
+          {
+            "model": "leave_policy_versions",
+            "parent": "leave_types",
+            "relation": "leave_type",
+            "child_fields": [
+              "leave_type_id"
+            ],
+            "parent_fields": [
+              "id"
+            ]
+          },
+          {
+            "model": "leave_types",
+            "via": null
+          }
+        ],
+        "predicate_contract": "Permit row only when the complete enforced parent-FK chain resolves to a direct company-scoped ancestor whose company_id equals hrms_security.current_runtime_company_id(); deny when any parent is absent, ambiguous, or outside that company."
+      }
+    ],
+    "constraints": [
+      "These paths are Prisma relation metadata only; they do not prove that deployed PostgreSQL constraints exist or match.",
+      "The listed relations are not universally tenant-composite: the child rows generally do not carry company_id and their Prisma relations use parent identifiers; RLS must follow the complete parent chain.",
+      "Do not generate or enable policies until catalog evidence confirms every FK column pair, target key, validation state, and delete/update action; verify every write path cannot create cross-company parent references.",
+      "Do not add company_id to inherited child models as a shortcut; any denormalization requires separately reconciled migration, backfill, write-path and composite-FK work.",
+      "Logical-parent-scoped temp_auth_tokens and compoff_records remain outside this graph and require separate catalog/lifecycle evidence."
+    ]
   }
 }
