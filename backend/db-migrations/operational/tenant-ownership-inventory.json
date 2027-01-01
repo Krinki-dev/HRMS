@@ -4,7 +4,7 @@
   "batch": 246,
   "source": {
     "path": "backend/prisma/schema.prisma",
-    "git_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
+    "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
     "model_count": 91
   },
   "counts": {
@@ -128,7 +128,8 @@
     "Batch 239 reconciles the two scalar parent-key records as logical_parent_scoped, not Prisma-inherited: temp_auth_tokens.user_id and compoff_records.employee_id have no Prisma @relation. This is an ownership-category correction only; neither parent FK/catalog integrity nor policy eligibility is verified.",
     "Global-reference candidates and retained shared-source records are separate inventory classes, not unlinked omissions. Global-reference tenant read access and all writes remain gated pending owner/domain confirmation; retained shared records remain unavailable to tenant runtime.",
     "Batch 245 reconciles all 30 Prisma-inherited models to a complete parent path ending at a direct company-scoped ancestor (31 relation edges). This is source-graph evidence only. PostgreSQL FK catalog parity, constraint validation/actions, and adversarial write-path integrity remain unverified; policy_generation_allowed remains false.",
-    "Batch 246 adds a complete static inventory of every declared Prisma relation edge, including ordered FK columns, declared actions, constraint names and company-scope classifications. It also records explicit logical-parent predicates for temp_auth_tokens and compoff_records. These remain Prisma-source declarations only; PostgreSQL catalog and runtime write-path verification are still required."
+    "Batch 246 adds a complete static inventory of every declared Prisma relation edge, including ordered FK columns, declared actions, constraint names and company-scope classifications. It also records explicit logical-parent predicates for temp_auth_tokens and compoff_records. These remain Prisma-source declarations only; PostgreSQL catalog and runtime write-path verification are still required.",
+    "Batch 246 corrects the relation parser to include named Prisma relations; the complete owning-side relation inventory now includes all 91 edges. Seven company-qualified organization/employee relations were corrected in Prisma and a registered idempotent migration was added. Five direct-to-direct relations remain under explicit consistency review, including the global-role exception. PostgreSQL catalog and write-path verification remain unverified."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -861,7 +862,7 @@
     ]
   },
   "prisma_relation_inventory": {
-    "source_schema_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
+    "source_schema_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
     "status": "STATIC_PRISMA_RELATIONS_ONLY__POSTGRES_CATALOG_UNVERIFIED",
     "relation_count": 91,
     "relations": [
@@ -906,18 +907,20 @@
         "relation": "parent",
         "parent": "departments",
         "child_fields": [
+          "company_id",
           "parent_id"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "departments_parent_company_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "designations",
@@ -960,72 +963,80 @@
         "relation": "branch",
         "parent": "branches",
         "child_fields": [
+          "company_id",
           "branch_id"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "employees_company_branch_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "employees",
         "relation": "department",
         "parent": "departments",
         "child_fields": [
+          "company_id",
           "department_id"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "employees_company_department_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "employees",
         "relation": "designation",
         "parent": "designations",
         "child_fields": [
+          "company_id",
           "designation_id"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "employees_company_designation_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "employees",
         "relation": "manager",
         "parent": "employees",
         "child_fields": [
+          "company_id",
           "reporting_to"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "employees_company_manager_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "employee_photo_consents",
@@ -1126,18 +1137,20 @@
         "relation": "employee",
         "parent": "employees",
         "child_fields": [
+          "company_id",
           "employee_id"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "users_company_employee_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "users",
@@ -2402,18 +2415,20 @@
         "relation": "employee",
         "parent": "employees",
         "child_fields": [
+          "company_id",
           "employee_id"
         ],
         "parent_fields": [
+          "company_id",
           "id"
         ],
         "on_delete": "Restrict",
         "on_update": "Cascade",
-        "constraint_name": null,
+        "constraint_name": "employee_onboarding_draft_company_employee_fk",
         "child_has_company_id": true,
         "parent_has_company_id": true,
-        "company_id_in_fk": false,
-        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
       },
       {
         "child": "shift_swap_requests",
@@ -2593,9 +2608,9 @@
       }
     ],
     "summary": {
-      "direct_to_direct_company_consistency_review": 12,
+      "direct_to_direct_company_consistency_review": 5,
       "inherited_child_parent_edges": 31,
-      "composite_company_key_relations": 37
+      "composite_company_key_relations": 44
     },
     "constraints": [
       "This inventory is parsed from Prisma relation declarations; it does not prove PostgreSQL FK existence, validation, deferrability, match type, or actual delete/update actions.",
@@ -2631,6 +2646,46 @@
     "constraints": [
       "Do not add a foreign key or Prisma relation until historical data, writer lifecycle, delete behavior and deployed catalog are verified.",
       "Do not enable tenant runtime access for either table while parent integrity remains unverified."
+    ]
+  },
+  "direct_company_fk_review": {
+    "status": "PARTIAL_SOURCE_CORRECTION__CATALOG_AND_SERVICE_VERIFICATION_PENDING",
+    "composite_fk_corrected": [
+      "departments.parent",
+      "employees.branch",
+      "employees.department",
+      "employees.designation",
+      "employees.manager",
+      "users.employee",
+      "employee_onboarding_draft.employee"
+    ],
+    "remaining": [
+      {
+        "relation": "users.role",
+        "reason": "roles.company_id is nullable for global system roles; a simple company-qualified FK would incorrectly reject approved global-role membership. Requires explicit global-vs-company role write/read boundary and database enforcement design."
+      },
+      {
+        "relation": "leave_encashments.payslip",
+        "reason": "Current pair binds the payslip to the same employee; verify the transitive company guarantee and actual FK catalog."
+      },
+      {
+        "relation": "payroll_publication_deliveries.payslip",
+        "reason": "Current payroll_run_id+payslip_id pair must be reconciled with both rows' company-qualified payroll-run FK paths and actual catalog."
+      },
+      {
+        "relation": "fnf_settlements.payslip",
+        "reason": "Current pair binds the payslip to the same employee; verify the transitive company guarantee and actual FK catalog."
+      },
+      {
+        "relation": "expense_claims.payslip",
+        "reason": "Current pair binds the payslip to the same employee; verify the transitive company guarantee and actual FK catalog."
+      }
+    ],
+    "migration": "20270101130000_company_organization_reference_integrity.sql",
+    "constraints": [
+      "Migration preflights existing references and fails closed on missing/cross-company organization or employee references.",
+      "This source migration has not been executed; deployed catalog state and data compatibility are unknown.",
+      "The users.role global-system-role exception remains deliberately unresolved and must not be converted to an unsafe composite FK."
     ]
   }
 }
