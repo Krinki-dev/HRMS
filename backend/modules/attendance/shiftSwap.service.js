@@ -16,6 +16,7 @@ function parseDate(value) {
 async function getAssignment(tx, companyId, employeeId, date) {
   return tx.employee_shifts.findFirst({
     where: {
+      company_id: companyId,
       employee_id: employeeId,
       effective_from: { lte: date },
       OR: [{ effective_to: null }, { effective_to: { gte: date } }],
@@ -199,8 +200,8 @@ const service = {
       throw new Error('SHIFT_CHANGED_SINCE_REQUEST');
     }
     await tx.employee_shift_overrides.createMany({ data: [
-      { employee_id: request.requester_employee_id, shift_id: request.target_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
-      { employee_id: request.target_employee_id, shift_id: request.requester_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
+      { company_id: companyId, employee_id: request.requester_employee_id, shift_id: request.target_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
+      { company_id: companyId, employee_id: request.target_employee_id, shift_id: request.requester_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
     ]});
     const changed = await tx.shift_swap_requests.updateMany({
       where: { id, company_id: companyId, status: 'pending_approval' },
