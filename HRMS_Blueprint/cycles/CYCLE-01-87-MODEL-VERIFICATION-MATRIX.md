@@ -17,8 +17,8 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 48 |
-| Inherited via Prisma relation | 34 |
+| Direct `company_id` | 50 |
+| Inherited via Prisma relation | 32 |
 | No direct company ID or Prisma relation | 9 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
@@ -77,8 +77,8 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `employee_shifts` | Inherited via Prisma relation | NEEDS_RECHECK | Shift assignment now locks the company-owned Shift `FOR SHARE` and active Employee parents `FOR SHARE`; Shift deletion locks the Shift `FOR UPDATE`; Employee soft-delete closes the current assignment. Attendance check-in/out, bulk marking, edits, Leave working-day and Payroll processing readers constrain related shifts to the authenticated company and exclude soft-deleted assignments. Prior restricted-role two-company corruption evidence remains historical; full route/writer/catalog proof remains open |
 | `employee_shift_overrides` | Inherited via Prisma relation | NEEDS_RECHECK | GAP-0073 date-only override inherits ownership through Employee and is cross-checked against Shift and source Shift Swap request; it never replaces the standing roster. Full database/catalog proof remains open |
 | `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Check-in/out, bulk marking, record edits, regularization decisions and overtime approval now hold a company-scoped Employee `FOR SHARE` lock; overtime rejects foreign/deleted/ambiguous salary assignments and locks comp-off Leave Type before balance accrual. Full route and restricted-role lifecycle proof remains open |
-| `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave mutations lock the same-company Employee parent; comp-off accrual additionally locks the same-company Leave Type before balance changes. Full accrual/adjustment and regularization lifecycle evidence remains |
-| `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Apply/approve/reject/cancel now hold the parent same-company Employee row `FOR SHARE` through child and balance mutations; full leave lifecycle and attendance regularization path evidence remains |
+| `leave_balances` | Direct company_id | NEEDS_RECHECK | Batch 228 adds composite same-company Employee and Leave Type FKs; Leave dashboard, accrual, balance adjustment, Payroll, FnF and comp-off paths bind company_id. Full lifecycle and catalog proof remain open |
+| `leave_applications` | Direct company_id | NEEDS_RECHECK | Batch 228 adds composite Employee, Leave Type and same-Leave-Type policy-version FKs; apply/approve/reject/cancel/correct and Payroll/Leave reader paths bind company_id. Full lifecycle and catalog proof remain open |
 | `employee_salaries` | Direct company_id | NEEDS_RECHECK | Batch 227 adds composite same-company Employee and Salary Structure FKs; Payroll, Attendance and Employee lifecycle writes/reads bind company_id. Full lifecycle and catalog proof remain open | Attendance overtime approval now validates all overlapping salary rows and fails closed on foreign/deleted Salary Structures or ambiguous overlaps; payroll lifecycle and restricted-role coverage remain open |
 | `payslips` | Direct company_id | NEEDS_RECHECK | Batch 227 adds composite Payroll Run and Employee FKs; payroll, compliance, report and self-service reads bind to company. Full catalog proof remains open |
 | `employee_transfers` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
