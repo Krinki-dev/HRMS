@@ -938,9 +938,43 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["company_id", "salary_structure_id"],
     parentColumns: ["company_id", "id"]
   },
-]);
 
-const CENTRAL_PRISMA_RELATIONS = Object.freeze([
+  {
+    table: "leave_balances",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_balances",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["company_id", "leave_type_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["company_id", "leave_type_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "policy_version",
+    foreignTable: "leave_policy_versions",
+    childColumns: ["leave_type_id", "policy_version_id"],
+    parentColumns: ["leave_type_id", "id"]
+  },
+]);\n\nconst CENTRAL_PRISMA_RELATIONS = Object.freeze([
   {
     table: "tenant_modules",
     field: "tenant",
@@ -1075,9 +1109,9 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '8abb2469f79142443a3cb11323382acbce6018b6',
+  operationalSchemaBlob: '7a02dff62d35609e8130eb390c123c939686a1a2',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
-  operationalRelationCount: 91,
+  operationalRelationCount: 96,
   centralRelationCount: 13,
 });
 
