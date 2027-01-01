@@ -3437,3 +3437,14 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - OTP create, resend, verify, failed-attempt and consume operations include explicit tenant/company predicates. Added schema, migration, auth-service and manifest contract tests.
 - Migration manifest count: 27. `otp_store` is Direct company_id / NEEDS_RECHECK; no false VERIFIED promotion. GAP-0002 remains OPEN / P0 pending complete model-path, runtime-role/RLS and adversarial two-company evidence.
 - Source implementation and disposable CI testing only; no production/customer database or infrastructure action.
+
+
+### Batch 230 verification — exact code head passed
+
+- Exact code head: `3a2ce9a8cfe9a0c833b36337b372aa08ee739010`.
+- Backend Tests — run `53117924986`, success: 1,171 passed, 0 failed, 1 skipped (1,172 total). The OTP tenant/company migration was applied twice successfully by the explicit idempotency step.
+- Frontend Build — run `53117924909`, success.
+- Tenant PostgreSQL Baseline Generation — run `53117924908`, success.
+- Tenant Migration PostgreSQL Integration — run `53117924899`, success.
+- The migration clean-install bootstrap, manifest replay and OTP migration idempotency checks passed on this exact code head. These are disposable CI database results only, not production migration/deployment authorization.
+- GAP-0002 remains OPEN / P0; `otp_store` remains NEEDS_RECHECK, not VERIFIED. PR #35 remains Draft and unmerged.
