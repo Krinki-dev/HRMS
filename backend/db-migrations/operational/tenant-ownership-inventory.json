@@ -863,7 +863,7 @@
   "prisma_relation_inventory": {
     "source_schema_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
     "status": "STATIC_PRISMA_RELATIONS_ONLY__POSTGRES_CATALOG_UNVERIFIED",
-    "relation_count": 84,
+    "relation_count": 91,
     "relations": [
       {
         "child": "branches",
@@ -900,6 +900,24 @@
         "parent_has_company_id": false,
         "company_id_in_fk": false,
         "classification": "REVIEW"
+      },
+      {
+        "child": "departments",
+        "relation": "parent",
+        "parent": "departments",
+        "child_fields": [
+          "parent_id"
+        ],
+        "parent_fields": [
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": null,
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": false,
+        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
       },
       {
         "child": "designations",
@@ -979,6 +997,24 @@
         "parent": "designations",
         "child_fields": [
           "designation_id"
+        ],
+        "parent_fields": [
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": null,
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": false,
+        "classification": "DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW"
+      },
+      {
+        "child": "employees",
+        "relation": "manager",
+        "parent": "employees",
+        "child_fields": [
+          "reporting_to"
         ],
         "parent_fields": [
           "id"
@@ -1804,6 +1840,26 @@
         "classification": "REVIEW"
       },
       {
+        "child": "candidates",
+        "relation": "converted_employee",
+        "parent": "employees",
+        "child_fields": [
+          "company_id",
+          "converted_employee_id"
+        ],
+        "parent_fields": [
+          "company_id",
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": null,
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
+      },
+      {
         "child": "candidate_onboarding_invites",
         "relation": "candidate",
         "parent": "candidates",
@@ -2378,6 +2434,86 @@
         "classification": "REVIEW"
       },
       {
+        "child": "shift_swap_requests",
+        "relation": "requester_employee",
+        "parent": "employees",
+        "child_fields": [
+          "company_id",
+          "requester_employee_id"
+        ],
+        "parent_fields": [
+          "company_id",
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": "shift_swap_requester_employee_company_fk",
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
+      },
+      {
+        "child": "shift_swap_requests",
+        "relation": "target_employee",
+        "parent": "employees",
+        "child_fields": [
+          "company_id",
+          "target_employee_id"
+        ],
+        "parent_fields": [
+          "company_id",
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": "shift_swap_target_employee_company_fk",
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
+      },
+      {
+        "child": "shift_swap_requests",
+        "relation": "requester_shift",
+        "parent": "shifts",
+        "child_fields": [
+          "company_id",
+          "requester_shift_id"
+        ],
+        "parent_fields": [
+          "company_id",
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": "shift_swap_requester_shift_company_fk",
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
+      },
+      {
+        "child": "shift_swap_requests",
+        "relation": "target_shift",
+        "parent": "shifts",
+        "child_fields": [
+          "company_id",
+          "target_shift_id"
+        ],
+        "parent_fields": [
+          "company_id",
+          "id"
+        ],
+        "on_delete": "Restrict",
+        "on_update": "Cascade",
+        "constraint_name": "shift_swap_target_shift_company_fk",
+        "child_has_company_id": true,
+        "parent_has_company_id": true,
+        "company_id_in_fk": true,
+        "classification": "REVIEW"
+      },
+      {
         "child": "employee_shift_overrides",
         "relation": "employee",
         "parent": "employees",
@@ -2457,16 +2593,17 @@
       }
     ],
     "summary": {
-      "direct_to_direct_company_consistency_review": 10,
+      "direct_to_direct_company_consistency_review": 12,
       "inherited_child_parent_edges": 31,
-      "composite_company_key_relations": 32
+      "composite_company_key_relations": 37
     },
     "constraints": [
       "This inventory is parsed from Prisma relation declarations; it does not prove PostgreSQL FK existence, validation, deferrability, match type, or actual delete/update actions.",
       "Direct-to-direct relations without company_id in the FK need explicit same-company consistency review; do not infer safe tenant integrity from globally unique UUID parent IDs.",
       "Every inherited child requires a parent-chain RLS predicate; include every declared relation edge, not only the first path to a direct ancestor.",
       "Composite Prisma relations must preserve exact ordered child_fields and parent_fields; do not flatten or reorder them.",
-      "RLS policies remain prohibited until catalog parity and all service/worker/raw-SQL write paths are reconciled."
+      "RLS policies remain prohibited until catalog parity and all service/worker/raw-SQL write paths are reconciled.",
+      "Batch 246 parser correction: relation declarations with named Prisma relations (for example @relation(\"ReportingHierarchy\", fields: [...], references: [...])) are included; the inventory now captures every owning-side relation with both fields and references."
     ]
   },
   "logical_parent_integrity": {
