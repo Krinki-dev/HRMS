@@ -131,7 +131,8 @@
     "Batch 246 adds a complete static inventory of every declared Prisma relation edge, including ordered FK columns, declared actions, constraint names and company-scope classifications. It also records explicit logical-parent predicates for temp_auth_tokens and compoff_records. These remain Prisma-source declarations only; PostgreSQL catalog and runtime write-path verification are still required.",
     "Batch 246 corrects the relation parser to include named Prisma relations; the complete owning-side relation inventory now includes all 91 edges. Seven company-qualified organization/employee relations were corrected in Prisma and a registered idempotent migration was added. Five direct-to-direct relations remain under explicit consistency review, including the global-role exception. PostgreSQL catalog and write-path verification remain unverified.",
     "Batch 246 adds 69 scalar identifier-like fields across 47 models that are not covered by owning-side Prisma relations. They are discovery candidates only; no FK or tenant ownership is inferred. All require writer/domain trace before RLS eligibility.",
-    "Batch 246 adds a 91-model explicit policy design matrix. Direct company rows use the protected runtime company identity; inherited rows require every owning relation guard along its complete parent path; logical-parent rows, global-reference candidates and retained shared tables remain blocked or platform-only. This is a design contract only, not an executable RLS migration."
+    "Batch 246 adds a 91-model explicit policy design matrix. Direct company rows use the protected runtime company identity; inherited rows require every owning relation guard along its complete parent path; logical-parent rows, global-reference candidates and retained shared tables remain blocked or platform-only. This is a design contract only, not an executable RLS migration.",
+    "Batch 246 source trace found the shared-schema runtime-role lifecycle is not evidenced by the inspected provisioner: resolver requires a ready runtime role for managed cloud routing, while the provisioner claim is dedicated_schema-only. Keep Free/Trial managed shared-schema access blocked until a distinct RLS-bound runtime role lifecycle is implemented."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -4994,5 +4995,22 @@
       "Adversarial two-company PostgreSQL tests must prove SELECT/INSERT/UPDATE/DELETE denial, cross-company FK rejection, transaction/pool isolation and worker/export isolation."
     ],
     "policy_generation_allowed": false
+  },
+  "runtime_role_lifecycle_review": {
+    "status": "SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED",
+    "source_contract": {
+      "resolver_path": "backend/shared/utils/tenantStorageResolver.js",
+      "resolver_rule": "Managed cloud routing requires runtime_role_status=ready and a matching runtime credential before routing; the check is applied in the cloud db_mode branch for shared and dedicated-schema storage.",
+      "provisioner_path": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
+      "provisioner_rule": "The inspected provisioning claim accepts only db_mode=cloud and storage_tier=dedicated_schema; it provisions a schema-limited role and grants all tables in that dedicated schema."
+    },
+    "implication": "The inspected provisioner does not provision a shared-schema Free/Trial runtime role. Shared-schema runtime access must remain blocked until a distinct least-privilege role path and complete Operational RLS are implemented and verified. Do not reuse the dedicated-schema grant-all provisioner for public/shared schema.",
+    "required_completion": [
+      "Implement a shared-schema role lifecycle that binds each login role to one immutable tenant/company mapping and never grants unrestricted cross-company table access.",
+      "Enable and FORCE explicit policies for every tenant-visible Operational table, with global-reference and platform-only table dispositions.",
+      "Verify actual role flags, memberships, object ownership, schema/table/sequence privileges and pool/worker use.",
+      "Prove adversarial two-company isolation under real PostgreSQL using the exact tenant runtime login."
+    ],
+    "fail_closed": "The resolver rejects managed cloud routing when runtime role status or credential is not ready; do not weaken this fallback."
   }
 }
