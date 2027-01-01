@@ -113,6 +113,7 @@ test('Employee nested bank and document operations cannot cross company boundari
     await db.users.deleteMany({ where: { id: foreignLogin.id } });
     await db.employee_onboarding_draft.deleteMany({ where: { id: onboardingDraftA.draftId } });
     await db.employee_salaries.deleteMany({ where: { employee_id: employeeA.id } });
+    await db.employee_transfers.deleteMany({ where: { employee_id: employeeA.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [salaryStructureA.id, salaryStructureB.id] } } });
     await db.employees.update({
       where: { id: employeeA.id },
