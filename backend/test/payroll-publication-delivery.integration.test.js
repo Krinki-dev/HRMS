@@ -74,6 +74,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     createdEmployees.push(employee);
     const salary = await db.employee_salaries.create({
       data: {
+        company_id: company.id,
         employee_id: employee.id,
         salary_structure_id: structure.id,
         ctc_annual: 3600000,
