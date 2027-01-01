@@ -250,6 +250,7 @@ const payrollService = {
         const shiftAssignments = companyEmpIds.length > 0
           ? await tx.employee_shifts.findMany({
               where: {
+                company_id: companyId,
                 employee_id: { in: companyEmpIds },
                 deleted_at: null,
                 effective_from: { lte: endDate },
