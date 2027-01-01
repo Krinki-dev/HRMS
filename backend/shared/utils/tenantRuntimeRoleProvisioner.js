@@ -71,6 +71,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
 
   const tenant = claimed[0];
   let pool;
+  let identityBound = false;
   try {
     const schemaName = assertSchemaName(tenant.schema_name);
     const roleName = deriveRuntimeRoleName(tenant.id);
@@ -232,6 +233,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         companyId: tenant.operational_company_id,
         roleName,
       });
+      identityBound = true;
     } finally {
       client.release();
     }
@@ -263,7 +265,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
   } catch (error) {
     // If identity binding succeeded but Central credential persistence or lease completion failed,
     // disable the protected mapping before releasing the provisioning connection pool.
-    if (pool && tenant.operational_company_id) {
+    if (identityBound && pool && tenant.operational_company_id) {
       let cleanupClient;
       try {
         cleanupClient = await pool.connect();

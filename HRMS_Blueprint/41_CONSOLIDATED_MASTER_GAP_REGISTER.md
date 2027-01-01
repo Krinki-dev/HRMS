@@ -3485,3 +3485,11 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Dedicated-schema provisioning now attempts to deactivate its protected mapping if identity binding succeeded but Central credential persistence or lease completion later fails. Cleanup failure is surfaced through a non-secret failure code in Central rather than silently discarded.
 - This prevents a failed finalization path from leaving an active session_user-to-company mapping behind. It does not revoke/drop the PostgreSQL role or replace complete rotation/revocation lifecycle work; runtime credentials remain fail-closed through Central status and mapping state.
 - Added source-contract coverage for exact-tuple deactivation and cleanup ordering. No tests/builds/Prisma/manual CI were run; no database connection, migration, role/grant, production/customer DB or infrastructure operation was performed.
+
+
+### Batch 242 — GAP-0002 provisioning cleanup ownership guard (2027-01-01)
+
+- Corrected the dedicated-schema runtime-role failure path to track whether the current provisioning attempt successfully bound the protected tenant/company/session_user mapping.
+- Cleanup deactivation now runs only after this attempt's bind succeeded. Failures before binding no longer deactivate a pre-existing mapping belonging to an earlier successful runtime-role generation or concurrent recovery path.
+- Kept exact-tuple matching and the existing fail-closed Central lease/status behavior. This is a source-level race/outage hardening correction; it does not implement PostgreSQL role revocation/rotation lifecycle or shared-schema RLS.
+- No tests, builds, Prisma commands, manual CI, database connections, migrations, role/grant operations, production/customer DB or infrastructure actions were performed.
