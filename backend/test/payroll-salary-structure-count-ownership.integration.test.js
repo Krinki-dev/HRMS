@@ -36,7 +36,7 @@ test('salary structure employee counts exclude foreign-company employees under r
     data: {
       company_id: companyA.id,
       employee_id: employeeA.id,
-      salary_structure_id: structureB.id,
+      salary_structure_id: structureA.id,
       ctc_annual: 600000,
       basic: 20000,
       hra: 5000,
