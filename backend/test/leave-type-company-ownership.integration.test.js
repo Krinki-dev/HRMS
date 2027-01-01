@@ -131,7 +131,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
-      () => leave.cancelLeave(db, corruptApplication.id, employeeA.id, companyA.id),
+      () => leave.cancelLeave(db, foreignApplication.id, employeeA.id, companyA.id),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
@@ -140,8 +140,8 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     );
 
     const [application, balance] = await Promise.all([
-      db.leave_applications.findUnique({ where: { id: corruptApplication.id }, select: { status: true } }),
-      db.leave_balances.findUnique({ where: { id: corruptBalance.id }, select: { opening: true, pending: true } }),
+      db.leave_applications.findUnique({ where: { id: foreignApplication.id }, select: { status: true } }),
+      db.leave_balances.findUnique({ where: { id: foreignBalance.id }, select: { opening: true, pending: true } }),
     ]);
     assert.equal(application.status, 'pending');
     assert.equal(balance.opening, 50);
