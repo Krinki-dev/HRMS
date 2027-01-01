@@ -309,3 +309,14 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Tenant Migration PostgreSQL Integration — run `53117924899`, success.
 - The migration clean-install bootstrap, manifest replay and OTP migration idempotency checks passed on this exact code head. These are disposable CI database results only, not production migration/deployment authorization.
 - GAP-0002 remains OPEN / P0; `otp_store` remains NEEDS_RECHECK, not VERIFIED. PR #35 remains Draft and unmerged.
+
+
+## Batch 231 — GAP-0002 runtime-role credential contract (2027-01-01)
+
+- Added Central migration `20270101100000_tenant_runtime_role_credentials.sql` and registered Central migration 23.
+- Added distinct encrypted managed-runtime URL, role name, constrained role lifecycle status, generation counter, provision/rotation timestamps and non-secret error code to Central Prisma and canonical bootstrap schema.
+- Kept managed runtime credentials separate from `db_url`; customer-managed database routing semantics are unchanged.
+- This batch is a metadata/contract prerequisite only. It does not provision roles, grant database privileges, switch tenant runtime connections, or enable Operational RLS.
+- Verification for this batch is pending automatic CI and PostgreSQL migration integration. No migration was executed against a live/customer database and no deployment was performed.
+- Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-231-RUNTIME-ROLE-CREDENTIAL-CONTRACT.md`.
+- Next: add migration/bootstrap parity tests, then implement isolated provisioning service and two-tenant PostgreSQL role/RLS integration before routing activation.
