@@ -11,10 +11,10 @@ const inventory = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/oper
 const identityMigration = fs.readFileSync(path.join(root, 'db-migrations/operational/20270101120000_protected_runtime_role_identity.sql'), 'utf8');
 
 function parseModelBlocks(source) {
-  const declarations = [...source.matchAll(/^model\\s+(\\w+)\\s*\\{/gm)];
+  const declarations = [...source.matchAll(/^model\s+(\w+)\s*\{/gm)];
   return new Map(declarations.map((match, index) => {
     const end = declarations[index + 1]?.index ?? source.length;
-    return [match[1], source.slice(match.index, end).split('\\n}')[0]];
+    return [match[1], source.slice(match.index, end).split('\n}')[0]];
   }));
 }
 
@@ -22,7 +22,7 @@ function parseRelations(source) {
   const models = parseModelBlocks(source);
   const edges = [];
   for (const [child, block] of models) {
-    const relation = /^\\s*(\\w+)\\s+(\\w+)\\??\\s+@relation\\(\\s*fields:\\s*\\[([^\\]]+)\\],\\s*references:\\s*\\[([^\\]]+)\\]([^)]*)\\)/gm;
+    const relation = /^\s*(\w+)\s+(\w+)\??\s+@relation\(\s*fields:\s*\[([^\]]+)\],\s*references:\s*\[([^\]]+)\]([^)]*)\)/gm;
     let match;
     while ((match = relation.exec(block))) {
       const options = match[5];
@@ -32,18 +32,18 @@ function parseRelations(source) {
         parent: match[2],
         child_fields: match[3].split(',').map((field) => field.trim()),
         parent_fields: match[4].split(',').map((field) => field.trim()),
-        on_delete: options.match(/onDelete:\\s*(\\w+)/)?.[1] || 'DEFAULT',
-        on_update: options.match(/onUpdate:\\s*(\\w+)/)?.[1] || 'DEFAULT',
-        constraint_name: options.match(/map:\\s*"([^"]+)"/)?.[1] || null,
-        child_has_company_id: /^\\s*company_id\\s+String/m.test(block),
-        parent_has_company_id: /^\\s*company_id\\s+String/m.test(models.get(match[2]) || ''),
+        on_delete: options.match(/onDelete:\s*(\w+)/)?.[1] || 'DEFAULT',
+        on_update: options.match(/onUpdate:\s*(\w+)/)?.[1] || 'DEFAULT',
+        constraint_name: options.match(/map:\s*"([^"]+)"/)?.[1] || null,
+        child_has_company_id: /^\s*company_id\s+String/m.test(block),
+        parent_has_company_id: /^\s*company_id\s+String/m.test(models.get(match[2]) || ''),
         company_id_in_fk: match[3].split(',').map((field) => field.trim()).includes('company_id')
           && match[4].split(',').map((field) => field.trim()).includes('company_id'),
-        classification: /^\\s*company_id\\s+String/m.test(block)
-          && /^\\s*company_id\\s+String/m.test(models.get(match[2]) || '')
+        classification: /^\s*company_id\s+String/m.test(block)
+          && /^\s*company_id\s+String/m.test(models.get(match[2]) || '')
           && !match[3].split(',').map((field) => field.trim()).includes('company_id')
           ? 'DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW'
-          : !/^\\s*company_id\\s+String/m.test(block)
+          : !/^\s*company_id\s+String/m.test(block)
             ? 'INHERITED_PARENT_PREDICATE_REQUIRED'
             : 'REVIEW',
       });
@@ -98,11 +98,11 @@ test('logical-parent tables remain explicitly gated without Prisma relation or c
 test('protected runtime identity lookup remains based on session_user and cannot expose mapping rows', () => {
   assert.match(identityMigration, /SECURITY DEFINER/);
   assert.match(identityMigration, /SET search_path = pg_catalog, hrms_security/);
-  assert.match(identityMigration, /mapping\\.role_name = session_user/);
-  assert.match(identityMigration, /mapping\\.is_active = TRUE/);
-  assert.match(identityMigration, /REVOKE ALL ON TABLE hrms_security\\.tenant_runtime_role_map FROM PUBLIC/);
-  assert.match(identityMigration, /REVOKE ALL ON FUNCTION hrms_security\\.current_runtime_company_id\\(\\) FROM PUBLIC/);
-  assert.match(identityMigration, /GRANT EXECUTE ON FUNCTION hrms_security\\.current_runtime_company_id\\(\\) TO PUBLIC/);
+  assert.match(identityMigration, /mapping\.role_name = session_user/);
+  assert.match(identityMigration, /mapping\.is_active = TRUE/);
+  assert.match(identityMigration, /REVOKE ALL ON TABLE hrms_security\.tenant_runtime_role_map FROM PUBLIC/);
+  assert.match(identityMigration, /REVOKE ALL ON FUNCTION hrms_security\.current_runtime_company_id\(\) FROM PUBLIC/);
+  assert.match(identityMigration, /GRANT EXECUTE ON FUNCTION hrms_security\.current_runtime_company_id\(\) TO PUBLIC/);
   assert.doesNotMatch(identityMigration, /CREATE POLICY|ENABLE ROW LEVEL SECURITY/i);
 });
 
