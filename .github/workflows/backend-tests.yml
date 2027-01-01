@@ -120,6 +120,8 @@ jobs:
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101023000_fnf_settlement_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101023000_fnf_settlement_company_integrity.sql
       - name: Apply expense claim company ownership migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101030000_expense_claim_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101030000_expense_claim_company_integrity.sql
+      - name: Apply employee salary company ownership migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101040000_employee_salary_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101040000_employee_salary_company_integrity.sql
       - name: Apply payslip company ownership migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101033000_payslip_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101033000_payslip_company_integrity.sql
       - name: Apply employee photo-consent migration twice (idempotency)
