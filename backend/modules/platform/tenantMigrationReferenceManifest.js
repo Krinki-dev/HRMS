@@ -164,10 +164,10 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'employee_salaries',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'salaryStructure', table: 'salary_structures', childColumns: ['salary_structure_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'salaryStructure', table: 'salary_structures', childColumns: ['company_id', 'salary_structure_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational Prisma relations; employee and salary structure must share the same company.',
+    evidence: 'Batch 227 composite Prisma/PostgreSQL FKs enforce employee_salaries company_id against both the Employee and Salary Structure; cross-company assignments are rejected at the database boundary.',
   },
   {
     id: 'payslips.employee_id+payroll_run_id',
