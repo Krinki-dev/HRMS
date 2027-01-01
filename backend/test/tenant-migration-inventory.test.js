@@ -237,7 +237,7 @@ test('builds a read-only inventory using the verified operational company UUID',
 test('uses explicit compound-manifest anchors for scalar child-table ownership', () => {
   const result = classifyTenantTables({
     tables: [
-      'employees', 'leave_types', 'users', 'payroll_runs',
+      'employees', 'leave_types', 'users', 'payroll_runs', 'salary_structures', 'employee_salaries',
       'leave_applications', 'regularization_requests', 'leave_encashments', 'compoff_records',
       'tds_declarations', 'temp_auth_tokens', 'payroll_bonuses',
     ],
@@ -246,6 +246,8 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
       { table_name: 'leave_types', column_name: 'company_id' },
       { table_name: 'users', column_name: 'company_id' },
       { table_name: 'payroll_runs', column_name: 'company_id' },
+      { table_name: 'salary_structures', column_name: 'company_id' },
+      { table_name: 'employee_salaries', column_name: 'company_id' },
       { table_name: 'regularization_requests', column_name: 'company_id' },
       { table_name: 'leave_encashments', column_name: 'company_id' },
       { table_name: 'payroll_bonuses', column_name: 'company_id' },
@@ -257,6 +259,8 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
       { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
       { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['company_id', 'payroll_run_id'], parent_columns: ['company_id', 'id'] },
       { table_name: 'tds_declarations', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'employee_salaries', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'employee_salaries', foreign_table_name: 'salary_structures', child_columns: ['company_id', 'salary_structure_id'], parent_columns: ['company_id', 'id'] },
     ],
   });
 
@@ -267,6 +271,7 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
   assert.equal(result.compoff_records.scope, 'dependent');
   assert.deepEqual(result.compoff_records.via, ['employees']);
   assert.equal(result.tds_declarations.scope, 'direct');
+  assert.equal(result.employee_salaries.scope, 'direct');
   assert.equal(result.temp_auth_tokens.scope, 'dependent');
   assert.deepEqual(result.temp_auth_tokens.via, ['users']);
   assert.equal(result.payroll_bonuses.scope, 'direct');
@@ -326,6 +331,8 @@ test('Operational and Central inventory manifests include current schema models 
     ['fnf_settlements', 'payslip'],
     ['expense_claims', 'employee'],
     ['expense_claims', 'payslip'],
+    ['employee_salaries', 'employee'],
+    ['employee_salaries', 'salary_structure'],
   ]) assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === expected[0] && relation.field === expected[1]), expected.join('.') + ' must have an explicit Prisma relation');
   assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
   for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
