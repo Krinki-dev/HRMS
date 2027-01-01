@@ -542,6 +542,7 @@ model leave_types {
 
 model leave_balances {
   id            String    @id @default(uuid())
+  company_id    String
   employee_id   String
   leave_type_id String
   year          Int
@@ -553,15 +554,18 @@ model leave_balances {
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
 
-  employee   employees   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee   employees   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_balances_company_employee_fk")
+  leave_type leave_types @relation(fields: [company_id, leave_type_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_balances_company_leave_type_fk")
 
   @@unique([employee_id, leave_type_id, year])
+  @@index([company_id, employee_id], map: "leave_balances_company_employee_idx")
+  @@index([company_id, leave_type_id], map: "leave_balances_company_leave_type_idx")
   @@index([employee_id])
 }
 
 model leave_applications {
   id               String    @id @default(uuid())
+  company_id       String
   employee_id      String
   leave_type_id    String
   policy_version_id String?
@@ -580,12 +584,14 @@ model leave_applications {
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  employee   employees   @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  policy_version leave_policy_versions? @relation(fields: [policy_version_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee   employees   @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_applications_company_employee_fk")
+  leave_type leave_types @relation(fields: [company_id, leave_type_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_applications_company_leave_type_fk")
+  policy_version leave_policy_versions? @relation(fields: [leave_type_id, policy_version_id], references: [leave_type_id, id], onDelete: Restrict, onUpdate: Cascade, map: "leave_applications_policy_version_leave_type_fk")
   attendance attendance[]
 
   @@unique([employee_id, id])
+  @@index([company_id, employee_id], map: "leave_applications_company_employee_idx")
+  @@index([company_id, leave_type_id], map: "leave_applications_company_leave_type_idx")
   @@index([employee_id])
   @@index([status])
 }
@@ -1925,6 +1931,7 @@ model leave_policy_versions {
   leave_type leave_types @relation(fields: [leave_type_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   applications leave_applications[]
 
+  @@unique([leave_type_id, id], map: "leave_policy_versions_leave_type_id_id_key")
   @@unique([leave_type_id, version_number])
   @@index([leave_type_id, effective_from, effective_to])
 }
