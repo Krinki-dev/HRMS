@@ -344,6 +344,7 @@ test('Operational and Central inventory manifests include current schema models 
     ['leave_applications', 'employee'],
     ['leave_applications', 'leave_type'],
     ['leave_applications', 'policy_version'],
+    ['otp_store', 'company'],
   ]) assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === expected[0] && relation.field === expected[1]), expected.join('.') + ' must have an explicit Prisma relation');
   assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
   for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
