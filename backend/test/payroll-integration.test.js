@@ -301,7 +301,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     },
   });
   await db.employee_shifts.create({
-    data: { employee_id: emp3.id, shift_id: sixDayShift.id, effective_from: new Date(YEAR, 0, 1) },
+    data: { company_id: companyA.id, employee_id: emp3.id, shift_id: sixDayShift.id, effective_from: new Date(YEAR, 0, 1) },
   });
   softDeletedShift = await db.shifts.create({
     data: {
@@ -315,6 +315,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   await db.employee_shifts.create({
     data: {
+      company_id: companyA.id,
       employee_id: emp3.id,
       shift_id: softDeletedShift.id,
       effective_from: new Date(YEAR, 1, 1),
