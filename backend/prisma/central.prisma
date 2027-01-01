@@ -40,6 +40,13 @@ model tenants {
   provisioning_attempts    Int       @default(0)
   db_mode           String    @default("cloud")
   db_url            String?
+  runtime_db_url_enc String?
+  runtime_role_name String?
+  runtime_role_status String @default("not_configured")
+  runtime_role_generation Int @default(0)
+  runtime_role_provisioned_at DateTime? @db.Timestamptz
+  runtime_role_rotated_at DateTime? @db.Timestamptz
+  runtime_role_error_code String?
   schema_name       String?
   local_db_type     String?
   local_db_host     String?
