@@ -40,9 +40,23 @@ test('Employee nested bank and document operations cannot cross company boundari
   const salaryStructureB = await db.salary_structures.create({
     data: { company_id: companyB.id, name: 'Company B Structure', components: '[]' },
   });
-  const foreignCurrentSalary = await db.employee_salaries.create({
+  await assert.rejects(
+    () => db.employee_salaries.create({
+      data: {
+        company_id: companyA.id,
+        employee_id: employeeA.id,
+        salary_structure_id: salaryStructureB.id,
+        ctc_annual: 900000, basic: 30000, hra: 10000, gross_monthly: 40000,
+        net_monthly: 38000, effective_from: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
+  const currentSalaryA = await db.employee_salaries.create({
     data: {
-      employee_id: employeeA.id, salary_structure_id: salaryStructureB.id,
+      company_id: companyA.id,
+      employee_id: employeeA.id,
+      salary_structure_id: salaryStructureA.id,
       ctc_annual: 900000, basic: 30000, hra: 10000, gross_monthly: 40000,
       net_monthly: 38000, effective_from: new Date('2026-01-01T00:00:00.000Z'),
     },
@@ -98,7 +112,7 @@ test('Employee nested bank and document operations cannot cross company boundari
   t.after(async () => {
     await db.users.deleteMany({ where: { id: foreignLogin.id } });
     await db.employee_onboarding_draft.deleteMany({ where: { id: onboardingDraftA.draftId } });
-    await db.employee_salaries.deleteMany({ where: { id: foreignCurrentSalary.id } });
+    await db.employee_salaries.deleteMany({ where: { id: currentSalaryA.id } });
     await db.salary_structures.deleteMany({ where: { id: { in: [salaryStructureA.id, salaryStructureB.id] } } });
     await db.employees.update({
       where: { id: employeeA.id },
@@ -280,35 +294,31 @@ test('Employee nested bank and document operations cannot cross company boundari
     assert.equal(afterOwnedLink.employee_id, employeeA.id);
   });
 
-  await t.test('promotion refuses a Company A employee salary linked to a Company B salary structure', async () => {
-    // The preceding parent-reference test deliberately corrupts these fields.
-    // Clear them so this case isolates the salary-structure ownership guard.
+  await t.test('same-company promotion closes and creates salary rows with company ownership', async () => {
     await db.employees.update({
       where: { id: employeeA.id },
       data: { branch_id: null, department_id: null, designation_id: null, reporting_to: null },
     });
-    await assert.rejects(
-      () => lifecycleService.transferEmployee(db, companyA.id, employeeA.id, {
-        type: 'promotion',
-        effectiveDate: '2026-12-01',
-        salaryRevision: {
-          salaryStructureId: salaryStructureA.id,
-          ctcAnnual: 1000000,
-          basic: 35000,
-          grossMonthly: 45000,
-          netMonthly: 42000,
-        },
-      }),
-      { message: 'INVALID_CURRENT_SALARY_OWNERSHIP' },
-    );
-    const [salary, employee, transferCount] = await Promise.all([
-      db.employee_salaries.findUnique({ where: { id: foreignCurrentSalary.id }, select: { effective_to: true } }),
-      db.employees.findUnique({ where: { id: employeeA.id }, select: { designation_id: true } }),
+    const promoted = await lifecycleService.transferEmployee(db, companyA.id, employeeA.id, {
+      type: 'promotion',
+      effectiveDate: '2026-12-01',
+      salaryRevision: {
+        salaryStructureId: salaryStructureA.id,
+        ctcAnnual: 1000000,
+        basic: 35000,
+        grossMonthly: 45000,
+        netMonthly: 42000,
+      },
+    });
+    assert.equal(promoted.salaryRevision.company_id, companyA.id);
+    assert.equal(promoted.salaryRevision.employee_id, employeeA.id);
+    assert.equal(promoted.salaryRevision.salary_structure_id, salaryStructureA.id);
+    const [salary, transferCount] = await Promise.all([
+      db.employee_salaries.findUnique({ where: { id: currentSalaryA.id }, select: { effective_to: true } }),
       db.employee_transfers.count({ where: { employee_id: employeeA.id } }),
     ]);
-    assert.equal(salary.effective_to, null);
-    assert.equal(employee.designation_id, null);
-    assert.equal(transferCount, 0);
+    assert.equal(new Date(salary.effective_to).toISOString().slice(0, 10), '2026-12-01');
+    assert.equal(transferCount, 1);
   });
 
   await t.test('Company A cannot create, update or delete bank data for Company B employee', async () => {
