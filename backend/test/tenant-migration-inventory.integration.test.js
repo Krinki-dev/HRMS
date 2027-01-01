@@ -64,7 +64,9 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.otp_store (
         id UUID PRIMARY KEY, tenant_id UUID, company_id UUID,
-        identifier TEXT NOT NULL, otp_hash TEXT NOT NULL
+        identifier TEXT NOT NULL, otp_hash TEXT NOT NULL,
+        CONSTRAINT otp_store_company_fk FOREIGN KEY (company_id)
+          REFERENCES ${quoteIdentifier(sourceSchema)}.companies(id)
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.pt_slabs (
         id UUID PRIMARY KEY, state TEXT NOT NULL
