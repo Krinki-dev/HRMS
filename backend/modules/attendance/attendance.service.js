@@ -791,12 +791,14 @@ const attendanceService = {
       const year = new Date(record.date).getFullYear();
       await tx.leave_balances.upsert({
         where: {
+          company_id: companyId,
           employee_id_leave_type_id_year: {
             employee_id: record.employee_id, leave_type_id: compOffType.id, year,
           },
         },
         update: { accrued: { increment: compOffDays } },
         create: {
+          company_id: companyId,
           employee_id: record.employee_id,
           leave_type_id: compOffType.id,
           year,
