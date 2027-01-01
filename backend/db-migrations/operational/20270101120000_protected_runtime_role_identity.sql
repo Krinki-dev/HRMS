@@ -8,7 +8,7 @@ REVOKE ALL ON SCHEMA hrms_security FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS hrms_security.tenant_runtime_role_map (
   role_name TEXT PRIMARY KEY,
   tenant_id UUID NOT NULL UNIQUE,
-  company_id TEXT NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  company_id TEXT NOT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -27,7 +27,7 @@ COMMENT ON TABLE hrms_security.tenant_runtime_role_map IS
 COMMENT ON COLUMN hrms_security.tenant_runtime_role_map.role_name IS
   'Exact PostgreSQL login role name; used as session_user identity, never as a caller-supplied GUC.';
 COMMENT ON COLUMN hrms_security.tenant_runtime_role_map.company_id IS
-  'Immutable Operational companies.id bound to this tenant runtime login.';
+  'Immutable Operational companies.id bound to this tenant runtime login. Company existence is checked in the resolved tenant schema by the privileged provisioner; a fixed-schema FK is invalid across dedicated tenant schemas.';
 
 CREATE OR REPLACE FUNCTION hrms_security.current_runtime_company_id()
 RETURNS TEXT
