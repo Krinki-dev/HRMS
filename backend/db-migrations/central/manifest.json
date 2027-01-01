@@ -88,6 +88,10 @@
     {
       "name": "20261229000200_tenant_custom_domain_lifecycle.sql",
       "file": "../20261229000200_tenant_custom_domain_lifecycle.sql"
+    },
+    {
+      "name": "20270101100000_tenant_runtime_role_credentials.sql",
+      "file": "20270101100000_tenant_runtime_role_credentials.sql"
     }
   ]
 }
