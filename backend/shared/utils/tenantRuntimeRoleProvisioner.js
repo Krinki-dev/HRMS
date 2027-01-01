@@ -45,7 +45,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
     UPDATE tenants
     SET runtime_role_status = 'provisioning',
         runtime_role_lease_token = ${claimToken}::uuid,
-        runtime_role_lease_expires_at = NOW() + INTERVAL '5 minutes',
+        runtime_role_lease_expires_at = NOW() + (INTERVAL '1 second' * ${LEASE_SECONDS}),
         runtime_role_attempts = runtime_role_attempts + 1,
         runtime_role_error_code = NULL,
         updated_at = NOW()
@@ -168,12 +168,34 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                EXISTS (SELECT 1 FROM pg_shdepend d
                        WHERE d.refclassid = 'pg_authid'::regclass
                          AND d.refobjid = r.oid AND d.deptype = 'o') AS owns_objects,
-               has_schema_privilege(r.rolname, $2, 'USAGE') AS schema_usage
+               has_schema_privilege(r.rolname, $2, 'USAGE') AS schema_usage,
+               has_schema_privilege(r.rolname, $2, 'CREATE') AS schema_create,
+               EXISTS (
+                 SELECT 1 FROM pg_class c
+                 JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname <> $2
+                   AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND (
+                     (c.relkind IN ('r', 'p', 'v', 'm', 'f') AND
+                       (has_table_privilege(r.rolname, c.oid, 'SELECT') OR
+                        has_table_privilege(r.rolname, c.oid, 'INSERT') OR
+                        has_table_privilege(r.rolname, c.oid, 'UPDATE') OR
+                        has_table_privilege(r.rolname, c.oid, 'DELETE') OR
+                        has_table_privilege(r.rolname, c.oid, 'TRUNCATE') OR
+                        has_table_privilege(r.rolname, c.oid, 'REFERENCES') OR
+                        has_table_privilege(r.rolname, c.oid, 'TRIGGER'))) OR
+                     (c.relkind = 'S' AND
+                       (has_sequence_privilege(r.rolname, c.oid, 'USAGE') OR
+                        has_sequence_privilege(r.rolname, c.oid, 'SELECT') OR
+                        has_sequence_privilege(r.rolname, c.oid, 'UPDATE')))
+                   )
+               ) AS has_external_object_access
         FROM pg_roles r WHERE r.rolname = $1
       `, [roleName, schemaName]);
       if (verified.rowCount !== 1 || verified.rows[0].rolsuper || verified.rows[0].rolcreatedb ||
           verified.rows[0].rolcreaterole || verified.rows[0].rolreplication || verified.rows[0].rolbypassrls ||
-          verified.rows[0].has_memberships || verified.rows[0].owns_objects || !verified.rows[0].schema_usage) {
+          verified.rows[0].has_memberships || verified.rows[0].owns_objects || !verified.rows[0].schema_usage ||
+          verified.rows[0].schema_create || verified.rows[0].has_external_object_access) {
         const error = new Error('Provisioned runtime role failed post-provision privilege checks.');
         error.code = 'TENANT_RUNTIME_ROLE_POSTCHECK_FAILED';
         throw error;
