@@ -30,6 +30,12 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
   const leaveTypeDeleteA = await db.leave_types.create({
     data: { company_id: companyA.id, name: 'Company A Deletable Leave', code: 'A-DELETE' },
   });
+  const policyVersionA = await db.leave_policy_versions.create({
+    data: { leave_type_id: leaveTypeA.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeA.name } },
+  });
+  const policyVersionB = await db.leave_policy_versions.create({
+    data: { leave_type_id: leaveTypeB.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeB.name } },
+  });
   await assert.rejects(
     () => db.leave_balances.create({
       data: { company_id: companyA.id, employee_id: employeeA.id, leave_type_id: leaveTypeB.id, year: 2026, opening: 50 },
@@ -54,11 +60,27 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     }),
     (error) => error.code === 'P2003',
   );
+  await assert.rejects(
+    () => db.leave_applications.create({
+      data: {
+        company_id: companyB.id,
+        employee_id: employeeB.id,
+        leave_type_id: leaveTypeB.id,
+        policy_version_id: policyVersionA.id,
+        from_date: new Date('2026-12-21T00:00:00.000Z'),
+        to_date: new Date('2026-12-21T00:00:00.000Z'),
+        days: 1,
+        status: 'pending',
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
   const foreignApplication = await db.leave_applications.create({
     data: {
       company_id: companyB.id,
       employee_id: employeeB.id,
       leave_type_id: leaveTypeB.id,
+      policy_version_id: policyVersionB.id,
       from_date: new Date('2026-12-20T00:00:00.000Z'),
       to_date: new Date('2026-12-20T00:00:00.000Z'),
       days: 1,
