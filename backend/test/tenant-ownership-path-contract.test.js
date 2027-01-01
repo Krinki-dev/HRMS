@@ -56,14 +56,43 @@ function parseRelations(source) {
   return edges;
 }
 
+function parseScalarReferenceCandidates(source) {
+  const candidates = [];
+  for (const [model, block] of parseModelBlocks(source)) {
+    const relationFields = new Set();
+    for (const match of block.matchAll(/@relation\(([^)]*)\)/g)) {
+      const fields = match[1].match(/fields:\s*\[([^\]]+)\]/);
+      if (fields) fields[1].split(',').map((field) => field.trim()).forEach((field) => relationFields.add(field));
+    }
+    const fields = block.split('\n').map((line) => line.trim()).map((line) => {
+      const match = line.match(/^(\w+)\s+(String\??)(?:\s|$)/);
+      return match ? { name: match[1], type: match[2] } : null;
+    }).filter((field) => field && field.name !== 'id' && field.name !== 'company_id'
+      && /(?:_id|_ids|_by)$/.test(field.name) && !relationFields.has(field.name));
+    if (fields.length) candidates.push({ model, fields, status: 'UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE' });
+  }
+  return candidates;
+}
+
 test('GAP-0002 relation inventory exactly matches every declared Operational Prisma FK edge', () => {
   const actual = parseRelations(schema).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   const recorded = [...inventory.prisma_relation_inventory.relations]
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   assert.equal(inventory.prisma_relation_inventory.source_schema_blob_sha, inventory.source.git_blob_sha);
+  assert.equal(inventory.inherited_parent_integrity.source_schema_blob_sha, inventory.source.git_blob_sha);
   assert.deepEqual(recorded, actual);
   assert.equal(inventory.prisma_relation_inventory.relation_count, actual.length);
   assert.equal(actual.length, 91);
+});
+
+test('all scalar identifier-like fields without Prisma FKs remain inventoried and gated', () => {
+  const actual = parseScalarReferenceCandidates(schema).sort((a, b) => a.model.localeCompare(b.model));
+  const recorded = [...inventory.scalar_reference_candidates.models].sort((a, b) => a.model.localeCompare(b.model));
+  assert.equal(inventory.scalar_reference_candidates.source_schema_blob_sha, inventory.source.git_blob_sha);
+  assert.deepEqual(recorded, actual);
+  assert.equal(inventory.scalar_reference_candidates.model_count, actual.length);
+  assert.equal(inventory.scalar_reference_candidates.field_count, actual.reduce((count, item) => count + item.fields.length, 0));
+  assert.equal(inventory.scalar_reference_candidates.field_count, 69);
 });
 
 test('every inherited model has a complete recorded path to a direct company-scoped ancestor', () => {
@@ -118,9 +147,7 @@ test('company-qualified organization relations are represented in Prisma and the
   }
   const migrationName = '20270101130000_company_organization_reference_integrity.sql';
   assert.ok(migrationManifest.migrations.some((item) => item.name === migrationName && item.file === migrationName));
-  assert.match(organizationMigration, /employees_company_manager_fk/);
-  assert.match(organizationMigration, /employee_onboarding_draft_company_employee_fk/);
-  assert.match(organizationMigration, /departments_parent_company_fk/);
+  for (const constraint of expected.map((item) => item[2])) assert.match(organizationMigration, new RegExp(constraint));
   assert.match(organizationMigration, /missing or cross-company/);
 });
 
