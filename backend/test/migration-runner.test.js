@@ -190,7 +190,7 @@ test('current Central and Operational manifests resolve every migration and pres
   const operational = readMigrationFiles(path.join(root, 'operational'));
   const central = readMigrationFiles(path.join(root, 'central'));
   assert.equal(operational.length, 27);
-  assert.equal(central.length, 22);
+  assert.equal(central.length, 23);
   assert.ok(operational.some((migration) => migration.name === '20270101070000_otp_store_tenant_company_integrity.sql'));
 
   const identityPrerequisiteIndex = central.findIndex((migration) => migration.name === '20261208000000_tenant_operational_company_id_prerequisite.sql');
