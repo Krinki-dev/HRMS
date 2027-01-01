@@ -15,6 +15,9 @@ const fields = [
   'runtime_role_provisioned_at',
   'runtime_role_rotated_at',
   'runtime_role_error_code',
+  'runtime_role_lease_token',
+  'runtime_role_lease_expires_at',
+  'runtime_role_attempts',
 ];
 
 test('managed tenant runtime-role credential contract is consistent across Central schema sources', () => {
@@ -22,6 +25,7 @@ test('managed tenant runtime-role credential contract is consistent across Centr
   const generated = read('shared/generated/central-client/schema.prisma');
   const baseline = read('prisma/central_schema.sql');
   const migration = read('db-migrations/central/20270101100000_tenant_runtime_role_credentials.sql');
+  const leaseMigration = read('db-migrations/central/20270101110000_tenant_runtime_role_provisioning_lease.sql');
   const manifest = JSON.parse(read('db-migrations/central/manifest.json'));
 
   for (const field of fields) {
@@ -44,6 +48,11 @@ test('managed tenant runtime-role credential contract is consistent across Centr
   assert.ok(entry, 'runtime-role credential migration must be registered in Central manifest');
   assert.equal(entry.file, '20270101100000_tenant_runtime_role_credentials.sql');
   assert.match(migration, /COMMENT ON COLUMN public\.tenants\.runtime_db_url_enc/);
+  assert.match(leaseMigration, /runtime_role_lease_token/);
+  assert.match(leaseMigration, /runtime_role_lease_expires_at/);
+  assert.match(leaseMigration, /runtime_role_attempts_check/);
+  assert.match(leaseMigration, /runtime_role_attempts <= 5/);
+  assert.ok(manifest.migrations.some((item) => item.name === '20270101110000_tenant_runtime_role_provisioning_lease.sql'));
 });
 
 test('managed runtime credentials remain separate from customer-managed database URLs', () => {

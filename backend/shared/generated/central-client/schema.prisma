@@ -32,6 +32,9 @@ model tenants {
   runtime_role_provisioned_at DateTime? @db.Timestamptz
   runtime_role_rotated_at DateTime? @db.Timestamptz
   runtime_role_error_code String?
+  runtime_role_lease_token String? @db.Uuid
+  runtime_role_lease_expires_at DateTime? @db.Timestamptz
+  runtime_role_attempts Int @default(0)
   schema_name       String?
   local_db_type     String?
   local_db_host     String?
