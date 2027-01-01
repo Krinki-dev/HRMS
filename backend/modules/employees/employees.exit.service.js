@@ -179,6 +179,7 @@ const employeeExitService = {
       : null;
     const balances = await db.leave_balances.findMany({
       where: {
+        company_id: companyId,
         employee_id: employeeId,
         leave_type: { company_id: companyId, deleted_at: null },
       },
