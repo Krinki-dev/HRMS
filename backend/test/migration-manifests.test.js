@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 23);
+  assert.equal(operational.length, 24);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -56,6 +56,11 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   for (const constraint of ['expense_claims_company_employee_fk', 'expense_claims_payslip_employee_fk']) assert.ok(expenseIntegrity.sql.includes(constraint), `missing expense claim constraint: ${constraint}`);
   assert.ok(expenseIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
   assert.ok(expenseIntegrity.sql.includes('REFERENCES payslips (id, employee_id)'));
+  const employeeSalaryIntegrity = operational.find((item) => item.name === '20270101040000_employee_salary_company_integrity.sql');
+  assert.ok(employeeSalaryIntegrity, 'employee salary company ownership migration must be registered');
+  for (const constraint of ['employee_salaries_company_employee_fk', 'employee_salaries_company_salary_structure_fk']) assert.ok(employeeSalaryIntegrity.sql.includes(constraint), `missing employee salary constraint: ${constraint}`);
+  assert.ok(employeeSalaryIntegrity.sql.includes('REFERENCES employees (company_id, id)'));
+  assert.ok(employeeSalaryIntegrity.sql.includes('REFERENCES salary_structures (company_id, id)'));
   const payslipIntegrity = operational.find((item) => item.name === '20270101033000_payslip_company_integrity.sql');
   assert.ok(payslipIntegrity, 'payslip company ownership migration must be registered');
   for (const constraint of ['payslips_company_run_fk', 'payslips_company_employee_fk']) assert.ok(payslipIntegrity.sql.includes(constraint), `missing payslip constraint: ${constraint}`);
