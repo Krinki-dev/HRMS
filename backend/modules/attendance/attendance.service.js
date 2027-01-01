@@ -43,6 +43,7 @@ const getEffectiveShift = async (db, employeeId, companyId, date) => {
   if (db.employee_shift_overrides?.findFirst) {
     const override = await db.employee_shift_overrides.findFirst({
       where: {
+        company_id: companyId,
         employee_id: employeeId,
         shift_date: date,
         shift: { company_id: companyId, deleted_at: null, is_active: true },
@@ -54,6 +55,7 @@ const getEffectiveShift = async (db, employeeId, companyId, date) => {
   if (!db.employee_shifts?.findFirst) return null;
   const assignment = await db.employee_shifts.findFirst({
     where: {
+      company_id: companyId,
       employee_id: employeeId,
       deleted_at: null,
       effective_from: { lte: date },
@@ -772,6 +774,7 @@ const attendanceService = {
       const shiftAssignment = tx.employee_shifts?.findFirst
         ? await tx.employee_shifts.findFirst({
             where: {
+              company_id: companyId,
               employee_id: record.employee_id,
               deleted_at: null,
               effective_from: { lte: record.date },
