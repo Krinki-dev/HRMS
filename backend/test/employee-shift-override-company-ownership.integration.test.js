@@ -60,7 +60,7 @@ test('Employee Shift Swap overrides enforce same-company Employee, Shift and req
         company_id: companyA.id,
         employee_id: employeeA.id,
         shift_id: shiftB.id,
-        shift_date: shiftDate,
+        shift_date: new Date('2027-01-06T00:00:00.000Z'),
         shift_swap_request_id: request.id,
       },
     }),

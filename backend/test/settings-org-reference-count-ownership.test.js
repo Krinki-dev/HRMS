@@ -24,6 +24,7 @@ test('shift list counts only active assignments belonging to company employees',
   const result = await settings.listShifts(db, COMPANY_A);
   assert.deepEqual(employeeQuery, { company_id: COMPANY_A, deleted_at: null });
   assert.deepEqual(assignmentQuery.where, {
+    company_id: COMPANY_A,
     shift_id: { in: ['shift-a'] },
     employee_id: { in: ['employee-a'] },
     effective_to: null,

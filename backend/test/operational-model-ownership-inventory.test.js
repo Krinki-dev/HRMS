@@ -11,7 +11,7 @@ const expected = {
   direct: [
     'branches', 'departments', 'designations', 'employees', 'employee_leave_locks',
     'users', 'roles', 'regularization_requests', 'shift_swap_requests', 'shifts', 'holidays', 'leave_types', 'salary_structures',
-    'payroll_runs', 'payroll_publication_deliveries', 'payslips', 'employee_salaries', 'leave_balances', 'leave_applications', 'leave_encashments', 'payroll_bonuses', 'tds_declarations', 'fnf_settlements', 'expense_claims', 'compliance_filings', 'compliance_files',
+    'payroll_runs', 'payroll_publication_deliveries', 'payslips', 'employee_salaries', 'employee_shifts', 'employee_shift_overrides', 'leave_balances', 'leave_applications', 'leave_encashments', 'payroll_bonuses', 'tds_declarations', 'fnf_settlements', 'expense_claims', 'compliance_filings', 'compliance_files',
     'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites',
     'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings',
     'assets', 'expense_policies', 'automation_tasks', 'automation_credentials',
@@ -21,7 +21,7 @@ const expected = {
   ],
   inherited: [
     'employee_documents', 'employee_bank_accounts', 'password_resets', 'token_blacklist',
-    'employee_shifts', 'employee_shift_overrides', 'leave_policy_versions', 'attendance',
+    'leave_policy_versions', 'attendance',
     'employee_transfers', 'employee_exits', 'exit_checklist_items',
     'candidate_stage_history', 'interviews', 'interview_feedback', 'offers', 'performance_goals',
     'appraisals', 'training_nominations', 'training_attendance', 'training_feedback',
