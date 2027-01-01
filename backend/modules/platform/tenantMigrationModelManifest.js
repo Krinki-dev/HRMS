@@ -305,9 +305,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "employee_salaries",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation; Additional 2026-12-26 coverage: ESS /payroll/my-salary uses authenticated active employee, company-owned salary structure and current effective_from/effective_to window; route/component contract and Playwright browser coverage added. Model remains NEEDS_RECHECK pending payroll two-company integration."
+    disposition: "Batch 227: direct company_id plus composite same-company Employee and Salary Structure FKs; Payroll, Attendance and Employee lifecycle paths now persist/filter company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "payslips",
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '7a01bb7e9c2606704b6d5626303fec3f8b072f8c',
+  operationalSchemaBlob: '8abb2469f79142443a3cb11323382acbce6018b6',
   operationalMatrixBlob: '64ee23dfd99767533db1059ea1af61244a1880f0',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 47, dependent: 37, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 48, dependent: 36, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
