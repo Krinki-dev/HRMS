@@ -322,3 +322,4 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Next: add migration/bootstrap parity tests, then implement isolated provisioning service and two-tenant PostgreSQL role/RLS integration before routing activation.
 
 - Follow-up to Batch 231: CI initially failed two manifest-count assertions (expected 22 vs actual 23 Central migrations). Corrected both tests and added `backend/test/tenant-runtime-role-contract.test.js` for Central schema-source parity and managed/customer URL separation. Follow-up CI is running on the current branch head; no success claim until all checks finish.
+- Fresh-install parity follow-up: added `tenants_runtime_role_status_idx` to `backend/prisma/central_schema.sql` to match the upgrade migration and added an assertion in `backend/test/tenant-runtime-role-contract.test.js`. Latest code head for this correction is `24b017999c6ba12659cf7bffe70e2096ac037c14`; verification remains pending.
