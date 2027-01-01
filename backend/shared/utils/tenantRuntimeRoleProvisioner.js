@@ -40,6 +40,20 @@ function sqlIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
 }
 
+async function assertOperationalCompanyExists(client, schemaName, companyId) {
+  const safeSchemaName = assertSchemaName(schemaName);
+  const result = await client.query(
+    `SELECT id FROM ${sqlIdentifier(safeSchemaName)}.companies WHERE id = $1 LIMIT 1`,
+    [companyId]
+  );
+  if (result.rowCount !== 1) {
+    const error = new Error('The mapped Operational company does not exist in the resolved tenant schema.');
+    error.code = 'TENANT_RUNTIME_ROLE_COMPANY_NOT_FOUND';
+    throw error;
+  }
+  return true;
+}
+
 async function provisionDedicatedSchemaRuntimeRole(tenantId) {
   const claimToken = crypto.randomUUID();
   const claimed = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
@@ -110,6 +124,10 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         error.code = 'TENANT_RUNTIME_ROLE_PROVISIONER_PRIVILEGE_REQUIRED';
         throw error;
       }
+
+      // The company row lives in the tenant's resolved schema. A fixed public-schema
+      // foreign key cannot represent Standard Paid dedicated schemas safely.
+      await assertOperationalCompanyExists(client, schemaName, tenant.operational_company_id);
 
       const roleState = await client.query(`
         SELECT r.oid, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolreplication,
@@ -305,5 +323,6 @@ module.exports = {
   LEASE_SECONDS,
   deriveRuntimeRoleName,
   buildRuntimeConnectionUrl,
+  assertOperationalCompanyExists,
   provisionDedicatedSchemaRuntimeRole,
 };
