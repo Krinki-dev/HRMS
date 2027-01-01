@@ -149,6 +149,10 @@ CREATE INDEX IF NOT EXISTS idx_tenants_storage_lifecycle
   ON public.tenants (storage_tier, storage_status)
   WHERE deleted_at IS NULL;
 
+CREATE INDEX IF NOT EXISTS tenants_runtime_role_status_idx
+  ON public.tenants (runtime_role_status)
+  WHERE runtime_role_status <> 'not_configured';
+
 -- Immutable identity between this Central tenant and its operational companies.id.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_tenants_operational_company_id
   ON public.tenants (operational_company_id)
