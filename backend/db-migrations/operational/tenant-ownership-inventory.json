@@ -130,7 +130,8 @@
     "Batch 245 reconciles all 30 Prisma-inherited models to a complete parent path ending at a direct company-scoped ancestor (31 relation edges). This is source-graph evidence only. PostgreSQL FK catalog parity, constraint validation/actions, and adversarial write-path integrity remain unverified; policy_generation_allowed remains false.",
     "Batch 246 adds a complete static inventory of every declared Prisma relation edge, including ordered FK columns, declared actions, constraint names and company-scope classifications. It also records explicit logical-parent predicates for temp_auth_tokens and compoff_records. These remain Prisma-source declarations only; PostgreSQL catalog and runtime write-path verification are still required.",
     "Batch 246 corrects the relation parser to include named Prisma relations; the complete owning-side relation inventory now includes all 91 edges. Seven company-qualified organization/employee relations were corrected in Prisma and a registered idempotent migration was added. Five direct-to-direct relations remain under explicit consistency review, including the global-role exception. PostgreSQL catalog and write-path verification remain unverified.",
-    "Batch 246 adds 69 scalar identifier-like fields across 47 models that are not covered by owning-side Prisma relations. They are discovery candidates only; no FK or tenant ownership is inferred. All require writer/domain trace before RLS eligibility."
+    "Batch 246 adds 69 scalar identifier-like fields across 47 models that are not covered by owning-side Prisma relations. They are discovery candidates only; no FK or tenant ownership is inferred. All require writer/domain trace before RLS eligibility.",
+    "Batch 246 adds a 91-model explicit policy design matrix. Direct company rows use the protected runtime company identity; inherited rows require every owning relation guard along its complete parent path; logical-parent rows, global-reference candidates and retained shared tables remain blocked or platform-only. This is a design contract only, not an executable RLS migration."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -3260,5 +3261,1738 @@
       "External provider IDs, JSON arrays, polymorphic record IDs, historical actor IDs and Central-database identifiers require distinct domain dispositions; do not add Operational foreign keys blindly.",
       "No scalar candidate is policy-eligible until its parent domain, company scope, lifecycle, nullability and writer integrity are explicitly verified."
     ]
+  },
+  "policy_design": {
+    "status": "EXPLICIT_DESIGN_ONLY__NOT_EXECUTABLE",
+    "model_count": 91,
+    "models": [
+      {
+        "model": "companies",
+        "scope": "tenant_root",
+        "select_using": "id = hrms_security.current_runtime_company_id()",
+        "insert_check": "id = hrms_security.current_runtime_company_id()",
+        "update_using": "id = hrms_security.current_runtime_company_id()",
+        "update_check": "id = hrms_security.current_runtime_company_id()",
+        "delete_using": "id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "branches",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "departments",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "designations",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employees",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_photo_consents",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_leave_locks",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "users",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "roles",
+        "scope": "direct_company_scoped_with_global_reference_exception",
+        "select_using": "company_id = hrms_security.current_runtime_company_id() OR company_id IS NULL",
+        "write_using": "company_id = hrms_security.current_runtime_company_id()",
+        "write_check": "company_id = hrms_security.current_runtime_company_id()",
+        "global_rows": "Read-only candidate; user-role company consistency requires separate database enforcement.",
+        "status": "DESIGN_ONLY__GLOBAL_ROLE_EXCEPTION"
+      },
+      {
+        "model": "otp_store",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "shifts",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_shifts",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "holidays",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "regularization_requests",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "leave_types",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "leave_balances",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "leave_applications",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "leave_encashments",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "salary_structures",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_salaries",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "payroll_runs",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "payslips",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "payroll_publication_deliveries",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "payroll_bonuses",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "fnf_settlements",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "tds_declarations",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "compliance_filings",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "compliance_files",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "job_requisitions",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "job_postings",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "candidates",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "candidate_onboarding_invites",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "candidate_onboarding_consents",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "candidate_documents",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "appraisal_cycles",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "trainings",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "assets",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "expense_claims",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "expense_policies",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "automation_tasks",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "automation_credentials",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "automation_schedules",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "notification_config",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "accounting_integrations",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "backup_config",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "tenant_db_config",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "tenant_branding",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "audit_logs",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "temp_exports",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "announcements",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "surveys",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_onboarding_draft",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "shift_swap_requests",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_shift_overrides",
+        "scope": "direct_company_scoped",
+        "using": "company_id = hrms_security.current_runtime_company_id()",
+        "with_check": "company_id = hrms_security.current_runtime_company_id()",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_documents",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_documents",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_bank_accounts",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_bank_accounts",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "password_resets",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "user",
+            "parent": "users",
+            "ownership_path": [
+              {
+                "model": "password_resets",
+                "parent": "users",
+                "relation": "user",
+                "child_fields": [
+                  "user_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "users",
+            "join_contract": [
+              {
+                "table": "users",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "user_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "token_blacklist",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "user",
+            "parent": "users",
+            "ownership_path": [
+              {
+                "model": "token_blacklist",
+                "parent": "users",
+                "relation": "user",
+                "child_fields": [
+                  "user_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "users",
+            "join_contract": [
+              {
+                "table": "users",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "user_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "attendance",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "attendance",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          },
+          {
+            "relation": "leave_application",
+            "parent": "leave_applications",
+            "ownership_path": [
+              {
+                "model": "attendance",
+                "parent": "leave_applications",
+                "relation": "leave_application",
+                "child_fields": [
+                  "employee_id",
+                  "leave_application_id"
+                ],
+                "parent_fields": [
+                  "employee_id",
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "leave_applications",
+            "join_contract": [
+              {
+                "table": "leave_applications",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id",
+                  "leave_application_id"
+                ],
+                "parent_fields": [
+                  "employee_id",
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_transfers",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_transfers",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_exits",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_exits",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "exit_checklist_items",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "exit",
+            "parent": "employee_exits",
+            "ownership_path": [
+              {
+                "model": "exit_checklist_items",
+                "parent": "employee_exits",
+                "relation": "exit",
+                "child_fields": [
+                  "exit_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              },
+              {
+                "model": "employee_exits",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employee_exits",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "exit_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              },
+              {
+                "table": "employees",
+                "alias": "p1",
+                "from_alias": "p0",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "candidate_stage_history",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "candidate",
+            "parent": "candidates",
+            "ownership_path": [
+              {
+                "model": "candidate_stage_history",
+                "parent": "candidates",
+                "relation": "candidate",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "candidates",
+            "join_contract": [
+              {
+                "table": "candidates",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "interviews",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "candidate",
+            "parent": "candidates",
+            "ownership_path": [
+              {
+                "model": "interviews",
+                "parent": "candidates",
+                "relation": "candidate",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "candidates",
+            "join_contract": [
+              {
+                "table": "candidates",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "interview_feedback",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "interview",
+            "parent": "interviews",
+            "ownership_path": [
+              {
+                "model": "interview_feedback",
+                "parent": "interviews",
+                "relation": "interview",
+                "child_fields": [
+                  "interview_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              },
+              {
+                "model": "interviews",
+                "parent": "candidates",
+                "relation": "candidate",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "candidates",
+            "join_contract": [
+              {
+                "table": "interviews",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "interview_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              },
+              {
+                "table": "candidates",
+                "alias": "p1",
+                "from_alias": "p0",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "offers",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "candidate",
+            "parent": "candidates",
+            "ownership_path": [
+              {
+                "model": "offers",
+                "parent": "candidates",
+                "relation": "candidate",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "candidates",
+            "join_contract": [
+              {
+                "table": "candidates",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "candidate_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "performance_goals",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "cycle",
+            "parent": "appraisal_cycles",
+            "ownership_path": [
+              {
+                "model": "performance_goals",
+                "parent": "appraisal_cycles",
+                "relation": "cycle",
+                "child_fields": [
+                  "cycle_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "appraisal_cycles",
+            "join_contract": [
+              {
+                "table": "appraisal_cycles",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "cycle_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "appraisals",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "cycle",
+            "parent": "appraisal_cycles",
+            "ownership_path": [
+              {
+                "model": "appraisals",
+                "parent": "appraisal_cycles",
+                "relation": "cycle",
+                "child_fields": [
+                  "cycle_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "appraisal_cycles",
+            "join_contract": [
+              {
+                "table": "appraisal_cycles",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "cycle_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "training_nominations",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "training",
+            "parent": "trainings",
+            "ownership_path": [
+              {
+                "model": "training_nominations",
+                "parent": "trainings",
+                "relation": "training",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "trainings",
+            "join_contract": [
+              {
+                "table": "trainings",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "training_attendance",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "training",
+            "parent": "trainings",
+            "ownership_path": [
+              {
+                "model": "training_attendance",
+                "parent": "trainings",
+                "relation": "training",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "trainings",
+            "join_contract": [
+              {
+                "table": "trainings",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "training_feedback",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "training",
+            "parent": "trainings",
+            "ownership_path": [
+              {
+                "model": "training_feedback",
+                "parent": "trainings",
+                "relation": "training",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "trainings",
+            "join_contract": [
+              {
+                "table": "trainings",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "training_certificates",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "training",
+            "parent": "trainings",
+            "ownership_path": [
+              {
+                "model": "training_certificates",
+                "parent": "trainings",
+                "relation": "training",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "trainings",
+            "join_contract": [
+              {
+                "table": "trainings",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "training_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "asset_allocations",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "asset",
+            "parent": "assets",
+            "ownership_path": [
+              {
+                "model": "asset_allocations",
+                "parent": "assets",
+                "relation": "asset",
+                "child_fields": [
+                  "asset_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "assets",
+            "join_contract": [
+              {
+                "table": "assets",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "asset_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "expense_items",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "claim",
+            "parent": "expense_claims",
+            "ownership_path": [
+              {
+                "model": "expense_items",
+                "parent": "expense_claims",
+                "relation": "claim",
+                "child_fields": [
+                  "claim_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "expense_claims",
+            "join_contract": [
+              {
+                "table": "expense_claims",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "claim_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "automation_logs",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "task",
+            "parent": "automation_tasks",
+            "ownership_path": [
+              {
+                "model": "automation_logs",
+                "parent": "automation_tasks",
+                "relation": "task",
+                "child_fields": [
+                  "task_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "automation_tasks",
+            "join_contract": [
+              {
+                "table": "automation_tasks",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "task_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "automation_screenshots",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "task",
+            "parent": "automation_tasks",
+            "ownership_path": [
+              {
+                "model": "automation_screenshots",
+                "parent": "automation_tasks",
+                "relation": "task",
+                "child_fields": [
+                  "task_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "automation_tasks",
+            "join_contract": [
+              {
+                "table": "automation_tasks",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "task_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "announcement_reads",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "announcement",
+            "parent": "announcements",
+            "ownership_path": [
+              {
+                "model": "announcement_reads",
+                "parent": "announcements",
+                "relation": "announcement",
+                "child_fields": [
+                  "announcement_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "announcements",
+            "join_contract": [
+              {
+                "table": "announcements",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "announcement_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "survey_questions",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "survey",
+            "parent": "surveys",
+            "ownership_path": [
+              {
+                "model": "survey_questions",
+                "parent": "surveys",
+                "relation": "survey",
+                "child_fields": [
+                  "survey_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "surveys",
+            "join_contract": [
+              {
+                "table": "surveys",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "survey_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "survey_responses",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "survey",
+            "parent": "surveys",
+            "ownership_path": [
+              {
+                "model": "survey_responses",
+                "parent": "surveys",
+                "relation": "survey",
+                "child_fields": [
+                  "survey_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "surveys",
+            "join_contract": [
+              {
+                "table": "surveys",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "survey_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_addresses",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_addresses",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_education",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_education",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_family",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_family",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "employee_prev_employment",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "employee",
+            "parent": "employees",
+            "ownership_path": [
+              {
+                "model": "employee_prev_employment",
+                "parent": "employees",
+                "relation": "employee",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "employees",
+            "join_contract": [
+              {
+                "table": "employees",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "employee_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "leave_policy_versions",
+        "scope": "inherited_company_scoped",
+        "all_parent_guards": [
+          {
+            "relation": "leave_type",
+            "parent": "leave_types",
+            "ownership_path": [
+              {
+                "model": "leave_policy_versions",
+                "parent": "leave_types",
+                "relation": "leave_type",
+                "child_fields": [
+                  "leave_type_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "terminal_company_table": "leave_types",
+            "join_contract": [
+              {
+                "table": "leave_types",
+                "alias": "p0",
+                "from_alias": "row_scope",
+                "child_fields": [
+                  "leave_type_id"
+                ],
+                "parent_fields": [
+                  "id"
+                ]
+              }
+            ],
+            "condition": "All ordered FK column pairs must match along the full parent chain, and the terminal direct parent company_id must equal hrms_security.current_runtime_company_id()."
+          }
+        ],
+        "policy_contract": "USING and WITH CHECK must require every declared ownership-bearing parent guard to succeed; no first-parent-only shortcut.",
+        "status": "DESIGN_ONLY"
+      },
+      {
+        "model": "temp_auth_tokens",
+        "scope": "logical_parent_scoped",
+        "parent": "users",
+        "child_field": "user_id",
+        "parent_field": "id",
+        "predicate_contract": "Permit only when matching users row belongs to current runtime company; deny if no user or cross-company user.",
+        "status": "BLOCKED_NO_CATALOG_OR_WRITER_PROOF"
+      },
+      {
+        "model": "compoff_records",
+        "scope": "logical_parent_scoped",
+        "parent": "employees",
+        "child_field": "employee_id",
+        "parent_field": "id",
+        "predicate_contract": "Permit only when matching employees row belongs to current runtime company; deny if no employee or cross-company employee.",
+        "status": "BLOCKED_NO_CATALOG_OR_WRITER_PROOF"
+      },
+      {
+        "model": "pt_slabs",
+        "scope": "global_reference_candidate",
+        "select": "DENY until owner/domain disposition confirms global reference read-only use",
+        "writes": "DENY",
+        "status": "BLOCKED_OWNER_AND_WRITER_DISPOSITION"
+      },
+      {
+        "model": "lwf_rules",
+        "scope": "global_reference_candidate",
+        "select": "DENY until owner/domain disposition confirms global reference read-only use",
+        "writes": "DENY",
+        "status": "BLOCKED_OWNER_AND_WRITER_DISPOSITION"
+      },
+      {
+        "model": "portal_urls",
+        "scope": "global_reference_candidate",
+        "select": "DENY until owner/domain disposition confirms global reference read-only use",
+        "writes": "DENY",
+        "status": "BLOCKED_OWNER_AND_WRITER_DISPOSITION"
+      },
+      {
+        "model": "sync_conflict_logs",
+        "scope": "retained_shared",
+        "select": "DENY tenant runtime access",
+        "writes": "DENY tenant runtime access",
+        "status": "PLATFORM_ONLY"
+      },
+      {
+        "model": "system_logs",
+        "scope": "retained_shared",
+        "select": "DENY tenant runtime access",
+        "writes": "DENY tenant runtime access",
+        "status": "PLATFORM_ONLY"
+      }
+    ],
+    "gate_conditions": [
+      "All 91 models must have a final table disposition and explicit read/write policy, including global-reference and retained-shared handling.",
+      "All 91 owning-side Prisma relation edges and all 69 scalar identifier-like candidates must be reconciled against deployed PostgreSQL catalog and actual writers/readers.",
+      "All direct-to-direct same-company constraints and transitive employee/payroll references must be verified in the actual catalog.",
+      "The users.role global system-role exception needs a database-enforced company membership rule and a read-only global-role policy.",
+      "Every background worker, queue, raw SQL, export, transaction and pooled request must use the tenant-specific runtime login; no shared privileged pool may serve tenant requests.",
+      "Runtime roles must be non-owner, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS, no memberships, no objects owned, no cross-schema privileges.",
+      "RLS must be ENABLED and FORCED on every tenant-visible Operational table; table owners/platform maintenance access must be designed separately.",
+      "Adversarial two-company PostgreSQL tests must prove SELECT/INSERT/UPDATE/DELETE denial, cross-company FK rejection, transaction/pool isolation and worker/export isolation."
+    ],
+    "policy_generation_allowed": false
   }
 }
