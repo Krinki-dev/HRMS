@@ -41,6 +41,7 @@ test('attendance, leave, performance and reports suppress foreign-company employ
   });
   const leaveApplication = await db.leave_applications.create({
     data: {
+      company_id: companyA.id,
       employee_id: employeeA.id,
       leave_type_id: leaveType.id,
       from_date: new Date('2026-12-10T00:00:00.000Z'),
