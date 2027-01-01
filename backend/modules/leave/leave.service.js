@@ -632,6 +632,7 @@ const leaveService = {
 
       const claimed = await tx.leave_applications.updateMany({
         where: {
+          company_id: companyId,
           id: applicationId,
           employee_id: employeeId,
           status: app.status,
@@ -708,6 +709,7 @@ const leaveService = {
 
       const claimed = await tx.leave_applications.updateMany({
         where: {
+          company_id: companyId,
           id: applicationId,
           status: application.status,
           employee: ownership,
