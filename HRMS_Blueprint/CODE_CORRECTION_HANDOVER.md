@@ -323,3 +323,16 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 
 - Follow-up to Batch 231: CI initially failed two manifest-count assertions (expected 22 vs actual 23 Central migrations). Corrected both tests and added `backend/test/tenant-runtime-role-contract.test.js` for Central schema-source parity and managed/customer URL separation. Follow-up CI is running on the current branch head; no success claim until all checks finish.
 - Fresh-install parity follow-up: added `tenants_runtime_role_status_idx` to `backend/prisma/central_schema.sql` to match the upgrade migration and added an assertion in `backend/test/tenant-runtime-role-contract.test.js`. Latest code head for this correction is `24b017999c6ba12659cf7bffe70e2096ac037c14`; verification remains pending.
+
+
+### Batch 232 — GAP-0002 managed runtime credential routing gate (2027-01-01)
+
+- Integrated the owner-approved managed runtime-role credential contract into `resolveTenantStorageTarget` for platform-managed cloud tenants.
+- Managed cloud tenants now route only when `runtime_role_status = ready`, an encrypted runtime URL and role name are present, the role name is a safe PostgreSQL identifier, and the decrypted connection URL username exactly matches the recorded role. Missing, pending, rotating, revoked, failed or mismatched credentials fail closed with non-secret error codes.
+- The former shared platform cloud URL is no longer used as a fallback for managed tenant application traffic. This prevents tenant application pools from silently connecting with a privileged/shared platform credential.
+- Customer-managed cloud (`db_url` present), external-cloud and local PostgreSQL paths retain their separate existing configuration, allowlist and TLS behavior; runtime-role credentials are not substituted into customer-owned connections.
+- Production tenant lookup now selects only the three runtime credential fields required by the resolver. The encrypted URL remains internal to routing and is not copied into `req.tenant` or logs.
+- Added resolver regression coverage for role-identity matching, unsafe role names, all non-ready lifecycle states, and refusal to fall back to the shared platform credential. Updated the Central runtime-role contract test to require resolver integration.
+- This is a routing security gate, not role provisioning or RLS activation. Existing managed tenants remain blocked until the separately implemented automated provisioner writes a verified runtime credential and the complete Operational RLS policy set is in place. No production database, live role, grant, migration, deployment or infrastructure action was performed.
+- Automatic GitHub CI is expected to run from this commit. Status: not checked or manually triggered in this batch; report it at the next checkpoint when available.
+- GAP-0002 remains OPEN / P0. Continue GAP-0002 with the provisioning lifecycle and database-enforced RLS implementation; do not switch to GAP-0102.

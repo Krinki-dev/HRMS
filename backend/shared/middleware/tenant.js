@@ -321,6 +321,7 @@ const tenantMiddleware = async (req, res, next) => {
         t.custom_domain_dns_provider, t.custom_domain_ssl_status, t.custom_domain_ssl_verified_at,
         t.db_mode, t.db_url, t.is_active, t.is_setup_complete,
         t.schema_name, t.storage_tier, t.storage_status,
+        t.runtime_db_url_enc, t.runtime_role_name, t.runtime_role_status,
         t.local_db_type, t.local_db_host, t.local_db_port,
         t.local_db_name, t.local_db_user, t.local_db_pass,
         COALESCE(
