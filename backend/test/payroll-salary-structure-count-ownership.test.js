@@ -63,6 +63,7 @@ test('salary structure deletion ignores assignments owned by another company', a
 
   await payroll.deleteSalaryStructure(db, 'structure-a', COMPANY_A);
   assert.deepEqual(countWhere, {
+    company_id: COMPANY_A,
     salary_structure_id: 'structure-a',
     employee: { company_id: COMPANY_A },
   });
