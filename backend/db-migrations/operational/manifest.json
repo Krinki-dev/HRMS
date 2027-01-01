@@ -100,6 +100,10 @@
     {
       "name": "20270101050000_leave_balance_application_company_integrity.sql",
       "file": "20270101050000_leave_balance_application_company_integrity.sql"
+    },
+    {
+      "name": "20270101060000_employee_shift_company_integrity.sql",
+      "file": "20270101060000_employee_shift_company_integrity.sql"
     }
   ]
 }
