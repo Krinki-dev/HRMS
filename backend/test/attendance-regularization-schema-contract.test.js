@@ -360,7 +360,8 @@ test('overtime comp-off creates leave balance using only declared fields', async
   assert.equal(balanceArgs.create.employee_id, EMPLOYEE_A);
   assert.equal(balanceArgs.create.leave_type_id, 'comp-off-type-a');
   assert.equal(balanceArgs.create.accrued, 1);
-  assert.equal(Object.hasOwn(balanceArgs.create, 'company_id'), false);
+  assert.equal(balanceArgs.create.company_id, COMPANY_A);
+  assert.equal(balanceArgs.where.company_id, COMPANY_A);
 });
 
 
