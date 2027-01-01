@@ -11,24 +11,26 @@ const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_
 
 test('classifies direct company tables and descendants through foreign keys', () => {
   const result = classifyTenantTables({
-    tables: ['companies', 'employees', 'attendance', 'leave_applications', 'lookup_values'],
+    tables: ['companies', 'employees', 'attendance', 'leave_types', 'leave_applications', 'lookup_values'],
     columns: [
       { table_name: 'companies', column_name: 'id' },
       { table_name: 'employees', column_name: 'company_id' },
       { table_name: 'attendance', column_name: 'employee_id' },
-      { table_name: 'leave_applications', column_name: 'employee_id' },
+      { table_name: 'leave_types', column_name: 'company_id' },
+      { table_name: 'leave_applications', column_name: 'company_id' },
       { table_name: 'lookup_values', column_name: 'id' },
     ],
     foreignKeys: [
       { table_name: 'attendance', foreign_table_name: 'employees', constraint_name: 'attendance_employee_fk', child_columns: ['employee_id'], parent_columns: ['id'] },
-      { table_name: 'leave_applications', foreign_table_name: 'employees', constraint_name: 'leave_employee_fk', child_columns: ['employee_id'], parent_columns: ['id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'employees', constraint_name: 'leave_employee_fk', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'leave_types', constraint_name: 'leave_type_fk', child_columns: ['company_id', 'leave_type_id'], parent_columns: ['company_id', 'id'] },
     ],
   });
   assert.equal(result.companies.scope, 'direct');
   assert.equal(result.employees.scope, 'direct');
   assert.equal(result.attendance.scope, 'dependent');
   assert.deepEqual(result.attendance.via, ['employees']);
-  assert.equal(result.leave_applications.scope, 'dependent');
+  assert.equal(result.leave_applications.scope, 'direct');
   assert.equal(result.lookup_values.scope, 'unclassified');
 });
 
@@ -238,12 +240,14 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
   const result = classifyTenantTables({
     tables: [
       'employees', 'leave_types', 'users', 'payroll_runs', 'salary_structures', 'employee_salaries',
-      'leave_applications', 'regularization_requests', 'leave_encashments', 'compoff_records',
+      'leave_balances', 'leave_applications', 'regularization_requests', 'leave_encashments', 'compoff_records',
       'tds_declarations', 'temp_auth_tokens', 'payroll_bonuses',
     ],
     columns: [
       { table_name: 'employees', column_name: 'company_id' },
       { table_name: 'leave_types', column_name: 'company_id' },
+      { table_name: 'leave_balances', column_name: 'company_id' },
+      { table_name: 'leave_applications', column_name: 'company_id' },
       { table_name: 'users', column_name: 'company_id' },
       { table_name: 'payroll_runs', column_name: 'company_id' },
       { table_name: 'salary_structures', column_name: 'company_id' },
@@ -254,8 +258,10 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
       { table_name: 'tds_declarations', column_name: 'company_id' },
     ],
     foreignKeys: [
-      { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
-      { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['leave_type_id'], parent_columns: ['id'] },
+      { table_name: 'leave_balances', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_balances', foreign_table_name: 'leave_types', child_columns: ['company_id', 'leave_type_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['company_id', 'leave_type_id'], parent_columns: ['company_id', 'id'] },
       { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
       { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['company_id', 'payroll_run_id'], parent_columns: ['company_id', 'id'] },
       { table_name: 'tds_declarations', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
@@ -264,8 +270,8 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
     ],
   });
 
-  assert.equal(result.leave_applications.scope, 'dependent');
-  assert.deepEqual(result.leave_applications.via, ['employees']);
+  assert.equal(result.leave_balances.scope, 'direct');
+  assert.equal(result.leave_applications.scope, 'direct');
   assert.equal(result.regularization_requests.scope, 'direct');
   assert.equal(result.leave_encashments.scope, 'direct');
   assert.equal(result.compoff_records.scope, 'dependent');
