@@ -43,6 +43,26 @@ test('protected runtime identity mapping uses session_user and a non-caller-cont
   assert.doesNotMatch(sql, /CREATE POLICY|ENABLE ROW LEVEL SECURITY/i);
 });
 
+test('runtime identity bind serializes by role and preserves an already-active mapping on rollback paths', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => {
+    calls.push({ sql, values });
+    if (/SELECT tenant_id, company_id, is_active/.test(sql)) {
+      return { rowCount: 1, rows: [{ tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true }] };
+    }
+    if (/INSERT INTO hrms_security/.test(sql)) {
+      return { rowCount: 1, rows: [{ role_name: identity.roleName, tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true }] };
+    }
+    return { rowCount: 0, rows: [] };
+  } };
+  const binding = await require('../shared/utils/tenantRuntimeIdentity').bindTenantRuntimeRole(client, identity);
+  assert.equal(binding.shouldDeactivateOnFailure, false);
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.match(calls[1].sql, /pg_advisory_xact_lock/);
+  assert.match(calls[2].sql, /FOR UPDATE/);
+  assert.equal(calls.at(-1).sql, 'COMMIT');
+});
+
 test('runtime identity deactivation is scoped to the exact role, tenant and company tuple', async () => {
   const calls = [];
   const client = { query: async (sql, values) => { calls.push({ sql, values }); return { rowCount: 1, rows: [{ role_name: identity.roleName }] }; } };

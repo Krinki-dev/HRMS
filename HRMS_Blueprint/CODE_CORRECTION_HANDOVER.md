@@ -421,3 +421,11 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Cleanup deactivation now runs only after this attempt's bind succeeded. Failures before binding no longer deactivate a pre-existing mapping belonging to an earlier successful runtime-role generation or concurrent recovery path.
 - Kept exact-tuple matching and the existing fail-closed Central lease/status behavior. This is a source-level race/outage hardening correction; it does not implement PostgreSQL role revocation/rotation lifecycle or shared-schema RLS.
 - No tests, builds, Prisma commands, manual CI, database connections, migrations, role/grant operations, production/customer DB or infrastructure actions were performed.
+
+
+### Batch 243 — GAP-0002 runtime identity rollback ownership (2027-01-01)
+
+- Hardened `bindTenantRuntimeRole` to serialize per-role binding with a transaction-scoped advisory lock, lock/read the existing exact mapping, reject tenant/company conflicts before mutation, and commit the activation atomically.
+- The binding result now reports whether this attempt changed an inactive/missing mapping to active. Provisioner cleanup deactivates only when that flag is true; an already-active mapping from a prior valid runtime generation is preserved if later Central credential persistence or lease finalization fails.
+- Added source-contract coverage for advisory-lock/transaction ordering and preservation of an already-active mapping. The change does not add shared-schema provisioning, RLS policies, PostgreSQL role revocation, or complete pool/worker isolation.
+- No tests/builds/Prisma commands/manual CI were run; no database connection, migration, role/grant execution, production/customer DB or infrastructure action was performed.

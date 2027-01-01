@@ -83,6 +83,8 @@ test('dedicated-schema runtime provisioning binds the database login to its tena
 });
 
 test('failed dedicated-role finalization deactivates its protected identity mapping before reporting failure', () => {
+  assert.match(read('shared/utils/tenantRuntimeIdentity.js'), /pg_advisory_xact_lock/);
+  assert.match(read('shared/utils/tenantRuntimeIdentity.js'), /shouldDeactivateOnFailure: !wasActive/);
   const provisioner = read('shared/utils/tenantRuntimeRoleProvisioner.js');
   assert.match(provisioner, /deactivateTenantRuntimeRole\(cleanupClient/);
   assert.match(provisioner, /error\.runtimeRoleCleanupCode/);

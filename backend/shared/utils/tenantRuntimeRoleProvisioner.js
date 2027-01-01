@@ -228,12 +228,12 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
 
       // Bind the login identity to the Central tenant and its immutable Operational company
       // before credentials can be marked ready. The mapping table is not granted to the runtime role.
-      await bindTenantRuntimeRole(client, {
+      const binding = await bindTenantRuntimeRole(client, {
         tenantId: tenant.id,
         companyId: tenant.operational_company_id,
         roleName,
       });
-      identityBound = true;
+      identityBound = binding.shouldDeactivateOnFailure === true;
     } finally {
       client.release();
     }

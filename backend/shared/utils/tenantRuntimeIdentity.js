@@ -29,24 +29,56 @@ async function bindTenantRuntimeRole(client, identity) {
     throw error;
   }
   const { tenantId, companyId, roleName } = assertRuntimeIdentity(identity);
-  const result = await client.query(`
-    INSERT INTO hrms_security.tenant_runtime_role_map
-      (role_name, tenant_id, company_id, is_active, created_at, updated_at)
-    VALUES ($1, $2::uuid, $3, TRUE, NOW(), NOW())
-    ON CONFLICT (role_name) DO UPDATE
-      SET is_active = TRUE,
-          updated_at = NOW()
-      WHERE hrms_security.tenant_runtime_role_map.tenant_id = EXCLUDED.tenant_id
-        AND hrms_security.tenant_runtime_role_map.company_id = EXCLUDED.company_id
-    RETURNING role_name, tenant_id, company_id, is_active
-  `, [roleName, tenantId, companyId]);
-
-  if (result.rowCount !== 1) {
-    const error = new Error('The runtime role is already bound to a different tenant or company.');
-    error.code = 'TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT';
+  let transactionOpen = false;
+  try {
+    await client.query('BEGIN');
+    transactionOpen = true;
+    // Serialize bind attempts for this deterministic role before reading prior state.
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [roleName]);
+    const prior = await client.query(`
+      SELECT tenant_id, company_id, is_active
+      FROM hrms_security.tenant_runtime_role_map
+      WHERE role_name = $1
+      FOR UPDATE
+    `, [roleName]);
+    if (prior.rowCount === 1 &&
+        (String(prior.rows[0].tenant_id) !== tenantId || String(prior.rows[0].company_id) !== companyId)) {
+      const error = new Error('The runtime role is already bound to a different tenant or company.');
+      error.code = 'TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT';
+      throw error;
+    }
+    const wasActive = prior.rowCount === 1 && prior.rows[0].is_active === true;
+    const result = await client.query(`
+      INSERT INTO hrms_security.tenant_runtime_role_map
+        (role_name, tenant_id, company_id, is_active, created_at, updated_at)
+      VALUES ($1, $2::uuid, $3, TRUE, NOW(), NOW())
+      ON CONFLICT (role_name) DO UPDATE
+        SET is_active = TRUE,
+            updated_at = NOW()
+        WHERE hrms_security.tenant_runtime_role_map.tenant_id = EXCLUDED.tenant_id
+          AND hrms_security.tenant_runtime_role_map.company_id = EXCLUDED.company_id
+      RETURNING role_name, tenant_id, company_id, is_active
+    `, [roleName, tenantId, companyId]);
+    if (result.rowCount !== 1) {
+      const error = new Error('The runtime role is already bound to a different tenant or company.');
+      error.code = 'TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT';
+      throw error;
+    }
+    await client.query('COMMIT');
+    transactionOpen = false;
+    return { ...result.rows[0], shouldDeactivateOnFailure: !wasActive };
+  } catch (error) {
+    if (transactionOpen) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        error.runtimeRoleBindingRollbackCode = /^[A-Z0-9_]{1,80}$/.test(rollbackError.code || '')
+          ? rollbackError.code
+          : 'TENANT_RUNTIME_IDENTITY_BINDING_ROLLBACK_FAILED';
+      }
+    }
     throw error;
   }
-  return result.rows[0];
 }
 
 async function deactivateTenantRuntimeRole(client, identity) {
