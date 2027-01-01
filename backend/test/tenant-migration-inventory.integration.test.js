@@ -118,7 +118,8 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
         randomUUID(),
         otherCompanyId,
         `tenant:${tenantId.toLowerCase()}:company:${otherCompanyId.toLowerCase()}:email:bob@example.test`,
-        randomUUID(),      ]
+        randomUUID(),
+      ]
     );
     await setupPool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.pt_slabs (id, state) VALUES ($1, 'Haryana')`,
