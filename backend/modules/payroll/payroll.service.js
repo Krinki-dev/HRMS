@@ -882,6 +882,7 @@ const payrollService = {
       const monthEnd = new Date(run.year, run.month, 0, 23, 59, 59, 999);
       const salaryRows = await tx.employee_salaries.findMany({
         where: {
+          company_id: companyId,
           employee_id: empId,
           effective_from: { lte: monthEnd },
           OR: [{ effective_to: null }, { effective_to: { gt: monthStart } }],
@@ -1045,6 +1046,7 @@ const payrollService = {
       ? await db.employee_salaries.groupBy({
           by: ['salary_structure_id'],
           where: {
+            company_id: companyId,
             salary_structure_id: { in: structureIds },
             employee: { company_id: companyId },
           },
@@ -1076,7 +1078,7 @@ const payrollService = {
     const s = await tx.salary_structures.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
     if (!s) throw new Error('NOT_FOUND');
     const assignedCount = await tx.employee_salaries.count({
-      where: { salary_structure_id: id, employee: { company_id: companyId } },
+      where: { company_id: companyId, salary_structure_id: id, employee: { company_id: companyId } },
     });
     if (assignedCount > 0) throw new Error('STRUCTURE_IN_USE');
     const components = data.components === undefined ? s.components : JSON.stringify(validateSalaryComponents(data.components));
@@ -1113,12 +1115,12 @@ const payrollService = {
     if (!emp) throw new Error('NOT_FOUND');
 
     const current = await db.employee_salaries.findFirst({
-      where: { employee_id: empId, effective_to: null, salary_structure: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, employee_id: empId, effective_to: null, salary_structure: { company_id: companyId, deleted_at: null } },
       orderBy: { effective_from: 'desc' },
       include: { salary_structure: true },
     });
     const history = await db.employee_salaries.findMany({
-      where: { employee_id: empId, effective_to: { not: null }, salary_structure: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, employee_id: empId, effective_to: { not: null }, salary_structure: { company_id: companyId, deleted_at: null } },
       orderBy: { effective_from: 'desc' },
       take:    5,
     });
@@ -1154,7 +1156,7 @@ const payrollService = {
     }
 
     const currentRows = await tx.employee_salaries.findMany({
-      where: { employee_id: employeeId, effective_to: null },
+      where: { company_id: companyId, employee_id: employeeId, effective_to: null },
       orderBy: { effective_from: 'desc' },
       select: {
         id: true,
@@ -1221,6 +1223,7 @@ const payrollService = {
     }
 
     const salaryData = {
+      company_id: companyId,
       employee_id: employeeId,
       salary_structure_id: salaryStructureId,
       ctc_annual: ctcAnnual,
@@ -1245,6 +1248,7 @@ const payrollService = {
       const updated = await tx.employee_salaries.updateMany({
         where: {
           id: current.id,
+          company_id: companyId,
           employee_id: employeeId,
           salary_structure_id: salaryStructureId,
           employee: { company_id: companyId, deleted_at: null },
@@ -1268,6 +1272,7 @@ const payrollService = {
       const closed = await tx.employee_salaries.updateMany({
         where: {
           id: current.id,
+          company_id: companyId,
           employee_id: employeeId,
           effective_to: null,
           employee: { company_id: companyId, deleted_at: null },
