@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const {
   deriveRuntimeRoleName,
   buildRuntimeConnectionUrl,
+  assertOperationalCompanyExists,
 } = require('../shared/utils/tenantRuntimeRoleProvisioner');
 
 test('runtime role names are deterministic, tenant-scoped and identifier-safe', () => {
@@ -28,4 +29,29 @@ test('runtime connection URL replaces admin identity and pins the tenant schema'
   assert.equal(result.searchParams.get('sslmode'), 'require');
   assert.throws(() => buildRuntimeConnectionUrl('mysql://host/db', 'role', 'secret', 'tenant_valid'));
   assert.throws(() => buildRuntimeConnectionUrl('postgres://host/db', 'role', 'secret', 'Public'));
+});
+
+
+test('runtime identity company lookup is schema-qualified and parameterizes the company id', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => {
+    calls.push({ sql, values });
+    return { rowCount: 1, rows: [{ id: '223e4567-e89b-42d3-a456-426614174000' }] };
+  } };
+  assert.equal(await assertOperationalCompanyExists(
+    client,
+    'tenant_123e4567e89b12d3a456426614174000',
+    '223e4567-e89b-42d3-a456-426614174000'
+  ), true);
+  assert.match(calls[0].sql, /"tenant_123e4567e89b12d3a456426614174000"\\.companies/);
+  assert.match(calls[0].sql, /id = \\$1/);
+  assert.deepEqual(calls[0].values, ['223e4567-e89b-42d3-a456-426614174000']);
+});
+
+test('runtime identity provisioning fails closed when the company is absent from its tenant schema', async () => {
+  const client = { query: async () => ({ rowCount: 0, rows: [] }) };
+  await assert.rejects(
+    assertOperationalCompanyExists(client, 'tenant_123e4567e89b12d3a456426614174000', '223e4567-e89b-42d3-a456-426614174000'),
+    { code: 'TENANT_RUNTIME_ROLE_COMPANY_NOT_FOUND' }
+  );
 });
