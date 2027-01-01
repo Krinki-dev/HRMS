@@ -115,16 +115,38 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid) AS has_memberships,
                EXISTS (SELECT 1 FROM pg_shdepend d
                        WHERE d.refclassid = 'pg_authid'::regclass
-                         AND d.refobjid = r.oid AND d.deptype = 'o') AS owns_objects
+                         AND d.refobjid = r.oid AND d.deptype = 'o') AS owns_objects,
+               has_schema_privilege(r.rolname, $2, 'CREATE') AS target_schema_create,
+               EXISTS (
+                 SELECT 1 FROM pg_class c
+                 JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname <> $2
+                   AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND (
+                     (c.relkind IN ('r', 'p', 'v', 'm', 'f') AND
+                       (has_table_privilege(r.rolname, c.oid, 'SELECT') OR
+                        has_table_privilege(r.rolname, c.oid, 'INSERT') OR
+                        has_table_privilege(r.rolname, c.oid, 'UPDATE') OR
+                        has_table_privilege(r.rolname, c.oid, 'DELETE') OR
+                        has_table_privilege(r.rolname, c.oid, 'TRUNCATE') OR
+                        has_table_privilege(r.rolname, c.oid, 'REFERENCES') OR
+                        has_table_privilege(r.rolname, c.oid, 'TRIGGER'))) OR
+                     (c.relkind = 'S' AND
+                       (has_sequence_privilege(r.rolname, c.oid, 'USAGE') OR
+                        has_sequence_privilege(r.rolname, c.oid, 'SELECT') OR
+                        has_sequence_privilege(r.rolname, c.oid, 'UPDATE')))
+                   )
+               ) AS has_external_object_access
         FROM pg_roles r WHERE r.rolname = $1
-      `, [roleName]);
+      `, [roleName, schemaName]);
 
       const marker = 'HRMS tenant runtime role ' + tenant.id;
       if (roleState.rowCount === 1) {
         const existing = roleState.rows[0];
         if (existing.role_marker !== marker || existing.rolsuper || existing.rolcreatedb ||
             existing.rolcreaterole || existing.rolreplication || existing.rolbypassrls ||
-            existing.has_memberships || existing.owns_objects) {
+            existing.has_memberships || existing.owns_objects || existing.target_schema_create ||
+            existing.has_external_object_access) {
           const error = new Error('Existing runtime role does not match the safe HRMS role contract.');
           error.code = 'TENANT_RUNTIME_ROLE_COLLISION';
           throw error;
