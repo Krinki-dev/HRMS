@@ -320,3 +320,5 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Verification for this batch is pending automatic CI and PostgreSQL migration integration. No migration was executed against a live/customer database and no deployment was performed.
 - Detailed record: `HRMS_Blueprint/cycles/CYCLE-01-231-RUNTIME-ROLE-CREDENTIAL-CONTRACT.md`.
 - Next: add migration/bootstrap parity tests, then implement isolated provisioning service and two-tenant PostgreSQL role/RLS integration before routing activation.
+
+- Follow-up to Batch 231: CI initially failed two manifest-count assertions (expected 22 vs actual 23 Central migrations). Corrected both tests and added `backend/test/tenant-runtime-role-contract.test.js` for Central schema-source parity and managed/customer URL separation. Follow-up CI is running on the current branch head; no success claim until all checks finish.
