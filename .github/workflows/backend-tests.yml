@@ -126,6 +126,8 @@ jobs:
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101050000_leave_balance_application_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101050000_leave_balance_application_company_integrity.sql
       - name: Apply payslip company ownership migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101033000_payslip_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101033000_payslip_company_integrity.sql
+      - name: Apply OTP tenant company ownership migration twice (idempotency)
+        run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101070000_otp_store_tenant_company_integrity.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/operational/20270101070000_otp_store_tenant_company_integrity.sql
       - name: Apply employee photo-consent migration twice (idempotency)
         run: npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261222_employee_photo_consent.sql && npx prisma db execute --schema=prisma/schema.prisma --file=db-migrations/20261222_employee_photo_consent.sql
       - name: Apply tenant refresh-token replay guard twice (idempotency)
