@@ -293,15 +293,15 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "leave_balances",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Batch 228: direct company_id plus composite same-company Employee and Leave Type FKs; Leave dashboard, accrual, balance adjustment, Payroll, FnF and comp-off paths persist/filter company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "leave_applications",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Batch 228: direct company_id plus composite Employee, Leave Type and same-Leave-Type policy-version FKs; apply/approve/reject/cancel/correct and Payroll/Leave reader paths bind company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "employee_salaries",
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '8abb2469f79142443a3cb11323382acbce6018b6',
+  operationalSchemaBlob: '7a02dff62d35609e8130eb390c123c939686a1a2',
   operationalMatrixBlob: '426cfc46f1f8807d4fbc23f7b7abe2797929df9d',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 48, dependent: 36, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 50, dependent: 34, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
