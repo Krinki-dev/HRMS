@@ -37,3 +37,6 @@ The new credential field is deliberately separate from `db_url`. Existing `db_ur
 - The first CI run failed only because two existing manifest tests still expected 22 Central migrations; actual manifest count was 23. The failing assertions were in `backend/test/migration-manifests.test.js` and `backend/test/migration-runner.test.js`.
 - Updated both counts to 23 and added `backend/test/tenant-runtime-role-contract.test.js` to assert field parity across Central Prisma, generated schema, fresh-install SQL, migration SQL and manifest registration, and to guard separation from customer-managed `db_url`.
 - Exact follow-up head: `2fce222581db799ab5241acb4ced5165e8d36569`. Four CI checks have started again; results are pending.
+
+- A further fresh-install parity review found the migration's partial status index was not yet present in `central_schema.sql`. Added the same `tenants_runtime_role_status_idx` definition to the fresh-install baseline and asserted it in the contract test. This keeps upgrade and clean-install schema objects aligned.
+- Latest source head after this correction: `24b017999c6ba12659cf7bffe70e2096ac037c14`; CI for the preceding code head was still in progress when this note was written.
