@@ -4,7 +4,7 @@
 **Repository:** `Krinki-dev/HRMS`  
 **Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
 **PR:** #35 — open/draft; do not merge without explicit owner approval.  
-**Latest source/test head:** `7d168ebfd5e30663c9a149e767dac6613d8789e3`
+**Latest source/test head:** `2bcfdf400dfb906900fb45f2cff36b53bbe64eeb`
 
 ## Operating instruction
 
@@ -249,3 +249,15 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Exact PR #35 code head `6a98e7a102a597aabae628f9f07e8f3f57fd1604`: all four automatic CI workflows passed — Backend Tests #5774, Frontend Build #2693, Tenant PostgreSQL Baseline Generation #1599, Tenant Migration PostgreSQL Integration #5115. This exact head includes Batch 228 schema, migration, service, fixtures, manifest and test changes.
 - GAP-0002 remains OPEN / P0. RLS/runtime-role architecture remains unapproved. Only disposable CI PostgreSQL databases were used; no production/customer database migration, deployment or infrastructure action was performed.
 - Continue GAP-0002 only. Re-scan remaining active scalar/reference paths before selecting the next correction; do not switch to GAP-0102.
+
+
+### Batch 229 — GAP-0002 Employee Shift and Shift Swap override company ownership (2027-01-01)
+
+- Added direct `company_id` ownership to `employee_shifts` and `employee_shift_overrides`. Composite Prisma/PostgreSQL foreign keys bind standing assignments to the same-company Employee and Shift; overrides additionally bind to the same-company source Shift Swap Request and its employee/shift pairing.
+- Added `20270101060000_employee_shift_company_integrity.sql`; the Operational migration manifest now contains 26 ordered migrations. Orphaned, cross-company and mismatched override references fail closed.
+- Updated Settings shift assignment writes, Employee soft-delete assignment closure, and Attendance, Leave and Payroll shift readers to bind to authenticated company ownership. The restricted-role PostgreSQL integration coverage rejects cross-company assignments and checks that Attendance/Leave readers ignore foreign shifts.
+- Reconciled the 91-model inventory to 52 direct / 30 inherited / 9 unlinked. Both shift models remain NEEDS_RECHECK; no model is promoted to VERIFIED. The canonical model matrix and Master GAP Register were updated.
+- Regression follow-up commit: `2bcfdf400dfb906900fb45f2cff36b53bbe64eeb`. It updates the stale company-scoped test predicates, the Shift Swap negative fixture's duplicate employee/date pair, both migration count assertions (25→26), the executable ownership classification and corresponding model matrix/register evidence.
+- Automatic Backend Tests #5790, Frontend Build #2709, Tenant PostgreSQL Baseline Generation #1615 and Tenant Migration PostgreSQL Integration #5131 were running/queued when this handover note was written. No workflow was manually dispatched or rerun. Do not claim final CI success until all four finish on the exact source/test head.
+- GAP-0002 / Issue #18 remains OPEN / P0. Operational RLS/runtime-role architecture remains unapproved; do not implement it without owner approval. No production/customer database, live migration, deployment or infrastructure action was performed.
+- Next action: observe the automatic CI result for the correction commit. If Backend Tests identifies further failures, correct those before selecting the next GAP-0002 model. Do not switch to GAP-0102.
