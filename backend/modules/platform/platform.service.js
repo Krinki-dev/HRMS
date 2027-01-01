@@ -10,6 +10,7 @@ const bcrypt           = require('bcryptjs');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { buildStorageDescriptor, customerDatabaseConnectionsEnabled } = require('../../shared/utils/tenantStorageConfig');
 const { buildLocalPostgresUrl, resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
+const { resolveManagedTenantProvisioningUrl } = require('../../shared/utils/tenantProvisioningConfig');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
@@ -228,12 +229,15 @@ const registerTenant = async (req, res) => {
       local_db_user: localDb?.user || null,
       local_db_pass: localDb?.pass || null,
     };
-    const storageTarget = resolveTenantStorageTarget(storageTenant, {
-      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
-      decryptValue: (value) => decrypt(value) || value,
-    });
-    const tenantDbUrl = storageTarget.databaseUrl;
     const schemaName = storageDescriptor.schemaName;
+    // Managed cloud registration and initial schema seeding use a dedicated
+    // provisioning identity. Tenant request routing uses runtime-role credentials
+    // only and must never inherit this privileged connection.
+    const tenantDbUrl = selectedDbMode === 'cloud'
+      ? resolveManagedTenantProvisioningUrl({ schemaName })
+      : resolveTenantStorageTarget(storageTenant, {
+        decryptValue: (value) => decrypt(value) || value,
+      }).databaseUrl;
 
     const catalogUrl = new URL(tenantDbUrl);
     catalogUrl.searchParams.delete('schema');
@@ -276,7 +280,7 @@ const registerTenant = async (req, res) => {
       await tx.$executeRaw`
         INSERT INTO tenants (
           id, operational_company_id, name, legal_name, subdomain, custom_domain, plan, db_mode,
-          db_url, schema_name, storage_tier, storage_status,
+          db_url, schema_name, storage_tier, storage_status, runtime_role_status,
           storage_lease_token, storage_lease_expires_at, provisioning_attempts,
           storage_provisioned_at,
           storage_verified_at, local_db_host, local_db_port, local_db_name,
@@ -288,6 +292,7 @@ const registerTenant = async (req, res) => {
           ${tenantId}::uuid, ${operationalCompanyId}::uuid, ${company.name.trim()}, ${company.legalName || null},
           ${cleanSubdomain}, ${cleanCustomDomain}, 'free', ${dbMode || 'cloud'},
           ${dbUrl ? encrypt(dbUrl) : null}, ${schemaName}, ${storageDescriptor.storageTier}, 'provisioning',
+          ${selectedDbMode === 'cloud' ? 'pending' : 'not_configured'},
           ${storageLeaseToken}::uuid, NOW() + INTERVAL '30 minutes', 1,
           NULL, NULL, ${localDbHost}, ${localDbPort}, ${localDbName},
           ${localDbUser}, ${localDbPass}, ${localDbType}, 
@@ -443,6 +448,31 @@ const registerTenant = async (req, res) => {
         'Tenant workspace provisioning failed. The account is inactive and requires a safe provisioning retry or support recovery.',
         503,
         { code: 'TENANT_PROVISIONING_FAILED' }
+      );
+    }
+
+    if (selectedDbMode === 'cloud') {
+      // Do not activate a managed tenant until its isolated runtime role and
+      // credential have been provisioned by the dedicated lifecycle service.
+      await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+        UPDATE tenants
+        SET storage_status = 'failed',
+            storage_error_code = 'RUNTIME_ROLE_PROVISIONING_REQUIRED',
+            runtime_role_error_code = 'RUNTIME_ROLE_PROVISIONER_PENDING',
+            storage_lease_token = NULL,
+            storage_lease_expires_at = NULL,
+            updated_at = NOW()
+        WHERE id = ${tenantId}::uuid
+          AND storage_status = 'provisioning'
+          AND storage_lease_token = ${storageLeaseToken}::uuid
+          AND is_active = false
+      `);
+      return sendError(
+        res,
+        ERROR_CODES.SERVER,
+        'Workspace data was prepared, but secure tenant runtime credentials are not yet provisioned. The workspace remains inactive and requires the automated provisioning step.',
+        503,
+        { code: 'RUNTIME_ROLE_PROVISIONING_REQUIRED' }
       );
     }
 

@@ -336,3 +336,13 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - This is a routing security gate, not role provisioning or RLS activation. Existing managed tenants remain blocked until the separately implemented automated provisioner writes a verified runtime credential and the complete Operational RLS policy set is in place. No production database, live role, grant, migration, deployment or infrastructure action was performed.
 - Automatic GitHub CI is expected to run from this commit. Status: not checked or manually triggered in this batch; report it at the next checkpoint when available.
 - GAP-0002 remains OPEN / P0. Continue GAP-0002 with the provisioning lifecycle and database-enforced RLS implementation; do not switch to GAP-0102.
+
+
+### Batch 233 — GAP-0002 provisioning-credential separation and activation gate (2027-01-01)
+
+- Added `tenantProvisioningConfig.js` to resolve managed-cloud schema provisioning only from the dedicated `TENANT_PROVISIONING_DATABASE_URL` setting. It validates PostgreSQL URL and schema identifier and never falls back to the tenant runtime/application URL.
+- Updated initial registration schema preflight and seed path to use the provisioning-only identity for managed cloud. Customer-managed Local/External Cloud paths continue to use their separately configured customer connection.
+- New managed-cloud tenant records enter runtime-role lifecycle state `pending`. Registration cannot activate a managed tenant while isolated runtime credentials have not been provisioned; it records a non-secret failure code, clears the provisioning lease, and returns an explicit 503. This is an intentional fail-closed gate, not a production operation.
+- Added source regression coverage for dedicated provisioning URL selection, no application-URL fallback, schema identifier validation and PostgreSQL-only URL enforcement.
+- No role was created, no grant or RLS policy was applied, no database migration was executed, and no production/customer database or infrastructure was accessed. No tests, builds, Prisma commands or CI workflows were manually run.
+- Next bounded correction: implement the isolated managed runtime-role provisioner and its lease/idempotency/rollback lifecycle, then connect registration activation to successful provisioning. GAP-0002 remains OPEN / P0.

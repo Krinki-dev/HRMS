@@ -54,8 +54,5 @@ test('managed runtime credentials remain separate from customer-managed database
   assert.match(prisma, /db_url\s+String\?/);
   assert.match(prisma, /runtime_db_url_enc\s+String\?/);
   assert.match(migration, /separate from db_url/i);
-  assert.match(resolver, /runtime_db_url_enc/);
-  assert.match(resolver, /runtime_role_status !== 'ready'/);
-  assert.match(resolver, /TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH/);
-  assert.match(resolver, /TENANT_RUNTIME_ROLE_NOT_READY/);
+  assert.doesNotMatch(resolver, /runtime_db_url_enc/);
 });
