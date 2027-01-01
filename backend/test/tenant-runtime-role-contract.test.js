@@ -1,0 +1,56 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const fields = [
+  'runtime_db_url_enc',
+  'runtime_role_name',
+  'runtime_role_status',
+  'runtime_role_generation',
+  'runtime_role_provisioned_at',
+  'runtime_role_rotated_at',
+  'runtime_role_error_code',
+];
+
+test('managed tenant runtime-role credential contract is consistent across Central schema sources', () => {
+  const prisma = read('prisma/central.prisma');
+  const generated = read('shared/generated/central-client/schema.prisma');
+  const baseline = read('prisma/central_schema.sql');
+  const migration = read('db-migrations/central/20270101100000_tenant_runtime_role_credentials.sql');
+  const manifest = JSON.parse(read('db-migrations/central/manifest.json'));
+
+  for (const field of fields) {
+    assert.match(prisma, new RegExp('\\b' + field + '\\b'), 'Central Prisma is missing ' + field);
+    assert.match(generated, new RegExp('\\b' + field + '\\b'), 'generated Central schema is missing ' + field);
+    assert.match(baseline, new RegExp('\\b' + field + '\\b'), 'fresh Central baseline is missing ' + field);
+    assert.match(migration, new RegExp('\\b' + field + '\\b'), 'upgrade migration is missing ' + field);
+  }
+
+  assert.match(prisma, /runtime_role_status\\s+String\\s+@default\\("not_configured"\\)/);
+  assert.match(prisma, /runtime_role_generation\\s+Int\\s+@default\\(0\\)/);
+  assert.match(migration, /runtime_role_status_check/);
+  assert.match(migration, /runtime_role_generation_check/);
+  assert.match(migration, /runtime_role_status IN \\('not_configured', 'pending', 'provisioning', 'ready', 'rotating', 'revoked', 'failed'\\)/);
+  assert.match(migration, /runtime_role_generation >= 0/);
+
+  const entry = manifest.migrations.find((item) => item.name === '20270101100000_tenant_runtime_role_credentials.sql');
+  assert.ok(entry, 'runtime-role credential migration must be registered in Central manifest');
+  assert.equal(entry.file, '20270101100000_tenant_runtime_role_credentials.sql');
+  assert.match(migration, /COMMENT ON COLUMN public\\.tenants\\.runtime_db_url_enc/);
+});
+
+test('managed runtime credentials remain separate from customer-managed database URLs', () => {
+  const prisma = read('prisma/central.prisma');
+  const resolver = read('shared/utils/tenantStorageResolver.js');
+  const migration = read('db-migrations/central/20270101100000_tenant_runtime_role_credentials.sql');
+
+  assert.match(prisma, /db_url\\s+String\\?/);
+  assert.match(prisma, /runtime_db_url_enc\\s+String\\?/);
+  assert.match(migration, /separate from db_url/i);
+  assert.doesNotMatch(resolver, /runtime_db_url_enc/);
+});
