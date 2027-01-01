@@ -214,3 +214,15 @@ test('organization-integrity migration is ordered, preflights cross-company refe
   assert.match(organizationMigration, /DROP CONSTRAINT IF EXISTS/);
   assert.match(organizationMigration, /IS DISTINCT FROM/);
 });
+
+
+test('shared managed tenants fail closed until a dedicated RLS-bound runtime role lifecycle exists', () => {
+  const resolver = fs.readFileSync(path.join(root, 'shared/utils/tenantStorageResolver.js'), 'utf8');
+  const provisioner = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeRoleProvisioner.js'), 'utf8');
+  assert.match(resolver, /runtime_role_status !== 'ready'/);
+  assert.match(resolver, /TENANT_RUNTIME_ROLE_NOT_READY/);
+  assert.match(provisioner, /storage_tier = 'dedicated_schema'/);
+  assert.equal(inventory.runtime_role_lifecycle_review.status, 'SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED');
+  assert.match(inventory.runtime_role_lifecycle_review.required_completion[0], /shared-schema role lifecycle/);
+  assert.match(inventory.runtime_role_lifecycle_review.fail_closed, /rejects managed cloud routing/);
+});
