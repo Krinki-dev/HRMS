@@ -49,18 +49,7 @@ test('Employee FnF settlement enforces company, exit-employee and payslip-employ
   const leaveTypeB = await db.leave_types.create({
     data: { company_id: companyB.id, name: 'Company B Leave', code: 'FNF-B-LEAVE' },
   });
-  const foreignSalary = await db.employee_salaries.create({
-    data: {
-      employee_id: employeeA2.id,
-      salary_structure_id: salaryStructureB.id,
-      ctc_annual: 12000000,
-      basic: 500000,
-      hra: 250000,
-      gross_monthly: 1000000,
-      net_monthly: 900000,
-      effective_from: new Date('2026-01-01T00:00:00.000Z'),
-    },
-  });
+
   const foreignLeaveBalance = await db.leave_balances.create({
     data: {
       employee_id: employeeA2.id,
@@ -95,7 +84,6 @@ test('Employee FnF settlement enforces company, exit-employee and payslip-employ
     await db.employee_exits.deleteMany({ where: { id: { in: [exitA.id, exitA2.id] } } });
     await db.payslips.deleteMany({ where: { id: payslipB.id } });
     await db.payroll_runs.deleteMany({ where: { id: payrollRunB.id } });
-    await db.employee_salaries.deleteMany({ where: { id: foreignSalary.id } });
     await db.leave_balances.deleteMany({ where: { id: foreignLeaveBalance.id } });
     await db.salary_structures.deleteMany({ where: { id: salaryStructureB.id } });
     await db.leave_types.deleteMany({ where: { id: leaveTypeB.id } });
