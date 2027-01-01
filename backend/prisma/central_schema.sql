@@ -67,6 +67,14 @@ CREATE TABLE IF NOT EXISTS tenants (
   --   hybrid        → legacy-only value; new allocations reject hybrid mode
   db_mode             TEXT          NOT NULL DEFAULT 'cloud',          -- 'cloud' | 'external_cloud' | 'local' (PostgreSQL only)
   db_url              TEXT,                                            -- encrypted cloud/external URL
+  -- Managed runtime credentials are distinct from customer-managed db_url.
+  runtime_db_url_enc TEXT,
+  runtime_role_name TEXT,
+  runtime_role_status TEXT NOT NULL DEFAULT 'not_configured' CHECK (runtime_role_status IN ('not_configured', 'pending', 'provisioning', 'ready', 'rotating', 'revoked', 'failed')),
+  runtime_role_generation INTEGER NOT NULL DEFAULT 0 CHECK (runtime_role_generation >= 0),
+  runtime_role_provisioned_at TIMESTAMPTZ,
+  runtime_role_rotated_at TIMESTAMPTZ,
+  runtime_role_error_code TEXT,
   schema_name         TEXT,                                            -- for shared DB: schema name (e.g., 'tenant_abc')
   local_db_type       TEXT,                                            -- 'postgres' | 'mysql' | 'mssql'
   local_db_host       TEXT,                                            -- encrypted host
