@@ -37,6 +37,8 @@ test('managed tenant runtime-role credential contract is consistent across Centr
   assert.match(migration, /runtime_role_generation_check/);
   assert.match(migration, /runtime_role_status IN \('not_configured', 'pending', 'provisioning', 'ready', 'rotating', 'revoked', 'failed'\)/);
   assert.match(migration, /runtime_role_generation >= 0/);
+  assert.match(baseline, /CREATE INDEX IF NOT EXISTS tenants_runtime_role_status_idx/);
+  assert.match(migration, /CREATE INDEX IF NOT EXISTS tenants_runtime_role_status_idx/);
 
   const entry = manifest.migrations.find((item) => item.name === '20270101100000_tenant_runtime_role_credentials.sql');
   assert.ok(entry, 'runtime-role credential migration must be registered in Central manifest');
