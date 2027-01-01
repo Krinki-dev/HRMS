@@ -3511,3 +3511,12 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Added source-contract tests for removal of the fixed `public.companies` dependency, schema-qualified company lookup, parameter binding, missing-company rejection and preflight ordering.
 - Source files updated on the existing PR #35 branch. Tests, builds, Prisma commands and CI were not run, per the current session restriction. No database connection, migration execution, role/grant operation, production/customer DB or infrastructure action was performed.
 - GAP-0002 remains OPEN / P0. Next: continue explicit per-table RLS predicate design only after reconciling the complete ownership graph and catalog/FK prerequisites; do not enable policies from schema-graph classification alone.
+
+
+## GAP-0002 — Batch 245 inherited ownership-path reconciliation
+
+- Reconciled all 30 `inherited_company_scoped` Prisma models into explicit parent paths ending at a direct company-scoped ancestor; the source graph contains 32 relation edges.
+- The ownership predicate contract for each inherited row is recursive: the complete enforced parent chain must resolve to a direct company-scoped ancestor whose `company_id` equals `hrms_security.current_runtime_company_id()`. A missing, ambiguous, or cross-company parent must deny access.
+- This is not proof of PostgreSQL FK catalog integrity. The Prisma relations are not uniformly tenant-composite, and some paths pass through inherited parents (for example exit checklist items and interview feedback). `attendance` also has a composite relation to leave applications; both child-to-parent column pairs must be preserved exactly.
+- Explicit blockers: compare deployed FK definitions/validation/actions to the Prisma relation graph; verify every parent key and recursive path; inspect write services for cross-company parent references; and build adversarial two-company tests before any RLS policy generation.
+- `backend/db-migrations/operational/tenant-ownership-inventory.json` now carries per-model ownership paths and predicate contracts, with source schema blob SHA. `policy_generation_allowed` remains `false`; Operational RLS remains disabled. No migration, database connection, test, build, Prisma command, or CI workflow was run.
