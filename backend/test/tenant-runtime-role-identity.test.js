@@ -39,6 +39,8 @@ test('protected runtime identity mapping uses session_user and a non-caller-cont
   assert.match(sql, /mapping\.role_name = session_user/);
   assert.match(sql, /SET search_path = pg_catalog, hrms_security/);
   assert.match(sql, /REVOKE ALL ON TABLE hrms_security\.tenant_runtime_role_map FROM PUBLIC/);
+  assert.doesNotMatch(sql, /REFERENCES\s+public\.companies/i, 'mapping must not assume every tenant company lives in public');
+  assert.match(sql, /Company existence is checked in the resolved tenant schema/);
   assert.doesNotMatch(sql, /current_setting\s*\(\s*'app\.current_tenant'/i);
   assert.doesNotMatch(sql, /CREATE POLICY|ENABLE ROW LEVEL SECURITY/i);
 });
