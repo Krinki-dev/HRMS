@@ -129,7 +129,8 @@
     "Global-reference candidates and retained shared-source records are separate inventory classes, not unlinked omissions. Global-reference tenant read access and all writes remain gated pending owner/domain confirmation; retained shared records remain unavailable to tenant runtime.",
     "Batch 245 reconciles all 30 Prisma-inherited models to a complete parent path ending at a direct company-scoped ancestor (31 relation edges). This is source-graph evidence only. PostgreSQL FK catalog parity, constraint validation/actions, and adversarial write-path integrity remain unverified; policy_generation_allowed remains false.",
     "Batch 246 adds a complete static inventory of every declared Prisma relation edge, including ordered FK columns, declared actions, constraint names and company-scope classifications. It also records explicit logical-parent predicates for temp_auth_tokens and compoff_records. These remain Prisma-source declarations only; PostgreSQL catalog and runtime write-path verification are still required.",
-    "Batch 246 corrects the relation parser to include named Prisma relations; the complete owning-side relation inventory now includes all 91 edges. Seven company-qualified organization/employee relations were corrected in Prisma and a registered idempotent migration was added. Five direct-to-direct relations remain under explicit consistency review, including the global-role exception. PostgreSQL catalog and write-path verification remain unverified."
+    "Batch 246 corrects the relation parser to include named Prisma relations; the complete owning-side relation inventory now includes all 91 edges. Seven company-qualified organization/employee relations were corrected in Prisma and a registered idempotent migration was added. Five direct-to-direct relations remain under explicit consistency review, including the global-role exception. PostgreSQL catalog and write-path verification remain unverified.",
+    "Batch 246 adds 69 scalar identifier-like fields across 47 models that are not covered by owning-side Prisma relations. They are discovery candidates only; no FK or tenant ownership is inferred. All require writer/domain trace before RLS eligibility."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -2686,6 +2687,578 @@
       "Migration preflights existing references and fails closed on missing/cross-company organization or employee references.",
       "This source migration has not been executed; deployed catalog state and data compatibility are unknown.",
       "The users.role global-system-role exception remains deliberately unresolved and must not be converted to an unsafe composite FK."
+    ]
+  },
+  "scalar_reference_candidates": {
+    "source_schema_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
+    "status": "STATIC_IDENTIFIER_CANDIDATES__NO_FK_OR_WRITER_PROOF",
+    "model_count": 47,
+    "field_count": 69,
+    "models": [
+      {
+        "model": "departments",
+        "fields": [
+          {
+            "name": "head_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "employees",
+        "fields": [
+          {
+            "name": "central_kyc_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "employee_photo_consents",
+        "fields": [
+          {
+            "name": "actor_user_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "otp_store",
+        "fields": [
+          {
+            "name": "tenant_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "temp_auth_tokens",
+        "fields": [
+          {
+            "name": "user_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "regularization_requests",
+        "fields": [
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "compoff_records",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          },
+          {
+            "name": "granted_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "leave_applications",
+        "fields": [
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "leave_encashments",
+        "fields": [
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "payroll_runs",
+        "fields": [
+          {
+            "name": "processed_by",
+            "type": "String?"
+          },
+          {
+            "name": "locked_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "payroll_bonuses",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "employee_transfers",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "employee_exits",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "exit_checklist_items",
+        "fields": [
+          {
+            "name": "completed_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "fnf_settlements",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          },
+          {
+            "name": "processed_by",
+            "type": "String?"
+          },
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "compliance_filings",
+        "fields": [
+          {
+            "name": "filed_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "compliance_files",
+        "fields": [
+          {
+            "name": "filing_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "job_requisitions",
+        "fields": [
+          {
+            "name": "department_id",
+            "type": "String?"
+          },
+          {
+            "name": "designation_id",
+            "type": "String?"
+          },
+          {
+            "name": "branch_id",
+            "type": "String?"
+          },
+          {
+            "name": "approved_by",
+            "type": "String?"
+          },
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "job_postings",
+        "fields": [
+          {
+            "name": "external_ids",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "candidate_onboarding_invites",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "candidate_stage_history",
+        "fields": [
+          {
+            "name": "changed_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "interviews",
+        "fields": [
+          {
+            "name": "interviewer_ids",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "interview_feedback",
+        "fields": [
+          {
+            "name": "interviewer_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "offers",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "performance_goals",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          },
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "appraisals",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          },
+          {
+            "name": "submitted_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "trainings",
+        "fields": [
+          {
+            "name": "trainer_employee_id",
+            "type": "String?"
+          },
+          {
+            "name": "target_dept_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "training_nominations",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          },
+          {
+            "name": "nominated_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "training_attendance",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          },
+          {
+            "name": "marked_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "training_feedback",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "training_certificates",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "assets",
+        "fields": [
+          {
+            "name": "branch_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "asset_allocations",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String"
+          },
+          {
+            "name": "deduction_requested_by",
+            "type": "String?"
+          },
+          {
+            "name": "deduction_reviewed_by",
+            "type": "String?"
+          },
+          {
+            "name": "deduction_fnf_settlement_id",
+            "type": "String?"
+          },
+          {
+            "name": "allocated_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "expense_claims",
+        "fields": [
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "automation_tasks",
+        "fields": [
+          {
+            "name": "triggered_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "notification_config",
+        "fields": [
+          {
+            "name": "sms_sender_id",
+            "type": "String?"
+          },
+          {
+            "name": "wa_phone_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "backup_config",
+        "fields": [
+          {
+            "name": "gdrive_folder_id",
+            "type": "String?"
+          },
+          {
+            "name": "onedrive_tenant_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "audit_logs",
+        "fields": [
+          {
+            "name": "user_id",
+            "type": "String?"
+          },
+          {
+            "name": "record_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "sync_conflict_logs",
+        "fields": [
+          {
+            "name": "record_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "temp_exports",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "announcements",
+        "fields": [
+          {
+            "name": "audience_ids",
+            "type": "String"
+          },
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "announcement_reads",
+        "fields": [
+          {
+            "name": "user_id",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "surveys",
+        "fields": [
+          {
+            "name": "audience_ids",
+            "type": "String"
+          },
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "survey_responses",
+        "fields": [
+          {
+            "name": "employee_id",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "employee_onboarding_draft",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "shift_swap_requests",
+        "fields": [
+          {
+            "name": "approved_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      },
+      {
+        "model": "leave_policy_versions",
+        "fields": [
+          {
+            "name": "created_by",
+            "type": "String?"
+          }
+        ],
+        "status": "UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE"
+      }
+    ],
+    "constraints": [
+      "These are scalar identifier-like fields not covered by an owning-side Prisma relation; suffix matching is a discovery aid, not proof that a field is a foreign key.",
+      "Trace every active service, route, worker, queue, export, raw SQL writer and reader before assigning a tenant predicate or adding a constraint.",
+      "External provider IDs, JSON arrays, polymorphic record IDs, historical actor IDs and Central-database identifiers require distinct domain dispositions; do not add Operational foreign keys blindly.",
+      "No scalar candidate is policy-eligible until its parent domain, company scope, lifecycle, nullability and writer integrity are explicitly verified."
     ]
   }
 }
