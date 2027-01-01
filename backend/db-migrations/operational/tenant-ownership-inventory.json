@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 237,
+  "batch": 239,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
@@ -11,7 +11,10 @@
     "tenant_root": 1,
     "direct_company_scoped": 53,
     "inherited_company_scoped": 30,
-    "unlinked_requires_classification": 7,
+    "logical_parent_scoped": 2,
+    "global_reference_candidates": 3,
+    "retained_shared": 2,
+    "unlinked_requires_classification": 0,
     "total": 91
   },
   "tenant_root": [
@@ -104,19 +107,9 @@
     "employee_prev_employment",
     "leave_policy_versions"
   ],
-  "unlinked_requires_classification": [
-    "temp_auth_tokens",
-    "compoff_records",
-    "pt_slabs",
-    "lwf_rules",
-    "portal_urls",
-    "sync_conflict_logs",
-    "system_logs"
-  ],
+  "unlinked_requires_classification": [],
   "inheritance_rule": "A model is inherited only when its Prisma @relation graph reaches a direct company-scoped model. This is a schema-graph classification, not proof that every FK is composite or every query is isolated.",
   "unlinked_review": {
-    "temp_auth_tokens": "Authentication lifecycle record has user_id but no Prisma relation; decide whether global identity, tenant-scoped, or platform auth storage before RLS.",
-    "compoff_records": "Contains employee_id but has no Prisma relation to employees; likely employee-derived tenant data, but add verified ownership/FK before policy generation.",
     "pt_slabs": "State-based statutory reference table; determine whether immutable platform reference data or company-overridable tenant data.",
     "lwf_rules": "State-based statutory reference table; determine whether immutable platform reference data or company-overridable tenant data.",
     "portal_urls": "Portal integration URL catalog has no company key/relation; determine platform-global vs tenant-configurable ownership.",
@@ -131,21 +124,11 @@
     "The companies root table is scoped through runtime role mapping and must not be treated as an ordinary company_id table.",
     "Do not add company_id to unlinked models without the explicit domain classification above.",
     "Batch 237 source trace distinguishes tenant-derived dormant records, global-reference candidates, and retained shared dormant logs. These are evidence-backed provisional dispositions, not owner-approved domain changes or verified database constraints.",
-    "Batch 237 does not authorize RLS policy generation: temp_auth_tokens/compoff_records still require verified parent FK/catalog and lifecycle disposition; pt_slabs/lwf_rules/portal_urls require explicit global-reference/write-boundary confirmation; sync_conflict_logs/system_logs remain excluded from tenant runtime access."
+    "Batch 237 does not authorize RLS policy generation: temp_auth_tokens/compoff_records still require verified parent FK/catalog and lifecycle disposition; pt_slabs/lwf_rules/portal_urls require explicit global-reference/write-boundary confirmation; sync_conflict_logs/system_logs remain excluded from tenant runtime access.",
+    "Batch 239 reconciles the two scalar parent-key records as logical_parent_scoped, not Prisma-inherited: temp_auth_tokens.user_id and compoff_records.employee_id have no Prisma @relation. This is an ownership-category correction only; neither parent FK/catalog integrity nor policy eligibility is verified.",
+    "Global-reference candidates and retained shared-source records are separate inventory classes, not unlinked omissions. Global-reference tenant read access and all writes remain gated pending owner/domain confirmation; retained shared records remain unavailable to tenant runtime."
   ],
   "unlinked_review_evidence": {
-    "temp_auth_tokens": {
-      "disposition": "tenant_derived_dormant",
-      "source_evidence": "Operational Prisma model has user_id; tenantMigrationReferenceManifest maps user_id to users.id and derives company_id from the parent user. tenantMigrationModelManifest records no active Operational auth consumer; active reset/blacklist/OTP flows use other models.",
-      "isolation_requirement": "If retained in Operational storage, enforce tenant ownership by joining users.company_id through a verified user_id FK; do not classify as platform-global or expose to shared runtime roles.",
-      "action": "Keep unassessed for policy generation until FK/catalog and lifecycle disposition are reconciled."
-    },
-    "compoff_records": {
-      "disposition": "employee_derived_dormant",
-      "source_evidence": "Operational Prisma model has employee_id; tenantMigrationReferenceManifest maps it to employees.id and derives company_id from the parent employee. tenantMigrationModelManifest records no mounted Comp-Off route/service.",
-      "isolation_requirement": "If retained, enforce employee ownership through a verified employee_id FK and derive company scope from employees.company_id; no company_id backfill or FK is introduced without orphan/cutover handling.",
-      "action": "Keep unassessed for policy generation until dormant-table retention and legacy-row integrity are reconciled."
-    },
     "pt_slabs": {
       "disposition": "global_reference_candidate",
       "source_evidence": "Compliance service reads pt_slabs by state and salary ordering; no company_id exists and no tenant-owned mutation path is evidenced in the reviewed service.",
@@ -175,6 +158,37 @@
       "source_evidence": "No active Operational model consumer is recorded in tenantMigrationModelManifest; application logging uses the logger path, not a proven tenant-scoped system_logs lifecycle.",
       "isolation_requirement": "Keep inaccessible to tenant runtime roles; use a separate tenant-safe audit/log model if tenant-visible events are later required.",
       "action": "Keep in shared-source quarantine; no RLS policy generated from absent ownership."
+    }
+  },
+  "logical_parent_scoped": [
+    "temp_auth_tokens",
+    "compoff_records"
+  ],
+  "global_reference_candidates": [
+    "pt_slabs",
+    "lwf_rules",
+    "portal_urls"
+  ],
+  "retained_shared": [
+    "sync_conflict_logs",
+    "system_logs"
+  ],
+  "logical_parent_scope_review": {
+    "temp_auth_tokens": "Dormant user-derived record with scalar user_id and no Prisma relation. Reference manifest maps user_id to users.id; tenant scope derives through users.company_id only after a real FK/catalog and lifecycle are verified.",
+    "compoff_records": "Dormant employee-derived record with scalar employee_id and no Prisma relation. Reference manifest maps employee_id to employees.id; tenant scope derives through employees.company_id only after a real FK/catalog and lifecycle are verified."
+  },
+  "logical_parent_scope_evidence": {
+    "temp_auth_tokens": {
+      "disposition": "tenant_derived_dormant",
+      "source_evidence": "Operational Prisma model has user_id; tenantMigrationReferenceManifest maps user_id to users.id and derives company_id from the parent user. tenantMigrationModelManifest records no active Operational auth consumer; active reset/blacklist/OTP flows use other models.",
+      "isolation_requirement": "If retained in Operational storage, enforce tenant ownership by joining users.company_id through a verified user_id FK; do not classify as platform-global or expose to shared runtime roles.",
+      "action": "Keep unassessed for policy generation until FK/catalog and lifecycle disposition are reconciled."
+    },
+    "compoff_records": {
+      "disposition": "employee_derived_dormant",
+      "source_evidence": "Operational Prisma model has employee_id; tenantMigrationReferenceManifest maps it to employees.id and derives company_id from the parent employee. tenantMigrationModelManifest records no mounted Comp-Off route/service.",
+      "isolation_requirement": "If retained, enforce employee ownership through a verified employee_id FK and derive company scope from employees.company_id; no company_id backfill or FK is introduced without orphan/cutover handling.",
+      "action": "Keep unassessed for policy generation until dormant-table retention and legacy-row integrity are reconciled."
     }
   }
 }

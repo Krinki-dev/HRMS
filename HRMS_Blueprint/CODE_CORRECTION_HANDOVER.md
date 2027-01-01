@@ -398,3 +398,11 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added a source-contract assertion for the company prerequisite and ordering of identity binding before runtime credential activation.
 - This does not implement Free/Trial shared-schema provisioning, does not enable Operational RLS, and does not prove the per-table policy set or complete pool/worker coverage. GAP-0002 remains OPEN / P0; no activation readiness claim is made.
 - No tests, builds, Prisma commands or manual CI were run. No database connection, migration execution, role/grant operation, production/customer DB access or infrastructure action was performed.
+
+### Batch 239 — GAP-0002 ownership inventory category reconciliation (2027-01-01)
+
+- Reconciled the 91-model inventory into mutually exclusive source categories: 1 tenant root, 53 direct company-scoped, 30 Prisma-relation inherited, 2 logical-parent-scoped, 3 global-reference candidates and 2 retained shared-source records. Total remains 91.
+- Reclassified temp_auth_tokens and compoff_records as logical-parent-scoped rather than Prisma-inherited: each has a scalar parent key but no Prisma @relation. Their company ownership still depends on a verified database FK/catalog and lifecycle contract; this correction does not mark either RLS-ready.
+- Classified pt_slabs, lwf_rules and portal_urls separately as global-reference candidates, and sync_conflict_logs/system_logs as retained shared-source records. No global-reference write access or retained-shared tenant access is authorized by this inventory.
+- Updated inventory source-contract tests for exclusive counts and logical-parent FK prerequisites. RLS remains NOT_ENABLED and policy generation remains blocked.
+- No tests/builds/Prisma commands/manual CI were run; no database, migration, role/grant, production/customer or infrastructure operation was performed.

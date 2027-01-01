@@ -15,6 +15,9 @@ test('GAP-0002 ownership inventory covers every Operational Prisma model exactly
     inventory.tenant_root,
     inventory.direct_company_scoped,
     inventory.inherited_company_scoped,
+    inventory.logical_parent_scoped,
+    inventory.global_reference_candidates,
+    inventory.retained_shared,
     inventory.unlinked_requires_classification,
   ];
   const names = groups.flat();
@@ -24,12 +27,18 @@ test('GAP-0002 ownership inventory covers every Operational Prisma model exactly
   assert.equal(inventory.counts.tenant_root, 1);
   assert.equal(inventory.counts.direct_company_scoped, 53);
   assert.equal(inventory.counts.inherited_company_scoped, 30);
-  assert.equal(inventory.counts.unlinked_requires_classification, 7);
+  assert.equal(inventory.counts.logical_parent_scoped, 2);
+  assert.equal(inventory.counts.global_reference_candidates, 3);
+  assert.equal(inventory.counts.retained_shared, 2);
+  assert.equal(inventory.counts.unlinked_requires_classification, 0);
+  assert.deepEqual(inventory.logical_parent_scoped, ['temp_auth_tokens', 'compoff_records']);
+  assert.deepEqual(inventory.global_reference_candidates, ['pt_slabs', 'lwf_rules', 'portal_urls']);
+  assert.deepEqual(inventory.retained_shared, ['sync_conflict_logs', 'system_logs']);
   assert.deepEqual(inventory.tenant_root, ['companies']);
 });
 
 test('unlinked ownership models remain explicit and block automatic RLS generation', () => {
-  assert.equal(inventory.unlinked_requires_classification.length, 7);
+  assert.equal(inventory.unlinked_requires_classification.length, 0);
   for (const model of inventory.unlinked_requires_classification) {
     assert.equal(typeof inventory.unlinked_review[model], 'string');
     assert.ok(inventory.unlinked_review[model].length > 20);
@@ -59,6 +68,15 @@ test('Batch 237 records source-backed dispositions for all seven unlinked models
   assert.equal(evidence.lwf_rules.disposition, 'global_reference_candidate');
   assert.equal(evidence.sync_conflict_logs.disposition, 'retained_shared_dormant');
   assert.equal(evidence.system_logs.disposition, 'retained_shared_dormant');
+  assert.equal(inventory.rls_status, 'NOT_ENABLED');
+  assert.equal(inventory.policy_generation_allowed, false);
+});
+
+test('logical parent-key records are not mislabeled as Prisma-inherited or unlinked models', () => {
+  assert.deepEqual(Object.keys(inventory.logical_parent_scope_evidence).sort(), ['compoff_records', 'temp_auth_tokens']);
+  assert.match(inventory.logical_parent_scope_evidence.temp_auth_tokens.isolation_requirement, /verified user_id FK/i);
+  assert.match(inventory.logical_parent_scope_evidence.compoff_records.isolation_requirement, /verified employee_id FK/i);
+  assert.equal(inventory.counts.total, 1 + 53 + 30 + 2 + 3 + 2);
   assert.equal(inventory.rls_status, 'NOT_ENABLED');
   assert.equal(inventory.policy_generation_allowed, false);
 });
