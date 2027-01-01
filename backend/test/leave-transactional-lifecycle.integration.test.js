@@ -229,6 +229,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await createEffectivePolicyVersion(limitedType);
     await db.leave_balances.create({
       data: {
+        company_id: company.id,
         employee_id: employee.id,
         leave_type_id: limitedType.id,
         year: 2027,
