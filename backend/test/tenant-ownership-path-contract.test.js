@@ -1,0 +1,114 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const schema = fs.readFileSync(path.join(root, 'prisma/schema.prisma'), 'utf8');
+const inventory = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/operational/tenant-ownership-inventory.json'), 'utf8'));
+const identityMigration = fs.readFileSync(path.join(root, 'db-migrations/operational/20270101120000_protected_runtime_role_identity.sql'), 'utf8');
+
+function parseModelBlocks(source) {
+  const declarations = [...source.matchAll(/^model\\s+(\\w+)\\s*\\{/gm)];
+  return new Map(declarations.map((match, index) => {
+    const end = declarations[index + 1]?.index ?? source.length;
+    return [match[1], source.slice(match.index, end).split('\\n}')[0]];
+  }));
+}
+
+function parseRelations(source) {
+  const models = parseModelBlocks(source);
+  const edges = [];
+  for (const [child, block] of models) {
+    const relation = /^\\s*(\\w+)\\s+(\\w+)\\??\\s+@relation\\(\\s*fields:\\s*\\[([^\\]]+)\\],\\s*references:\\s*\\[([^\\]]+)\\]([^)]*)\\)/gm;
+    let match;
+    while ((match = relation.exec(block))) {
+      const options = match[5];
+      edges.push({
+        child,
+        relation: match[1],
+        parent: match[2],
+        child_fields: match[3].split(',').map((field) => field.trim()),
+        parent_fields: match[4].split(',').map((field) => field.trim()),
+        on_delete: options.match(/onDelete:\\s*(\\w+)/)?.[1] || 'DEFAULT',
+        on_update: options.match(/onUpdate:\\s*(\\w+)/)?.[1] || 'DEFAULT',
+        constraint_name: options.match(/map:\\s*"([^"]+)"/)?.[1] || null,
+        child_has_company_id: /^\\s*company_id\\s+String/m.test(block),
+        parent_has_company_id: /^\\s*company_id\\s+String/m.test(models.get(match[2]) || ''),
+        company_id_in_fk: match[3].split(',').map((field) => field.trim()).includes('company_id')
+          && match[4].split(',').map((field) => field.trim()).includes('company_id'),
+        classification: /^\\s*company_id\\s+String/m.test(block)
+          && /^\\s*company_id\\s+String/m.test(models.get(match[2]) || '')
+          && !match[3].split(',').map((field) => field.trim()).includes('company_id')
+          ? 'DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW'
+          : !/^\\s*company_id\\s+String/m.test(block)
+            ? 'INHERITED_PARENT_PREDICATE_REQUIRED'
+            : 'REVIEW',
+      });
+    }
+  }
+  return edges;
+}
+
+test('GAP-0002 relation inventory exactly matches every declared Operational Prisma FK edge', () => {
+  const actual = parseRelations(schema).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  const recorded = [...inventory.prisma_relation_inventory.relations]
+    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  assert.equal(inventory.prisma_relation_inventory.source_schema_blob_sha, inventory.source.git_blob_sha);
+  assert.deepEqual(recorded, actual);
+  assert.equal(inventory.prisma_relation_inventory.relation_count, actual.length);
+});
+
+test('every inherited model has a complete recorded path to a direct company-scoped ancestor', () => {
+  const models = inventory.inherited_parent_integrity.models;
+  assert.equal(models.length, 30);
+  assert.deepEqual(models.map((item) => item.model).sort(), [...inventory.inherited_company_scoped].sort());
+  for (const item of models) {
+    assert.ok(item.ownership_path.length >= 2, item.model + ' must have a parent ownership path');
+    assert.equal(item.ownership_path[0].model, item.model);
+    const terminal = item.ownership_path[item.ownership_path.length - 1];
+    assert.ok(inventory.direct_company_scoped.includes(terminal.model), item.model + ' must terminate at a direct company-scoped ancestor');
+    for (const edge of item.ownership_path.slice(0, -1)) {
+      assert.ok(inventory.prisma_relation_inventory.relations.some((relation) =>
+        relation.child === edge.model
+        && relation.parent === edge.parent
+        && relation.relation === edge.relation
+        && JSON.stringify(relation.child_fields) === JSON.stringify(edge.child_fields)
+        && JSON.stringify(relation.parent_fields) === JSON.stringify(edge.parent_fields)
+      ), item.model + ' contains a path edge not present in the complete relation inventory');
+    }
+  }
+});
+
+test('logical-parent tables remain explicitly gated without Prisma relation or catalog proof', () => {
+  assert.equal(inventory.logical_parent_integrity.status, 'UNVERIFIED__NO_PRISMA_RELATION');
+  assert.deepEqual(
+    inventory.logical_parent_integrity.models.map((item) => item.model).sort(),
+    ['compoff_records', 'temp_auth_tokens'],
+  );
+  for (const item of inventory.logical_parent_integrity.models) {
+    assert.equal(item.prisma_relation, false);
+    assert.equal(item.postgres_fk_status, 'UNVERIFIED');
+    assert.match(item.predicate_contract, /current runtime company/i);
+  }
+});
+
+test('protected runtime identity lookup remains based on session_user and cannot expose mapping rows', () => {
+  assert.match(identityMigration, /SECURITY DEFINER/);
+  assert.match(identityMigration, /SET search_path = pg_catalog, hrms_security/);
+  assert.match(identityMigration, /mapping\\.role_name = session_user/);
+  assert.match(identityMigration, /mapping\\.is_active = TRUE/);
+  assert.match(identityMigration, /REVOKE ALL ON TABLE hrms_security\\.tenant_runtime_role_map FROM PUBLIC/);
+  assert.match(identityMigration, /REVOKE ALL ON FUNCTION hrms_security\\.current_runtime_company_id\\(\\) FROM PUBLIC/);
+  assert.match(identityMigration, /GRANT EXECUTE ON FUNCTION hrms_security\\.current_runtime_company_id\\(\\) TO PUBLIC/);
+  assert.doesNotMatch(identityMigration, /CREATE POLICY|ENABLE ROW LEVEL SECURITY/i);
+});
+
+test('RLS policy generation remains blocked until catalog and runtime evidence is supplied', () => {
+  assert.equal(inventory.rls_status, 'NOT_ENABLED');
+  assert.equal(inventory.policy_generation_allowed, false);
+  assert.equal(inventory.prisma_relation_inventory.status, 'STATIC_PRISMA_RELATIONS_ONLY__POSTGRES_CATALOG_UNVERIFIED');
+  assert.ok(inventory.prisma_relation_inventory.constraints.some((item) => /PostgreSQL FK existence/i.test(item)));
+});
