@@ -122,11 +122,13 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   await db.leave_applications.createMany({
     data: [
       {
+        company_id: companyA.id,
         employee_id: emp2.id, leave_type_id: unpaidLeaveType.id,
         from_date: new Date(YEAR, MONTH - 1, 5), to_date: new Date(YEAR, MONTH - 1, 5),
         days: 1, status: 'approved',
       },
       {
+        company_id: companyA.id,
         employee_id: emp2.id, leave_type_id: paidLeaveType.id,
         from_date: new Date(YEAR, MONTH - 1, 8), to_date: new Date(YEAR, MONTH - 1, 8),
         days: 1, status: 'approved',
