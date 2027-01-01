@@ -17,9 +17,9 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 50 |
-| Inherited via Prisma relation | 32 |
-| No direct company ID or Prisma relation | 9 |
+| Direct `company_id` | 53 |
+| Inherited via Prisma relation | 30 |
+| No direct company ID or Prisma relation | 8 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
 | NOT_ASSESSED | 17 |
@@ -106,7 +106,7 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `employee_family` | Inherited via Prisma relation | NEEDS_RECHECK | Family/nominee list/create/update/delete/nominee-check/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the operation; child update/delete are conditional and fail closed on zero rows. Unit and restricted-role two-company child-ID substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open |
 | `employee_prev_employment` | Inherited via Prisma relation | NEEDS_RECHECK | List/create/update/delete/bulk-replace now hold the active same-company Employee `FOR SHARE` lock through the child operation; update/delete require exactly one child row matching `id + employee_id + deleted_at`. Unit and restricted-role two-company substitution/positive-control tests passed at PR #25 head `929b8cc63c8717255279e99eedccae8cbc9a1047` (Backend #4204: 873/873, 0 failed/skipped). Full model lifecycle remains open |
 | `companies` | No direct company_id or Prisma relation | NEEDS_RECHECK | Tenant root/company identity lookups; used as company fixture across restricted-role suites |
-| `otp_store` | No direct company_id or Prisma relation | NEEDS_RECHECK | Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks |
+| `otp_store` | Direct company_id | NEEDS_RECHECK | Batch 230 adds explicit tenant_id + company_id, same-company FK, and tenant/company/identifier/purpose index; OTP create/verify/attempt/consume predicates bind both ownership fields. Legacy namespace migration fails closed on malformed or orphaned records; restricted-role RLS/runtime proof remains open |
 | `temp_auth_tokens` | No direct company_id or Prisma relation | NOT_ASSESSED | Current Operational auth consumer search found no active use; active token/reset flows use the separately inventoried OTP, password-reset and blacklist models. Treat as legacy until owner/lifecycle is confirmed |
 | `regularization_requests` | Direct company_id | NEEDS_RECHECK | Batch 221 adds required company ownership and composite Employee FK; Attendance/notification paths bind the request company; full route and restricted-role lifecycle proof remains open |
 | `compoff_records` | No direct company_id or Prisma relation | NOT_ASSESSED | Phase 60 found no mounted Comp-Off route/service in Attendance, Leave or Employee modules; blueprint grant/expiry flows are not implemented lifecycle evidence |

@@ -288,3 +288,13 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Keep this production first-Platform-Admin ceremony distinct from tenant Super Admin recovery (GAP-0005) and emergency backup-key recovery. Do not reuse the development seed as a production bootstrap path.
 - Prefer standard PostgreSQL/application cryptography, existing HRMS-controlled infrastructure and open-source components. Do not introduce a paid identity/KYC/security vendor or recurring per-admin service dependency unless a separate legal/security assessment proves it necessary and the owner approves it. MFA delivery/provider cost must be evaluated before implementation; provide a secure, low-cost option without weakening MFA or identity assurance.
 - This is approval to implement and test the source design using disposable environments and dummy data only. It does **not** authorize production/customer database access, bootstrap execution, live credentials/role changes, deployment or infrastructure changes. Production launch remains gated on legal review, threat-model validation, operational runbooks and explicit release authorization.
+
+
+### Batch 230 — GAP-0002 OTP explicit tenant/company ownership (2027-01-01)
+
+- Added required `tenant_id` and `company_id` to Operational `otp_store`; added a company FK, an identifier/ownership CHECK and a composite lookup index. Prisma baseline and additive migration names are aligned.
+- Added Operational migration `20270101070000_otp_store_tenant_company_integrity.sql` (manifest count 27). Existing OTP identifiers are parsed only when they match the exact generated UUID namespace; malformed, orphaned or mismatched records abort the migration for manual review rather than guessing ownership.
+- OTP creation, resend cleanup, verification lookup, failed-attempt increment, attempt-limit cleanup and successful consume now include explicit tenant_id + company_id predicates in addition to identifier and purpose.
+- Added OTP scope normalization tests, schema/migration contract tests and migration-manifest checks. Updated Operational model scope and 91-model verification matrix. `otp_store` is now Direct company_id / NEEDS_RECHECK; it is not marked VERIFIED.
+- Exact-head CI must pass on the final commit before this batch is considered complete. Disposable CI/dummy data only; no production/customer database, live role/grant, migration execution or deployment.
+- Continue GAP-0002 only. Next source-traced candidates: remaining unlinked tables and runtime-role/RLS implementation under the already approved hybrid architecture. Do not switch GAPs.

@@ -283,11 +283,12 @@ test('uses explicit compound-manifest anchors for scalar child-table ownership',
   assert.equal(result.payroll_bonuses.scope, 'direct');
 });
 
-test('classifies keyed OTP, global reference and retained shared tables explicitly', () => {
+test('classifies explicit OTP company ownership, global reference and retained shared tables', () => {
   const result = classifyTenantTables({
     tables: ['otp_store', 'pt_slabs', 'lwf_rules', 'portal_urls', 'system_logs', 'sync_conflict_logs'],
     columns: [
       { table_name: 'otp_store', column_name: 'identifier' },
+      { table_name: 'otp_store', column_name: 'company_id' },
       { table_name: 'pt_slabs', column_name: 'state' },
       { table_name: 'lwf_rules', column_name: 'state' },
       { table_name: 'portal_urls', column_name: 'portal' },
@@ -296,8 +297,7 @@ test('classifies keyed OTP, global reference and retained shared tables explicit
     ],
     foreignKeys: [],
   });
-  assert.equal(result.otp_store.scope, 'keyed');
-  assert.equal(result.otp_store.disposition.key, 'tenant_company_otp_identifier');
+  assert.equal(result.otp_store.scope, 'direct');
   assert.equal(result.pt_slabs.scope, 'global_reference');
   assert.equal(result.pt_slabs.disposition.copyMode, 'seed_all_rows');
   assert.equal(result.lwf_rules.scope, 'global_reference');

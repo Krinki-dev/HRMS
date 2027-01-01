@@ -9,7 +9,7 @@ const schema = fs.readFileSync(schemaPath, 'utf8');
 
 const expected = {
   direct: [
-    'branches', 'departments', 'designations', 'employees', 'employee_leave_locks',
+    'branches', 'departments', 'designations', 'employees', 'employee_leave_locks', 'otp_store',
     'users', 'roles', 'regularization_requests', 'shift_swap_requests', 'shifts', 'holidays', 'leave_types', 'salary_structures',
     'payroll_runs', 'payroll_publication_deliveries', 'payslips', 'employee_salaries', 'employee_shifts', 'employee_shift_overrides', 'leave_balances', 'leave_applications', 'leave_encashments', 'payroll_bonuses', 'tds_declarations', 'fnf_settlements', 'expense_claims', 'compliance_filings', 'compliance_files',
     'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites',
@@ -30,7 +30,7 @@ const expected = {
     'employee_addresses', 'employee_education', 'employee_family', 'employee_prev_employment',
   ],
   unlinked: [
-    'companies', 'otp_store', 'temp_auth_tokens', 'compoff_records',
+    'companies', 'temp_auth_tokens', 'compoff_records',
     'pt_slabs',
     'lwf_rules', 'portal_urls', 'sync_conflict_logs', 'system_logs',
   ],

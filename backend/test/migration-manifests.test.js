@@ -11,7 +11,7 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
   assert.equal(central.length, 22);
-  assert.equal(operational.length, 26);
+  assert.equal(operational.length, 27);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
   assert.ok(central.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
@@ -19,6 +19,13 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(!central.some((item) => item.name.includes('inventory')));
   assert.ok(!central.some((item) => item.name.includes('classification_preview')));
   assert.ok(operational.some((item) => item.name.includes('asset_fnf_recovery_finance_approval')));
+  const otpIntegrity = operational.find((item) => item.name === '20270101070000_otp_store_tenant_company_integrity.sql');
+  assert.ok(otpIntegrity, 'OTP tenant/company ownership migration must be registered');
+  assert.ok(otpIntegrity.sql.includes('regexp_match('));
+  assert.ok(otpIntegrity.sql.includes('otp_store_company_fk'));
+  assert.ok(otpIntegrity.sql.includes('otp_store_tenant_company_identifier_ck'));
+  assert.ok(otpIntegrity.sql.includes('ALTER COLUMN tenant_id SET NOT NULL'));
+  assert.ok(otpIntegrity.sql.includes('ALTER COLUMN company_id SET NOT NULL'));
   const shiftSwapIntegrity = operational.find((item) => item.name === '20270101000000_shift_swap_company_integrity.sql');
   assert.ok(shiftSwapIntegrity, 'same-company Shift Swap integrity migration must be registered');
   for (const constraint of [

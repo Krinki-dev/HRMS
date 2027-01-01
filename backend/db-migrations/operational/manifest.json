@@ -104,6 +104,10 @@
     {
       "name": "20270101060000_employee_shift_company_integrity.sql",
       "file": "20270101060000_employee_shift_company_integrity.sql"
+    },
+    {
+      "name": "20270101070000_otp_store_tenant_company_integrity.sql",
+      "file": "20270101070000_otp_store_tenant_company_integrity.sql"
     }
   ]
 }

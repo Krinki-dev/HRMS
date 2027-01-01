@@ -467,9 +467,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "otp_store",
-    expectedScope: "keyed",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+    disposition: "Batch 230: explicit tenant_id + company_id, company FK and tenant/company/identifier/purpose index; OTP create, verify, attempt increment and consume predicates bind both ownership columns. Legacy namespace backfill fails closed on malformed or orphaned records. Full restricted-role runtime RLS and auth lifecycle proof remain open"
   },
   {
     name: "temp_auth_tokens",
@@ -698,7 +698,7 @@ const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 52, dependent: 32, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 53, dependent: 32, keyed: 0, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 

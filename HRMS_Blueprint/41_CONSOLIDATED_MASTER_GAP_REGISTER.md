@@ -3429,3 +3429,11 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Keep this production first-Platform-Admin ceremony distinct from tenant Super Admin recovery (GAP-0005) and emergency backup-key recovery. Do not reuse the development seed as a production bootstrap path.
 - Prefer standard PostgreSQL/application cryptography, existing HRMS-controlled infrastructure and open-source components. Do not introduce a paid identity/KYC/security vendor or recurring per-admin service dependency unless a separate legal/security assessment proves it necessary and the owner approves it. MFA delivery/provider cost must be evaluated before implementation; provide a secure, low-cost option without weakening MFA or identity assurance.
 - This is approval to implement and test the source design using disposable environments and dummy data only. It does **not** authorize production/customer database access, bootstrap execution, live credentials/role changes, deployment or infrastructure changes. Production launch remains gated on legal review, threat-model validation, operational runbooks and explicit release authorization.
+
+
+### Batch 230 — GAP-0002 OTP explicit tenant/company ownership (2027-01-01)
+
+- Operational `otp_store` now has explicit required `tenant_id` and `company_id`, a same-company FK, identifier/ownership CHECK and composite index. Legacy identifier parsing is strict; malformed or orphaned records fail closed.
+- OTP create, resend, verify, failed-attempt and consume operations include explicit tenant/company predicates. Added schema, migration, auth-service and manifest contract tests.
+- Migration manifest count: 27. `otp_store` is Direct company_id / NEEDS_RECHECK; no false VERIFIED promotion. GAP-0002 remains OPEN / P0 pending complete model-path, runtime-role/RLS and adversarial two-company evidence.
+- Source implementation and disposable CI testing only; no production/customer database or infrastructure action.

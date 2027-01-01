@@ -566,12 +566,6 @@ const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
 
 const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
   {
-    table: 'otp_store',
-    scope: 'keyed',
-    key: 'tenant_company_otp_identifier',
-    reason: 'OTP identifier is explicitly namespaced as tenant:<Central tenant UUID>:company:<Operational company UUID>:email:<address>; copy only the exact immutable tenant/company prefix.',
-  },
-  {
     table: 'pt_slabs',
     scope: 'global_reference',
     copyMode: 'seed_all_rows',

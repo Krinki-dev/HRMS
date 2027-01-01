@@ -10,7 +10,7 @@ const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
 const { decrypt } = require('../../shared/utils/encryption');
 const { resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
 const { chooseTenantRow } = require('../../shared/utils/tenantSelection');
-const { buildOtpIdentifier } = require('../../shared/utils/otpIdentity');
+const { buildOtpScope } = require('../../shared/utils/otpIdentity');
 
 /**
  * Service to handle Authentication, OTP, and Password logic.
@@ -268,7 +268,7 @@ const authService = {
   },
 
   async sendOtp(db, tenantId, companyId, email, purpose) {
-    const identifier = buildOtpIdentifier(tenantId, companyId, email);
+    const { identifier, tenant_id, company_id } = buildOtpScope(tenantId, companyId, email);
     const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
@@ -278,9 +278,11 @@ const authService = {
       // Keep one current code per tenant/company/email/purpose. Serialize
       // resend and verify operations so an older code cannot race a new send.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_acquired`;
-      await tx.otp_store.deleteMany({ where: { identifier, purpose } });
+      await tx.otp_store.deleteMany({ where: { tenant_id, company_id, identifier, purpose } });
       await tx.otp_store.create({
         data: {
+          tenant_id,
+          company_id,
           identifier,
           otp_hash: otpHash,
           purpose,
@@ -289,7 +291,7 @@ const authService = {
       });
     }, { isolationLevel: 'Serializable' });
 
-    await emailSvc.sendOTP(db, companyId, {
+    await emailSvc.sendOTP(db, company_id, {
       email,
       otp,
       purpose,
@@ -300,7 +302,7 @@ const authService = {
   },
 
   async verifyOtp(db, tenantId, companyId, email, otp, purpose) {
-    const identifier = buildOtpIdentifier(tenantId, companyId, email);
+    const { identifier, tenant_id, company_id } = buildOtpScope(tenantId, companyId, email);
     const now = new Date();
     const lockKey = `${identifier}:${purpose}`;
     return db.$transaction(async (tx) => {
@@ -309,6 +311,8 @@ const authService = {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_acquired`;
       const otpRecord = await tx.otp_store.findFirst({
         where: {
+          tenant_id,
+          company_id,
           identifier,
           purpose,
           expires_at: { gt: now },
@@ -323,19 +327,23 @@ const authService = {
         const attempt = await tx.otp_store.updateMany({
           where: {
             id: otpRecord.id,
+            tenant_id,
+            company_id,
+            identifier,
+            purpose,
             attempts: { lt: 5 },
             expires_at: { gt: now },
           },
           data: { attempts: { increment: 1 } },
         });
         if (attempt.count === 1) {
-          const updatedOtp = await tx.otp_store.findUnique({
-            where: { id: otpRecord.id },
+          const updatedOtp = await tx.otp_store.findFirst({
+            where: { id: otpRecord.id, tenant_id, company_id, identifier, purpose },
             select: { attempts: true },
           });
           if (updatedOtp?.attempts >= 5) {
             await tx.otp_store.deleteMany({
-              where: { id: otpRecord.id, attempts: { gte: 5 } },
+              where: { id: otpRecord.id, tenant_id, company_id, identifier, purpose, attempts: { gte: 5 } },
             });
           }
         }
@@ -345,6 +353,8 @@ const authService = {
       const consumed = await tx.otp_store.deleteMany({
         where: {
           id: otpRecord.id,
+          tenant_id,
+          company_id,
           identifier,
           purpose,
           otp_hash: otpHash,
