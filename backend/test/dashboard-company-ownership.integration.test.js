@@ -117,7 +117,7 @@ test('dashboard statistics and activity are isolated by authenticated company', 
     await db.leave_applications.deleteMany({ where: { id: { in: [foreignTypeApproved.id, foreignTypePending.id] } } });
     await db.leave_applications.deleteMany({ where: { employee_id: { in: [employeeA.id, employeeA2.id, employeeB.id, employeeB2.id] } } });
     await db.leave_types.deleteMany({ where: { id: { in: [leaveTypeA.id, leaveTypeB.id] } } });
-    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id] } } });
+    await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id, employeeB2.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
   });
 
