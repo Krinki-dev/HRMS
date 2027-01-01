@@ -82,7 +82,6 @@ test('Employee FnF settlement enforces company, exit-employee and payslip-employ
     await db.payslips.deleteMany({ where: { id: payslipB.id } });
     await db.payroll_runs.deleteMany({ where: { id: payrollRunB.id } });
     await db.leave_balances.deleteMany({ where: { id: foreignLeaveBalance.id } });
-    await db.salary_structures.deleteMany({ where: { id: salaryStructureB.id } });
     await db.leave_types.deleteMany({ where: { id: leaveTypeB.id } });
     await db.employees.deleteMany({ where: { id: { in: [employeeA.id, employeeA2.id, employeeB.id] } } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });
