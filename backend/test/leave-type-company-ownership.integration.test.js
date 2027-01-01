@@ -93,7 +93,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     assert.equal(dashboard.pendingApprovals, 0);
   });
 
-  await t.test('manual accrual leaves corrupted foreign leave-type balances untouched', async () => {
+  await t.test('manual accrual leaves Company B leave balances untouched', async () => {
     await leave.manualAccrue(db, companyA.id, null);
 
     const foreignBalanceAfter = await db.leave_balances.findUnique({
@@ -102,8 +102,8 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     });
     assert.deepEqual(foreignBalanceAfter, {
       opening: 50,
-      accrued: corruptBalance.accrued,
-      used: corruptBalance.used,
+      accrued: foreignBalance.accrued,
+      used: foreignBalance.used,
       pending: 0,
     });
 
@@ -127,7 +127,7 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
-      () => leave.rejectLeave(db, corruptApplication.id, companyA.id, 'company-a-approver', 'Not a Company A leave type', null, true),
+      () => leave.rejectLeave(db, foreignApplication.id, companyA.id, 'company-a-approver', 'Not a Company A leave type', null, true),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
