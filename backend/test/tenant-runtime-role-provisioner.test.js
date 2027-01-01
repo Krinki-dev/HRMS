@@ -43,8 +43,8 @@ test('runtime identity company lookup is schema-qualified and parameterizes the 
     'tenant_123e4567e89b12d3a456426614174000',
     '223e4567-e89b-42d3-a456-426614174000'
   ), true);
-  assert.match(calls[0].sql, /"tenant_123e4567e89b12d3a456426614174000"\\.companies/);
-  assert.match(calls[0].sql, /id = \\$1/);
+  assert.match(calls[0].sql, /"tenant_123e4567e89b12d3a456426614174000"\.companies/);
+  assert.match(calls[0].sql, /id = \$1/);
   assert.deepEqual(calls[0].values, ['223e4567-e89b-42d3-a456-426614174000']);
 });
 
