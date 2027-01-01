@@ -150,6 +150,7 @@ const lifecycleService = {
 
         const currentSalaryRows = await tx.employee_salaries.findMany({
           where: {
+            company_id: companyId,
             employee_id: employeeId,
             effective_to: null,
             employee: { company_id: companyId, deleted_at: null },
@@ -192,6 +193,7 @@ const lifecycleService = {
         };
         const closedCurrentSalary = await tx.employee_salaries.updateMany({
           where: {
+            company_id: companyId,
             employee_id: employeeId,
             effective_to: null,
             employee: { company_id: companyId, deleted_at: null },
@@ -202,6 +204,7 @@ const lifecycleService = {
         if (closedCurrentSalary.count !== 1) throw new Error('CURRENT_SALARY_NOT_FOUND');
         salaryRevision = await tx.employee_salaries.create({
           data: {
+            company_id: companyId,
             employee_id: employeeId,
             salary_structure_id: salaryStructure.id,
             ...salaryAmounts,
