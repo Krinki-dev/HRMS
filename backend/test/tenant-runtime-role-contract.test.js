@@ -68,3 +68,16 @@ test('managed runtime credentials remain separate from customer-managed database
   assert.match(resolver, /TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH/);
   assert.match(resolver, /TENANT_RUNTIME_ROLE_NOT_READY/);
 });
+
+test('dedicated-schema runtime provisioning binds the database login to its tenant/company before activation', () => {
+  const provisioner = read('shared/utils/tenantRuntimeRoleProvisioner.js');
+  assert.match(provisioner, /operational_company_id IS NOT NULL/);
+  assert.match(provisioner, /RETURNING id, operational_company_id, schema_name/);
+  assert.match(provisioner, /bindTenantRuntimeRole\(client,\s*\{/);
+  assert.match(provisioner, /companyId:\s*tenant\.operational_company_id/);
+  assert.ok(
+    provisioner.indexOf('await bindTenantRuntimeRole(client') <
+    provisioner.indexOf('SET runtime_db_url_enc ='),
+    'protected identity mapping must be bound before runtime credentials are marked ready'
+  );
+});

@@ -389,3 +389,12 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Extended `backend/test/tenant-ownership-inventory.test.js` with a source-contract assertion that every unlinked model has evidence, isolation requirements and a bounded action, while the RLS generation gate remains closed.
 - No model schema, database migration, FK, role grant or RLS policy was changed. No tests/builds/Prisma commands/manual CI were run. No database or production operation was performed.
 - GAP-0002 remains OPEN / P0. Next: verify concrete parent FK/catalog paths for inherited and dormant parent-derived tables, then build complete explicit RLS predicates and worker/raw-SQL coverage before enabling any policy.
+
+### Batch 238 — GAP-0002 runtime-role identity binding integration (2027-01-01)
+
+- Connected the existing protected Operational role-to-tenant/company mapping to the Standard Paid dedicated-schema runtime-role provisioner.
+- Provisioning now refuses a tenant without a resolved operational_company_id, returns that company identity in the lease claim, and binds the deterministic PostgreSQL login through bindTenantRuntimeRole after privilege post-checks and before Central credentials can transition to ready.
+- The mapping remains keyed by PostgreSQL session_user; the runtime login receives no mapping-table privileges. A conflicting role-to-tenant/company mapping fails closed through the existing immutable binding helper.
+- Added a source-contract assertion for the company prerequisite and ordering of identity binding before runtime credential activation.
+- This does not implement Free/Trial shared-schema provisioning, does not enable Operational RLS, and does not prove the per-table policy set or complete pool/worker coverage. GAP-0002 remains OPEN / P0; no activation readiness claim is made.
+- No tests, builds, Prisma commands or manual CI were run. No database connection, migration execution, role/grant operation, production/customer DB access or infrastructure action was performed.

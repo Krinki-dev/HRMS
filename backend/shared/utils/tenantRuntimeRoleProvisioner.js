@@ -7,6 +7,7 @@ const { withPlatformAdminRLS } = require('./rlsContext');
 const { encrypt } = require('./encryption');
 const { assertSchemaName } = require('./tenantStorageConfig');
 const { resolveManagedTenantProvisioningUrl } = require('./tenantProvisioningConfig');
+const { bindTenantRuntimeRole } = require('./tenantRuntimeIdentity');
 
 const MAX_ATTEMPTS = 5;
 const LEASE_SECONDS = 300;
@@ -53,12 +54,13 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
       AND db_mode = 'cloud'
       AND storage_tier = 'dedicated_schema'
       AND storage_status = 'ready'
+      AND operational_company_id IS NOT NULL
       AND runtime_role_attempts < ${MAX_ATTEMPTS}
       AND (
         runtime_role_status IN ('pending', 'failed')
         OR (runtime_role_status = 'provisioning' AND runtime_role_lease_expires_at < NOW())
       )
-    RETURNING id, schema_name, runtime_role_generation, runtime_role_attempts
+    RETURNING id, operational_company_id, schema_name, runtime_role_generation, runtime_role_attempts
   `);
 
   if (claimed.length !== 1) {
@@ -222,6 +224,14 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         error.code = 'TENANT_RUNTIME_ROLE_POSTCHECK_FAILED';
         throw error;
       }
+
+      // Bind the login identity to the Central tenant and its immutable Operational company
+      // before credentials can be marked ready. The mapping table is not granted to the runtime role.
+      await bindTenantRuntimeRole(client, {
+        tenantId: tenant.id,
+        companyId: tenant.operational_company_id,
+        roleName,
+      });
     } finally {
       client.release();
     }
