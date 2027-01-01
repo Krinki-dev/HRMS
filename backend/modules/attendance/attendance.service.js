@@ -807,6 +807,7 @@ const attendanceService = {
     } else {
       const salaryRows = await tx.employee_salaries.findMany({
         where: {
+          company_id: companyId,
           employee_id: record.employee_id,
           effective_from: { lte: record.date },
           OR: [{ effective_to: null }, { effective_to: { gt: record.date } }],
