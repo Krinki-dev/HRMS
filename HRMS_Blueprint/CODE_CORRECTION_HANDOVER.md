@@ -298,3 +298,14 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added OTP scope normalization tests, schema/migration contract tests and migration-manifest checks. Updated Operational model scope and 91-model verification matrix. `otp_store` is now Direct company_id / NEEDS_RECHECK; it is not marked VERIFIED.
 - Exact-head CI must pass on the final commit before this batch is considered complete. Disposable CI/dummy data only; no production/customer database, live role/grant, migration execution or deployment.
 - Continue GAP-0002 only. Next source-traced candidates: remaining unlinked tables and runtime-role/RLS implementation under the already approved hybrid architecture. Do not switch GAPs.
+
+
+### Batch 230 verification — exact code head passed
+
+- Exact code head: `3a2ce9a8cfe9a0c833b36337b372aa08ee739010`.
+- Backend Tests — run `53117924986`, success: 1,171 passed, 0 failed, 1 skipped (1,172 total). The OTP tenant/company migration was applied twice successfully by the explicit idempotency step.
+- Frontend Build — run `53117924909`, success.
+- Tenant PostgreSQL Baseline Generation — run `53117924908`, success.
+- Tenant Migration PostgreSQL Integration — run `53117924899`, success.
+- The migration clean-install bootstrap, manifest replay and OTP migration idempotency checks passed on this exact code head. These are disposable CI database results only, not production migration/deployment authorization.
+- GAP-0002 remains OPEN / P0; `otp_store` remains NEEDS_RECHECK, not VERIFIED. PR #35 remains Draft and unmerged.
