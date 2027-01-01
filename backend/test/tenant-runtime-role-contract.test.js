@@ -93,3 +93,16 @@ test('failed dedicated-role finalization deactivates its protected identity mapp
     'identity mapping cleanup must precede the Central failed-state transition'
   );
 });
+
+
+test('dedicated-schema runtime binding validates the company in the resolved tenant schema before role mutation', () => {
+  const provisioner = read('shared/utils/tenantRuntimeRoleProvisioner.js');
+  assert.match(provisioner, /async function assertOperationalCompanyExists/);
+  assert.match(provisioner, /SELECT id FROM \$\{sqlIdentifier\(safeSchemaName\)\}\\.companies WHERE id = \$1/);
+  assert.match(provisioner, /TENANT_RUNTIME_ROLE_COMPANY_NOT_FOUND/);
+  const companyCheck = provisioner.indexOf('await assertOperationalCompanyExists(client, schemaName, tenant.operational_company_id)');
+  const roleMutation = provisioner.indexOf('const roleState = await client.query');
+  const identityBind = provisioner.indexOf('await bindTenantRuntimeRole(client');
+  assert.ok(companyCheck >= 0 && companyCheck < roleMutation, 'company must be verified before role mutation');
+  assert.ok(companyCheck < identityBind, 'company must be verified before identity binding');
+});
