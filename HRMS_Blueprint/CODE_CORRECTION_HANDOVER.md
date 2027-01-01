@@ -367,3 +367,12 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - GAP-0002 remains OPEN / P0. Next: complete all 91 model ownership paths, child-table derivation and worker/raw-SQL coverage, then apply complete RLS policy coverage and integrate shared-schema provisioning.
 
 - Batch 235 follow-up hardening: the protected role mapping now has a restrictive foreign key to `public.companies(id)`, so a runtime identity cannot be bound to a non-existent Operational company and company deletion cannot silently orphan the mapping.
+
+
+### Batch 236 — GAP-0002 exhaustive Operational ownership inventory (2027-01-01)
+
+- Added `backend/db-migrations/operational/tenant-ownership-inventory.json`, pinned to the current `backend/prisma/schema.prisma` Git blob SHA, covering all 91 Operational models exactly once: 1 tenant root (`companies`), 53 direct `company_id` models, 30 inherited through a Prisma relation path, and 7 unlinked models requiring explicit classification.
+- This source-derived count supersedes the earlier 52 direct / 30 inherited / 9 unlinked estimate. The 7 unlinked models are `temp_auth_tokens`, `compoff_records`, `pt_slabs`, `lwf_rules`, `portal_urls`, `sync_conflict_logs` and `system_logs`; the inventory records a domain-specific review note for each.
+- Added source regression coverage for exhaustive/no-duplicate model accounting, unlinked-model review notes, and the explicit RLS generation gate. Inherited classification is only a schema-graph signal; it is not proof of composite FK integrity or a complete RLS predicate.
+- No company_id columns were blindly added. No RLS policy was generated or enabled. No tests, builds, Prisma commands, CI, database migration, role/grant execution, production/customer DB or infrastructure action occurred.
+- GAP-0002 remains OPEN / P0. Next: review and resolve each of the seven unlinked models, then design explicit per-table parent-key predicates and worker/raw-SQL enforcement before enabling any RLS.
