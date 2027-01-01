@@ -10,7 +10,7 @@ const root = path.join(__dirname, '../db-migrations');
 test('Central and Operational manifests load separate, ordered, checksum-backed SQL streams', () => {
   const central = readMigrationFiles(path.join(root, 'central'));
   const operational = readMigrationFiles(path.join(root, 'operational'));
-  assert.equal(central.length, 22);
+  assert.equal(central.length, 23);
   assert.equal(operational.length, 27);
   assert.ok(central.every((item, index) => index === 0 || central[index - 1].name < item.name));
   assert.ok(operational.every((item, index) => index === 0 || operational[index - 1].name < item.name));
@@ -18,6 +18,11 @@ test('Central and Operational manifests load separate, ordered, checksum-backed 
   assert.ok(operational.every((item) => /^[a-f0-9]{64}$/.test(item.checksum)));
   assert.ok(!central.some((item) => item.name.includes('inventory')));
   assert.ok(!central.some((item) => item.name.includes('classification_preview')));
+  const runtimeRoleContract = central.find((item) => item.name === '20270101100000_tenant_runtime_role_credentials.sql');
+  assert.ok(runtimeRoleContract, 'managed tenant runtime-role credential contract must be registered');
+  for (const field of ['runtime_db_url_enc', 'runtime_role_name', 'runtime_role_status', 'runtime_role_generation']) {
+    assert.ok(runtimeRoleContract.sql.includes(field), `missing runtime-role contract field: ${field}`);
+  }
   assert.ok(operational.some((item) => item.name.includes('asset_fnf_recovery_finance_approval')));
   const otpIntegrity = operational.find((item) => item.name === '20270101070000_otp_store_tenant_company_integrity.sql');
   assert.ok(otpIntegrity, 'OTP tenant/company ownership migration must be registered');
