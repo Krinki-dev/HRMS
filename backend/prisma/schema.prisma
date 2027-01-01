@@ -197,6 +197,7 @@ model employees {
     shift_swap_requests_requested shift_swap_requests[] @relation("ShiftSwapRequester")
   shift_swap_requests_targeted shift_swap_requests[] @relation("ShiftSwapTarget")
   employee_shift_overrides employee_shift_overrides[]
+  employee_shifts employee_shifts[]
 
   @@unique([company_id, employee_code])
   @@unique([company_id, id])
@@ -402,6 +403,7 @@ model shifts {
 
 model employee_shifts {
   id             String    @id @default(uuid())
+  company_id     String
   employee_id    String
   shift_id       String
   effective_from DateTime
@@ -409,8 +411,11 @@ model employee_shifts {
   created_at     DateTime  @default(now())
   deleted_at     DateTime?
 
-  shift shifts @relation(fields: [shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee employees @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_shifts_company_employee_fk")
+  shift shifts @relation(fields: [company_id, shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_shifts_company_shift_fk")
 
+  @@index([company_id, employee_id], map: "employee_shifts_company_employee_idx")
+  @@index([company_id, shift_id], map: "employee_shifts_company_shift_idx")
   @@index([employee_id])
 }
 
@@ -1895,6 +1900,7 @@ model shift_swap_requests {
   target_shift       shifts    @relation("ShiftSwapTargetShift", fields: [company_id, target_shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "shift_swap_target_shift_company_fk")
   overrides          employee_shift_overrides[]
 
+  @@unique([company_id, id], map: "shift_swap_requests_company_id_id_key")
   @@index([company_id, status, shift_date])
   @@index([requester_employee_id, shift_date])
   @@index([target_employee_id, shift_date])
@@ -1902,19 +1908,21 @@ model shift_swap_requests {
 
 model employee_shift_overrides {
   id                    String   @id @default(uuid())
+  company_id            String
   employee_id           String
   shift_id              String
   shift_date            DateTime @db.Date
   shift_swap_request_id String
   created_at            DateTime @default(now())
 
-  employee    employees          @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  shift       shifts             @relation(fields: [shift_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  swap_request shift_swap_requests @relation(fields: [shift_swap_request_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee    employees          @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_shift_overrides_company_employee_fk")
+  shift       shifts             @relation(fields: [company_id, shift_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_shift_overrides_company_shift_fk")
+  swap_request shift_swap_requests @relation(fields: [company_id, shift_swap_request_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_shift_overrides_company_swap_request_fk")
 
   @@unique([employee_id, shift_date])
   @@unique([shift_swap_request_id, employee_id])
-  @@index([shift_id, shift_date])
+  @@index([company_id, employee_id, shift_date], map: "employee_shift_overrides_company_employee_date_idx")
+  @@index([company_id, shift_id, shift_date], map: "employee_shift_overrides_company_shift_date_idx")
 }
 
 
