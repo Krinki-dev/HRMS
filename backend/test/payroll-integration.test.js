@@ -60,7 +60,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   const salary1 = await db.employee_salaries.create({
     data: {
-      employee_id: emp1.id, salary_structure_id: structA.id,
+      company_id: companyA.id, employee_id: emp1.id, salary_structure_id: structA.id,
       ctc_annual: 6000000, basic: 3000000, hra: 1200000, gross_monthly: 4200000,
       net_monthly: 4200000, effective_from: new Date(YEAR, 0, 1),
     },
@@ -72,7 +72,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   const futureSalary1 = await db.employee_salaries.create({
     data: {
-      employee_id: emp1.id, salary_structure_id: structA.id,
+      company_id: companyA.id, employee_id: emp1.id, salary_structure_id: structA.id,
       ctc_annual: 7200000, basic: 3500000, hra: 1400000, gross_monthly: 4900000,
       net_monthly: 4900000, effective_from: new Date(YEAR, MONTH, 1),
     },
@@ -98,7 +98,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   const salary2 = await db.employee_salaries.create({
     data: {
-      employee_id: emp2.id, salary_structure_id: structA.id,
+      company_id: companyA.id, employee_id: emp2.id, salary_structure_id: structA.id,
       ctc_annual: 1500000, basic: 1000000, hra: 0, gross_monthly: 1000000,
       net_monthly: 1000000, effective_from: new Date(YEAR, 0, 1),
     },
@@ -158,7 +158,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   const salaryB = await db.employee_salaries.create({
     data: {
-      employee_id: empB.id, salary_structure_id: structB.id,
+      company_id: companyB.id, employee_id: empB.id, salary_structure_id: structB.id,
       ctc_annual: 2400000, basic: 2000000, hra: 0, gross_monthly: 2000000,
       net_monthly: 2000000, effective_from: new Date(YEAR, 0, 1),
     },
@@ -177,7 +177,7 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   });
   const salary4 = await db.employee_salaries.create({
     data: {
-      employee_id: emp4.id, salary_structure_id: structA.id,
+      company_id: companyA.id, employee_id: emp4.id, salary_structure_id: structA.id,
       ctc_annual: 1200000, basic: 1000000, hra: 500000, gross_monthly: 1500000,
       net_monthly: 1500000, effective_from: new Date(YEAR, 0, 1),
     },
@@ -185,13 +185,18 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
   const empCorruptSalary = await db.employees.create({
     data: { company_id: companyA.id, employee_code: 'A-004', first_name: 'Corrupt', last_name: 'Salary', status: 'active' },
   });
-  const foreignStructureSalary = await db.employee_salaries.create({
-    data: {
-      employee_id: empCorruptSalary.id, salary_structure_id: structB.id,
-      ctc_annual: 1200000, basic: 400000, hra: 0, gross_monthly: 400000,
-      net_monthly: 400000, effective_from: new Date(YEAR, 0, 1),
-    },
-  });
+  await assert.rejects(
+    () => db.employee_salaries.create({
+      data: {
+        company_id: companyA.id,
+        employee_id: empCorruptSalary.id,
+        salary_structure_id: structB.id,
+        ctc_annual: 1200000, basic: 400000, hra: 0, gross_monthly: 400000,
+        net_monthly: 400000, effective_from: new Date(YEAR, 0, 1),
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
 
   let softDeletedShift;
   t.after(async () => {
@@ -462,19 +467,19 @@ test('payroll.service — proration, PF/ESI ceilings, multi-company isolation, r
     assert.equal(monthlyEmployee.department, null);
   });
 
-  await t.test('manual LOP edits reject a corrupted foreign-company salary structure', async () => {
-    const corruptSalary = await db.employee_salaries.create({
-      data: {
-        employee_id: emp2.id, salary_structure_id: structB.id,
-        ctc_annual: 1800000, basic: 600000, hra: 0, gross_monthly: 600000,
-        net_monthly: 600000, effective_from: new Date(YEAR, 1, 1),
-      },
-    });
+  await t.test('database rejects a foreign-company salary structure before a manual LOP edit can use it', async () => {
     await assert.rejects(
-      () => payrollService.updatePayslip(db, run.id, emp2.id, { lop_days: 4 }, companyA.id),
-      { message: 'INVALID_EMPLOYEE_SALARY_OWNERSHIP' },
+      () => db.employee_salaries.create({
+        data: {
+          company_id: companyA.id,
+          employee_id: emp2.id,
+          salary_structure_id: structB.id,
+          ctc_annual: 1800000, basic: 600000, hra: 0, gross_monthly: 600000,
+          net_monthly: 600000, effective_from: new Date(YEAR, 1, 1),
+        },
+      }),
+      (error) => error.code === 'P2003',
     );
-    await db.employee_salaries.delete({ where: { id: corruptSalary.id } });
   });
 
   await t.test('manual LOP edits preserve mid-month joining proration', async () => {
