@@ -107,6 +107,7 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
 
   const shiftAssignments = await db.employee_shifts.findMany({
     where: {
+      company_id: companyId,
       employee_id: employeeId,
       deleted_at: null,
       effective_from: { lte: end },
@@ -118,7 +119,7 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
   });
   const shiftOverrides = db.employee_shift_overrides?.findMany
     ? await db.employee_shift_overrides.findMany({
-        where: { employee_id: employeeId, shift_date: { gte: start, lte: end }, shift: { company_id: companyId, deleted_at: null, is_active: true } },
+        where: { company_id: companyId, employee_id: employeeId, shift_date: { gte: start, lte: end }, shift: { company_id: companyId, deleted_at: null, is_active: true } },
         include: { shift: { select: { week_offs: true } } },
       })
     : [];
