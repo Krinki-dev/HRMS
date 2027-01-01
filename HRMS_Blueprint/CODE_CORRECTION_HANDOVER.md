@@ -376,3 +376,16 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added source regression coverage for exhaustive/no-duplicate model accounting, unlinked-model review notes, and the explicit RLS generation gate. Inherited classification is only a schema-graph signal; it is not proof of composite FK integrity or a complete RLS predicate.
 - No company_id columns were blindly added. No RLS policy was generated or enabled. No tests, builds, Prisma commands, CI, database migration, role/grant execution, production/customer DB or infrastructure action occurred.
 - GAP-0002 remains OPEN / P0. Next: review and resolve each of the seven unlinked models, then design explicit per-table parent-key predicates and worker/raw-SQL enforcement before enabling any RLS.
+
+ 
+### Batch 237 — GAP-0002 unlinked-model source dispositions (2027-01-01)
+
+- Extended `backend/db-migrations/operational/tenant-ownership-inventory.json` with source-backed evidence, tenant-isolation requirements and bounded next actions for all seven previously unlinked models.
+- `temp_auth_tokens`: identified as a dormant user-derived record; the migration reference manifest maps `user_id` to `users.id`, so tenant scope must derive from the parent user's company. No active Operational auth consumer was found; do not expose it to tenant runtime until the FK/catalog and lifecycle are reconciled.
+- `compoff_records`: identified as a dormant employee-derived record; the migration reference manifest maps `employee_id` to `employees.id`. No mounted Comp-Off route/service was found. No company_id or FK was blindly added.
+- `pt_slabs` and `lwf_rules`: confirmed compliance-service state-based reads; retained as global-reference candidates with tenant writes excluded pending explicit disposition.
+- `portal_urls`: retained as a dormant global-reference candidate; no active consumer or tenant mutation path was evidenced.
+- `sync_conflict_logs` and `system_logs`: retained as dormant shared-source records; tenant runtime access remains excluded because no reliable tenant ownership key/lifecycle exists.
+- Extended `backend/test/tenant-ownership-inventory.test.js` with a source-contract assertion that every unlinked model has evidence, isolation requirements and a bounded action, while the RLS generation gate remains closed.
+- No model schema, database migration, FK, role grant or RLS policy was changed. No tests/builds/Prisma commands/manual CI were run. No database or production operation was performed.
+- GAP-0002 remains OPEN / P0. Next: verify concrete parent FK/catalog paths for inherited and dormant parent-derived tables, then build complete explicit RLS predicates and worker/raw-SQL coverage before enabling any policy.

@@ -3448,3 +3448,16 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Tenant Migration PostgreSQL Integration — run `53117924899`, success.
 - The migration clean-install bootstrap, manifest replay and OTP migration idempotency checks passed on this exact code head. These are disposable CI database results only, not production migration/deployment authorization.
 - GAP-0002 remains OPEN / P0; `otp_store` remains NEEDS_RECHECK, not VERIFIED. PR #35 remains Draft and unmerged.
+
+ 
+### Batch 237 — GAP-0002 unlinked-model source dispositions (2027-01-01)
+
+- Extended `backend/db-migrations/operational/tenant-ownership-inventory.json` with source-backed evidence, tenant-isolation requirements and bounded next actions for all seven previously unlinked models.
+- `temp_auth_tokens`: identified as a dormant user-derived record; the migration reference manifest maps `user_id` to `users.id`, so tenant scope must derive from the parent user's company. No active Operational auth consumer was found; do not expose it to tenant runtime until the FK/catalog and lifecycle are reconciled.
+- `compoff_records`: identified as a dormant employee-derived record; the migration reference manifest maps `employee_id` to `employees.id`. No mounted Comp-Off route/service was found. No company_id or FK was blindly added.
+- `pt_slabs` and `lwf_rules`: confirmed compliance-service state-based reads; retained as global-reference candidates with tenant writes excluded pending explicit disposition.
+- `portal_urls`: retained as a dormant global-reference candidate; no active consumer or tenant mutation path was evidenced.
+- `sync_conflict_logs` and `system_logs`: retained as dormant shared-source records; tenant runtime access remains excluded because no reliable tenant ownership key/lifecycle exists.
+- Extended `backend/test/tenant-ownership-inventory.test.js` with a source-contract assertion that every unlinked model has evidence, isolation requirements and a bounded action, while the RLS generation gate remains closed.
+- No model schema, database migration, FK, role grant or RLS policy was changed. No tests/builds/Prisma commands/manual CI were run. No database or production operation was performed.
+- GAP-0002 remains OPEN / P0. Next: verify concrete parent FK/catalog paths for inherited and dormant parent-derived tables, then build complete explicit RLS predicates and worker/raw-SQL coverage before enabling any policy.

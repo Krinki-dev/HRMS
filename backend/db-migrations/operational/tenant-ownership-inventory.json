@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 236,
+  "batch": 237,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "d32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e",
@@ -129,6 +129,52 @@
     "No RLS policy should be generated from inherited classification alone; each inherited table needs an explicit parent-key predicate and enforced FK path.",
     "Direct company-scoped classification does not mean verified: composite FK integrity and application writes remain separate review items.",
     "The companies root table is scoped through runtime role mapping and must not be treated as an ordinary company_id table.",
-    "Do not add company_id to unlinked models without the explicit domain classification above."
-  ]
+    "Do not add company_id to unlinked models without the explicit domain classification above.",
+    "Batch 237 source trace distinguishes tenant-derived dormant records, global-reference candidates, and retained shared dormant logs. These are evidence-backed provisional dispositions, not owner-approved domain changes or verified database constraints.",
+    "Batch 237 does not authorize RLS policy generation: temp_auth_tokens/compoff_records still require verified parent FK/catalog and lifecycle disposition; pt_slabs/lwf_rules/portal_urls require explicit global-reference/write-boundary confirmation; sync_conflict_logs/system_logs remain excluded from tenant runtime access."
+  ],
+  "unlinked_review_evidence": {
+    "temp_auth_tokens": {
+      "disposition": "tenant_derived_dormant",
+      "source_evidence": "Operational Prisma model has user_id; tenantMigrationReferenceManifest maps user_id to users.id and derives company_id from the parent user. tenantMigrationModelManifest records no active Operational auth consumer; active reset/blacklist/OTP flows use other models.",
+      "isolation_requirement": "If retained in Operational storage, enforce tenant ownership by joining users.company_id through a verified user_id FK; do not classify as platform-global or expose to shared runtime roles.",
+      "action": "Keep unassessed for policy generation until FK/catalog and lifecycle disposition are reconciled."
+    },
+    "compoff_records": {
+      "disposition": "employee_derived_dormant",
+      "source_evidence": "Operational Prisma model has employee_id; tenantMigrationReferenceManifest maps it to employees.id and derives company_id from the parent employee. tenantMigrationModelManifest records no mounted Comp-Off route/service.",
+      "isolation_requirement": "If retained, enforce employee ownership through a verified employee_id FK and derive company scope from employees.company_id; no company_id backfill or FK is introduced without orphan/cutover handling.",
+      "action": "Keep unassessed for policy generation until dormant-table retention and legacy-row integrity are reconciled."
+    },
+    "pt_slabs": {
+      "disposition": "global_reference_candidate",
+      "source_evidence": "Compliance service reads pt_slabs by state and salary ordering; no company_id exists and no tenant-owned mutation path is evidenced in the reviewed service.",
+      "isolation_requirement": "Tenant runtime access should be read-only if global reference classification is approved; writes must remain outside tenant runtime roles.",
+      "action": "Do not add company_id; retain explicit owner/disposition confirmation before RLS allowlist."
+    },
+    "lwf_rules": {
+      "disposition": "global_reference_candidate",
+      "source_evidence": "Compliance service reads lwf_rules by state; no company_id exists and no tenant-owned mutation path is evidenced in the reviewed service.",
+      "isolation_requirement": "Tenant runtime access should be read-only if global reference classification is approved; writes must remain outside tenant runtime roles.",
+      "action": "Do not add company_id; retain explicit owner/disposition confirmation before RLS allowlist."
+    },
+    "portal_urls": {
+      "disposition": "global_reference_candidate_dormant",
+      "source_evidence": "No active module consumer was found in the current source manifest review; schema contains portal/state/url catalog and no company ownership key.",
+      "isolation_requirement": "No tenant write path is authorized by current evidence; any future customer override needs a separate tenant-owned override model.",
+      "action": "Keep unavailable to tenant runtime writes; require owner/lifecycle confirmation before activation."
+    },
+    "sync_conflict_logs": {
+      "disposition": "retained_shared_dormant",
+      "source_evidence": "No active sync module or backend reader/writer is recorded in tenantMigrationModelManifest; schema has polymorphic table_name/record_id with no tenant/entity key.",
+      "isolation_requirement": "Do not copy mixed-tenant rows into tenant schemas or expose the table to tenant runtime roles.",
+      "action": "Keep in shared-source quarantine until a dedicated tenant identity and record ownership contract exists."
+    },
+    "system_logs": {
+      "disposition": "retained_shared_dormant",
+      "source_evidence": "No active Operational model consumer is recorded in tenantMigrationModelManifest; application logging uses the logger path, not a proven tenant-scoped system_logs lifecycle.",
+      "isolation_requirement": "Keep inaccessible to tenant runtime roles; use a separate tenant-safe audit/log model if tenant-visible events are later required.",
+      "action": "Keep in shared-source quarantine; no RLS policy generated from absent ownership."
+    }
+  }
 }
