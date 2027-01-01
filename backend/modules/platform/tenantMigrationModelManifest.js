@@ -59,9 +59,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "employee_shift_overrides",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "GAP-0073 one-day employee shift override; employee, shift and originating swap request must all resolve to the same company. Never treat this date override as a permanent roster assignment."
+    disposition: "Batch 229: direct company_id plus composite Employee, Shift and source Shift Swap Request FKs; Shift Swap override creation and Attendance/Leave readers bind company_id. Legacy override employee/shift mapping fails closed; runtime mapping remains service-validated"
   },
   {
     name: "holidays",
@@ -281,9 +281,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "employee_shifts",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Settings writer ownership checks; Attendance check-in/check-out, Leave working-day and Payroll processing readers constrain related shift to authenticated company and exclude soft-deleted assignments; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave and Attendance. Payroll integration includes a later-effective deleted all-days-off assignment and verifies it does not override the active shift. Full route/writer/catalog proof remains open"
+    disposition: "Batch 229: direct company_id plus composite same-company Employee and Shift FKs; Settings create/update, Employee closure and Attendance/Leave/Payroll readers bind company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "attendance",
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '7a02dff62d35609e8130eb390c123c939686a1a2',
+  operationalSchemaBlob: '570a1083e0a60f8a94fbf121d9371dbd5c9e1be7',
   operationalMatrixBlob: '682bac3411b549f21b917d60487322fa0297fcff',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 50, dependent: 34, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 52, dependent: 32, keyed: 1, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 
