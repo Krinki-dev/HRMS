@@ -31,6 +31,8 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const crossCompanyKycId = randomUUID();
   const missingEmployeeKycId = randomUUID();
   const leaveApplicationId = randomUUID();
+  const leaveTypeId = randomUUID();
+  const leaveBalanceId = randomUUID();
   const exitId = randomUUID();
   const payslipId = randomUUID();
   const missingId = randomUUID();
@@ -122,8 +124,17 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
       );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_types (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_policy_versions (
+        id UUID PRIMARY KEY, leave_type_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_balances (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, leave_type_id UUID NOT NULL
+      );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_applications (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, leave_type_id UUID NOT NULL, policy_version_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_exits (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL
@@ -203,8 +214,16 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [randomUUID(), employeeId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, employee_id) VALUES ($1, $2)`,
-      [leaveApplicationId, otherEmployeeId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_types (id, company_id) VALUES ($1, $2)`,
+      [leaveTypeId, companyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_balances (id, company_id, employee_id, leave_type_id) VALUES ($1, $2, $3, $4)`,
+      [leaveBalanceId, companyId, employeeId, leaveTypeId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, company_id, employee_id, leave_type_id, policy_version_id) VALUES ($1, $2, $3, $4, NULL)`,
+      [leaveApplicationId, companyId, otherEmployeeId, leaveTypeId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.attendance (id, employee_id, leave_application_id)
