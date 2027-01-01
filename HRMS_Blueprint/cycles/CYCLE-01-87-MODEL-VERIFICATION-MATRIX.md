@@ -17,8 +17,8 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 
 | Ownership classification | Count |
 |---|---:|
-| Direct `company_id` | 47 |
-| Inherited via Prisma relation | 35 |
+| Direct `company_id` | 48 |
+| Inherited via Prisma relation | 34 |
 | No direct company ID or Prisma relation | 9 |
 | **Total** | **91** |
 | NEEDS_RECHECK | 74 |
@@ -79,7 +79,7 @@ No model is marked **VERIFIED** at this checkpoint. The current schema inventory
 | `attendance` | Inherited via Prisma relation | NEEDS_RECHECK | Check-in/out, bulk marking, record edits, regularization decisions and overtime approval now hold a company-scoped Employee `FOR SHARE` lock; overtime rejects foreign/deleted/ambiguous salary assignments and locks comp-off Leave Type before balance accrual. Full route and restricted-role lifecycle proof remains open |
 | `leave_balances` | Inherited via Prisma relation | NEEDS_RECHECK | Leave mutations lock the same-company Employee parent; comp-off accrual additionally locks the same-company Leave Type before balance changes. Full accrual/adjustment and regularization lifecycle evidence remains |
 | `leave_applications` | Inherited via Prisma relation | NEEDS_RECHECK | Apply/approve/reject/cancel now hold the parent same-company Employee row `FOR SHARE` through child and balance mutations; full leave lifecycle and attendance regularization path evidence remains |
-| `employee_salaries` | Inherited via Prisma relation | NEEDS_RECHECK | Attendance overtime approval now validates all overlapping salary rows and fails closed on foreign/deleted Salary Structures or ambiguous overlaps; payroll lifecycle and restricted-role coverage remain open |
+| `employee_salaries` | Direct company_id | NEEDS_RECHECK | Batch 227 adds composite same-company Employee and Salary Structure FKs; Payroll, Attendance and Employee lifecycle writes/reads bind company_id. Full lifecycle and catalog proof remain open | Attendance overtime approval now validates all overlapping salary rows and fails closed on foreign/deleted Salary Structures or ambiguous overlaps; payroll lifecycle and restricted-role coverage remain open |
 | `payslips` | Direct company_id | NEEDS_RECHECK | Batch 227 adds composite Payroll Run and Employee FKs; payroll, compliance, report and self-service reads bind to company. Full catalog proof remains open |
 | `employee_transfers` | Inherited via Prisma relation | NEEDS_RECHECK | Employee nested/company-ownership integration; onboarding and employee organization-reference checks |
 | `employee_exits` | Inherited via Prisma relation | NEEDS_RECHECK | Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup |
