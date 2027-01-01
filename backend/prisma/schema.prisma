@@ -72,6 +72,7 @@ model branches {
   company   companies  @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employees employees[]
 
+  @@unique([company_id, id], map: "branches_company_id_id_key")
   @@index([company_id])
 }
 
@@ -88,10 +89,11 @@ model departments {
   deleted_at   DateTime?
 
   company    companies     @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  parent     departments?  @relation("DeptHierarchy", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  parent     departments?  @relation("DeptHierarchy", fields: [company_id, parent_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "departments_parent_company_fk")
   children   departments[] @relation("DeptHierarchy")
   employees  employees[]
 
+  @@unique([company_id, id], map: "departments_company_id_id_key")
   @@index([company_id])
 }
 
@@ -108,6 +110,7 @@ model designations {
   company   companies  @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   employees employees[]
 
+  @@unique([company_id, id], map: "designations_company_id_id_key")
   @@index([company_id])
 }
 
@@ -163,10 +166,10 @@ model employees {
   deleted_at              DateTime?
 
   company     companies     @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  branch      branches?     @relation(fields: [branch_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  department  departments?  @relation(fields: [department_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  designation designations? @relation(fields: [designation_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  manager        employees?  @relation("ReportingHierarchy", fields: [reporting_to], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  branch      branches?     @relation(fields: [company_id, branch_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employees_company_branch_fk")
+  department  departments?  @relation(fields: [company_id, department_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employees_company_department_fk")
+  designation designations? @relation(fields: [company_id, designation_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employees_company_designation_fk")
+  manager        employees?  @relation("ReportingHierarchy", fields: [company_id, reporting_to], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employees_company_manager_fk")
   direct_reports employees[] @relation("ReportingHierarchy")
   candidate_documents candidate_documents[]
   source_candidate candidates? @relation("CandidateEmployee")
@@ -297,7 +300,7 @@ model users {
   deleted_at     DateTime?
 
   company  companies  @relation(fields: [company_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  employee employees? @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee employees? @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "users_company_employee_fk")
   role     roles      @relation(fields: [role_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   password_resets password_resets[]
   token_blacklist token_blacklist[]
@@ -1875,7 +1878,7 @@ model employee_onboarding_draft {
   expires_at      DateTime
   created_at      DateTime  @default(now())
 
-  employee employees? @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee employees? @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_onboarding_draft_company_employee_fk")
 
   @@index([company_id])
   @@index([aadhaar_hash])
