@@ -144,20 +144,21 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'leave_balances',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['company_id', 'leave_type_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational Prisma relations; employee and leave type must share the same company.',
+    evidence: 'Batch 228 composite Prisma/PostgreSQL FKs enforce leave_balances company_id against both the Employee and Leave Type.',
   },
   {
     id: 'leave_applications.employee_id+leave_type_id',
     table: 'leave_applications',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['company_id', 'leave_type_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'policyVersion', table: 'leave_policy_versions', childColumns: ['leave_type_id', 'policy_version_id'], parentColumns: ['leave_type_id', 'id'], nullable: true },
     ],
-    evidence: 'Operational Prisma relations; employee and leave type must share the same company.',
+    evidence: 'Batch 228 composite Prisma/PostgreSQL FKs bind Leave Application company/employee/type and ensure an optional policy snapshot belongs to the exact Leave Type.',
   },
   {
     id: 'employee_salaries.employee_id+salary_structure_id',
