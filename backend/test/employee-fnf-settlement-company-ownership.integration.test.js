@@ -43,9 +43,6 @@ test('Employee FnF settlement enforces company, exit-employee and payslip-employ
     },
   });
 
-  const salaryStructureB = await db.salary_structures.create({
-    data: { company_id: companyB.id, name: 'Company B Salary Structure', components: '[]' },
-  });
   const leaveTypeB = await db.leave_types.create({
     data: { company_id: companyB.id, name: 'Company B Leave', code: 'FNF-B-LEAVE' },
   });
