@@ -8,7 +8,7 @@ REVOKE ALL ON SCHEMA hrms_security FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS hrms_security.tenant_runtime_role_map (
   role_name TEXT PRIMARY KEY,
   tenant_id UUID NOT NULL UNIQUE,
-  company_id TEXT NOT NULL,
+  company_id TEXT NOT NULL REFERENCES public.companies(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

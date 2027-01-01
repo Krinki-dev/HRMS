@@ -365,3 +365,5 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Added `tenantRuntimeIdentity.js` with strict tenant/company/role validation and idempotent binding. Conflicting mappings fail closed rather than being reassigned.
 - Registered Operational migration 28 and added source-level regression coverage. No RLS policies are enabled yet: direct-table-only RLS would leave inherited and child tables unprotected. No tests/builds/Prisma commands/CI or database migrations were run; no database role/grant or production/customer operation occurred.
 - GAP-0002 remains OPEN / P0. Next: complete all 91 model ownership paths, child-table derivation and worker/raw-SQL coverage, then apply complete RLS policy coverage and integrate shared-schema provisioning.
+
+- Batch 235 follow-up hardening: the protected role mapping now has a restrictive foreign key to `public.companies(id)`, so a runtime identity cannot be bound to a non-existent Operational company and company deletion cannot silently orphan the mapping.

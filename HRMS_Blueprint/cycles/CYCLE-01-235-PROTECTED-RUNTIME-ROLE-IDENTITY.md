@@ -18,3 +18,7 @@
 - No database migration was executed, no role or grant was applied, and no production/customer database or infrastructure was accessed.
 - No tests, builds, Prisma commands or CI workflows were manually run.
 - GAP-0002 remains OPEN / P0. Next: finish the complete table ownership map (direct, inherited, unlinked), then generate complete RLS policies and integrate role binding into shared-schema provisioning before any activation.
+
+## Follow-up hardening
+
+- Bound `tenant_runtime_role_map.company_id` to `public.companies(id)` with `ON DELETE RESTRICT ON UPDATE RESTRICT`, preventing mappings to nonexistent companies and orphaning through company deletion.
