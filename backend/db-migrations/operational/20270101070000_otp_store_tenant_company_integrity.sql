@@ -21,6 +21,17 @@ BEGIN
   END IF;
 END $$;
 
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM otp_store
+    WHERE (tenant_id IS NOT NULL AND tenant_id <> lower(split_part(identifier, ':', 2)))
+       OR (company_id IS NOT NULL AND company_id <> lower(split_part(identifier, ':', 4)))
+  ) THEN
+    RAISE EXCEPTION 'otp_store contains pre-existing tenant/company columns that conflict with the identifier namespace';
+  END IF;
+END $;
+
 UPDATE otp_store
 SET tenant_id = lower(split_part(identifier, ':', 2)),
     company_id = lower(split_part(identifier, ':', 4))
