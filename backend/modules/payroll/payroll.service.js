@@ -335,6 +335,7 @@ const payrollService = {
 
         const leaveApplications = await tx.leave_applications.findMany({
           where: {
+            company_id: companyId,
             employee_id: { in: employees.map((employee) => employee.id) },
             status: 'approved',
             from_date: { lte: endDate },
