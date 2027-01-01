@@ -32,7 +32,7 @@ test('managed tenant runtime-role credential contract is consistent across Centr
   }
 
   assert.match(prisma, /runtime_role_status\\s+String\\s+@default\\("not_configured"\\)/);
-  assert.match(prisma, /runtime_role_generation\\s+Int\\s+@default\\(0\\)/);
+  assert.match(prisma, /runtime_role_generation\s+Int\s+@default\(0\)/);
   assert.match(migration, /runtime_role_status_check/);
   assert.match(migration, /runtime_role_generation_check/);
   assert.match(migration, /runtime_role_status IN \\('not_configured', 'pending', 'provisioning', 'ready', 'rotating', 'revoked', 'failed'\\)/);
@@ -49,8 +49,8 @@ test('managed runtime credentials remain separate from customer-managed database
   const resolver = read('shared/utils/tenantStorageResolver.js');
   const migration = read('db-migrations/central/20270101100000_tenant_runtime_role_credentials.sql');
 
-  assert.match(prisma, /db_url\\s+String\\?/);
-  assert.match(prisma, /runtime_db_url_enc\\s+String\\?/);
+  assert.match(prisma, /db_url\s+String\?/);
+  assert.match(prisma, /runtime_db_url_enc\s+String\?/);
   assert.match(migration, /separate from db_url/i);
   assert.doesNotMatch(resolver, /runtime_db_url_enc/);
 });
