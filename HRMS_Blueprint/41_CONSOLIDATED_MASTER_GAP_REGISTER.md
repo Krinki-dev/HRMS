@@ -3409,3 +3409,14 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Reconciled the 91-model ownership inventory: 52 direct company-scoped / 30 inherited / 9 unlinked. Both shift models remain NEEDS_RECHECK, not VERIFIED. No model is promoted to VERIFIED.
 - Exact PR #35 head `a437de051239e5b916f2164fa6c30f52517685e2` has Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration successful; Backend Tests failed with seven stale test/fixture assertions, including the migration count (25→26), the two shift-model ownership classifications, company-bound query expectations and a Shift Swap negative fixture reusing a unique employee/date pair. Regression follow-up commit `2bcfdf400dfb906900fb45f2cff36b53bbe64eeb` updates these test/fixture expectations; automatic CI was in progress when the handover was updated, so no green Backend Tests result is claimed yet.
 - GAP-0002 / Issue #18 remains OPEN / P0. Operational RLS/runtime-role architecture remains unapproved. No production/customer database, migration execution, deployment or infrastructure action was performed.
+
+
+### Owner decision 1 — GAP-0002 Operational RLS architecture (2027-01-01)
+
+- **APPROVED: Option A — Automated Hybrid RLS + Tenant Runtime Roles.** This supersedes earlier statements in this document/register that the Operational RLS/runtime-role architecture was awaiting owner approval.
+- Free/Trial tenants sharing a database/schema must use tenant-specific least-privileged PostgreSQL runtime roles with database-enforced RLS. Do not rely solely on a user-settable custom GUC or application predicates as the tenant-isolation boundary.
+- Standard Paid tenants using separate schemas must use schema-limited runtime roles. Enterprise/Premium tenants using dedicated databases must use dedicated database credentials.
+- Provisioning/administrative credentials must be separate from application runtime credentials. Role creation, rotation, revocation and connection-pool lifecycle/selection must be automated and fail closed.
+- Runtime roles must not be SUPERUSER, BYPASSRLS, table owners of protected objects, or members of other tenants' runtime roles. Tenant-to-role binding and policy enforcement must be verified against actual PostgreSQL privileges and pooled/concurrent connection behavior.
+- This is an architecture approval for source implementation and disposable dummy-data testing only. It does **not** authorize production/customer DB access, live grants/role changes, migrations, deployment or infrastructure changes. Those remain separately gated.
+- GAP-0002 remains OPEN / P0 until all 91 model dispositions, ownership paths, actual role privilege checks, Operational RLS policies and adversarial two-company PostgreSQL tests are evidenced and accepted. Do not mark models VERIFIED without the full matrix evidence.

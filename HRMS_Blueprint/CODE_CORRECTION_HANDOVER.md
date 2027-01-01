@@ -261,3 +261,21 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - Automatic Backend Tests #5790, Frontend Build #2709, Tenant PostgreSQL Baseline Generation #1615 and Tenant Migration PostgreSQL Integration #5131 were running/queued when this handover note was written. No workflow was manually dispatched or rerun. Do not claim final CI success until all four finish on the exact source/test head.
 - GAP-0002 / Issue #18 remains OPEN / P0. Operational RLS/runtime-role architecture remains unapproved; do not implement it without owner approval. No production/customer database, live migration, deployment or infrastructure action was performed.
 - Next action: observe the automatic CI result for the correction commit. If Backend Tests identifies further failures, correct those before selecting the next GAP-0002 model. Do not switch to GAP-0102.
+
+
+### Owner decision 1 — GAP-0002 Operational RLS architecture (2027-01-01)
+
+- **APPROVED: Option A — Automated Hybrid RLS + Tenant Runtime Roles.** This supersedes earlier statements in this document/register that the Operational RLS/runtime-role architecture was awaiting owner approval.
+- Free/Trial tenants sharing a database/schema must use tenant-specific least-privileged PostgreSQL runtime roles with database-enforced RLS. Do not rely solely on a user-settable custom GUC or application predicates as the tenant-isolation boundary.
+- Standard Paid tenants using separate schemas must use schema-limited runtime roles. Enterprise/Premium tenants using dedicated databases must use dedicated database credentials.
+- Provisioning/administrative credentials must be separate from application runtime credentials. Role creation, rotation, revocation and connection-pool lifecycle/selection must be automated and fail closed.
+- Runtime roles must not be SUPERUSER, BYPASSRLS, table owners of protected objects, or members of other tenants' runtime roles. Tenant-to-role binding and policy enforcement must be verified against actual PostgreSQL privileges and pooled/concurrent connection behavior.
+- This is an architecture approval for source implementation and disposable dummy-data testing only. It does **not** authorize production/customer DB access, live grants/role changes, migrations, deployment or infrastructure changes. Those remain separately gated.
+- GAP-0002 remains OPEN / P0 until all 91 model dispositions, ownership paths, actual role privilege checks, Operational RLS policies and adversarial two-company PostgreSQL tests are evidenced and accepted. Do not mark models VERIFIED without the full matrix evidence.
+
+### Handover checkpoint after Owner Decision 1
+
+- Decision 1 is now approved; proceed with GAP-0002 under the approved hybrid runtime-role/RLS architecture. Do not ask the owner to re-approve this architecture.
+- First finish observing automatic CI for source/test head `f1e6e807ca99e09899f306494268800bff3961b0`; do not claim success until exact-head workflows are confirmed. Then continue the existing GAP-0002 sequence, tracing the remaining unlinked models and implementing the RLS/runtime-role design in source plus disposable tests.
+- Next owner decision is **not** to be bundled with this one: production first Platform Admin bootstrap authority (AUD-PA-010 / AUD-BOOT-001) remains the next separate decision. Statutory reference-data ownership for `pt_slabs` and `lwf_rules` remains a later separate decision after source tracing.
+- Keep PR #35 open/draft. No merge, production DB operation, live migration or deployment.
