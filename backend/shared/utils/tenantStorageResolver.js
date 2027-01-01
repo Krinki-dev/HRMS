@@ -200,12 +200,35 @@ function resolveTenantStorageTarget(tenant, {
   }
 
   let rawUrl;
+  let managedRuntimeCredential = false;
   switch (tenant.db_mode) {
     case 'cloud':
-      rawUrl = tenant.db_url
-        ? decryptConfiguredValue(tenant.db_url, decryptValue)
-        : cloudDatabaseUrl;
-      if (!rawUrl) throw new Error('The platform cloud PostgreSQL connection is not configured.');
+      if (tenant.db_url) {
+        // Configured cloud URLs are customer-managed storage; retain their
+        // separate allowlist/TLS contract and never substitute platform roles.
+        rawUrl = decryptConfiguredValue(tenant.db_url, decryptValue);
+      } else {
+        if (tenant.runtime_role_status !== 'ready') {
+          const error = new Error('Managed tenant runtime role is not ready; refusing privileged fallback routing.');
+          error.code = 'TENANT_RUNTIME_ROLE_NOT_READY';
+          throw error;
+        }
+        if (!tenant.runtime_db_url_enc || !tenant.runtime_role_name) {
+          const error = new Error('Managed tenant runtime-role credentials are incomplete.');
+          error.code = 'TENANT_RUNTIME_ROLE_CREDENTIAL_MISSING';
+          throw error;
+        }
+        if (!/^[a-z_][a-z0-9_]{0,62}$/.test(String(tenant.runtime_role_name))) {
+          const error = new Error('Managed tenant runtime-role name is invalid.');
+          error.code = 'TENANT_RUNTIME_ROLE_NAME_INVALID';
+          throw error;
+        }
+        rawUrl = decryptConfiguredValue(tenant.runtime_db_url_enc, decryptValue);
+        managedRuntimeCredential = true;
+      }
+      if (!rawUrl) throw new Error(tenant.db_url
+        ? 'Customer-managed cloud PostgreSQL connection is not configured.'
+        : 'Managed tenant runtime PostgreSQL connection is not configured.');
       break;
     case 'external_cloud':
       rawUrl = decryptConfiguredValue(tenant.db_url, decryptValue);
@@ -219,6 +242,21 @@ function resolveTenantStorageTarget(tenant, {
   }
 
   const parsed = validatePostgresUrl(rawUrl);
+  if (managedRuntimeCredential) {
+    let credentialRoleName;
+    try {
+      credentialRoleName = decodeURIComponent(parsed.username);
+    } catch {
+      const error = new Error('Managed tenant runtime credential has an invalid username encoding.');
+      error.code = 'TENANT_RUNTIME_ROLE_CREDENTIAL_INVALID';
+      throw error;
+    }
+    if (credentialRoleName !== tenant.runtime_role_name) {
+      const error = new Error('Managed tenant runtime credential does not match its recorded role identity.');
+      error.code = 'TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH';
+      throw error;
+    }
+  }
   assertSafeCustomerDatabaseHost(parsed.hostname, {
     dbMode: tenant.db_mode,
     configuredDatabase: tenant.db_mode === 'external_cloud' || Boolean(tenant.db_url),
