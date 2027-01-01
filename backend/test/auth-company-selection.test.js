@@ -38,7 +38,7 @@ test('login route passes selected tenant and operational company IDs', () => {
 });
 
 test('OTP send and verify bind to tenant and operational company identity', () => {
-  assert.match(service, /buildOtpIdentifier\(tenantId, companyId, email\)/);
+  assert.match(service, /buildOtpScope\(tenantId, companyId, email\)/);
   assert.match(routes, /sendOtp\(activeDb, tenantId, companyResolution\.companyId, normalizedEmail, purpose\)/);
   assert.match(routes, /verifyOtp\(activeDb, tenantId, companyId, normalizedEmail, otp, purpose\)/);
   assert.match(routes, /id: companyResolution\.userId, email: normalizedEmail, company_id: companyResolution\.companyId/);
