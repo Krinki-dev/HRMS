@@ -3501,3 +3501,13 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - The binding result now reports whether this attempt changed an inactive/missing mapping to active. Provisioner cleanup deactivates only when that flag is true; an already-active mapping from a prior valid runtime generation is preserved if later Central credential persistence or lease finalization fails.
 - Added source-contract coverage for advisory-lock/transaction ordering and preservation of an already-active mapping. The change does not add shared-schema provisioning, RLS policies, PostgreSQL role revocation, or complete pool/worker isolation.
 - No tests/builds/Prisma commands/manual CI were run; no database connection, migration, role/grant execution, production/customer DB or infrastructure action was performed.
+
+
+### Batch 244 — GAP-0002 schema-correct runtime identity binding (2027-01-01)
+
+- Corrected the protected Operational runtime identity mapping migration: removed its hard-coded foreign key to `public.companies`. A single database-level mapping table serves both the shared `public` schema and Standard Paid dedicated tenant schemas; a fixed-schema FK cannot validate company rows stored in different tenant schemas.
+- Added `assertOperationalCompanyExists(client, schemaName, companyId)` to the privileged dedicated-schema runtime-role provisioner. It validates the company against the safely quoted, resolved tenant schema and parameterizes the company ID before any PostgreSQL role mutation or protected identity binding. Missing company rows fail closed with `TENANT_RUNTIME_ROLE_COMPANY_NOT_FOUND`.
+- Preserved the protected `session_user` mapping, immutable tenant/company tuple, restricted role privileges, and the existing activation/cleanup sequence. This is not RLS policy coverage and does not enable shared-schema tenant access.
+- Added source-contract tests for removal of the fixed `public.companies` dependency, schema-qualified company lookup, parameter binding, missing-company rejection and preflight ordering.
+- Source files updated on the existing PR #35 branch. Tests, builds, Prisma commands and CI were not run, per the current session restriction. No database connection, migration execution, role/grant operation, production/customer DB or infrastructure action was performed.
+- GAP-0002 remains OPEN / P0. Next: continue explicit per-table RLS predicate design only after reconciling the complete ownership graph and catalog/FK prerequisites; do not enable policies from schema-graph classification alone.
