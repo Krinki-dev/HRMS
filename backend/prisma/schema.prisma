@@ -629,11 +629,13 @@ model salary_structures {
 
   employee_salaries employee_salaries[]
 
+  @@unique([company_id, id], map: "salary_structures_company_id_id_key")
   @@index([company_id])
 }
 
 model employee_salaries {
   id                  String    @id @default(uuid())
+  company_id          String
   employee_id         String
   salary_structure_id String
   ctc_annual          Int
@@ -656,9 +658,11 @@ model employee_salaries {
   created_at          DateTime  @default(now())
   updated_at          DateTime  @updatedAt
 
-  employee         employees         @relation(fields: [employee_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  salary_structure salary_structures @relation(fields: [salary_structure_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employee         employees         @relation(fields: [company_id, employee_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_salaries_company_employee_fk")
+  salary_structure salary_structures @relation(fields: [company_id, salary_structure_id], references: [company_id, id], onDelete: Restrict, onUpdate: Cascade, map: "employee_salaries_company_salary_structure_fk")
 
+  @@index([company_id, employee_id], map: "employee_salaries_company_employee_idx")
+  @@index([company_id, salary_structure_id], map: "employee_salaries_company_salary_structure_idx")
   @@index([employee_id])
 }
 
