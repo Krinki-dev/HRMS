@@ -9,6 +9,8 @@ const root = path.resolve(__dirname, '..');
 const schema = fs.readFileSync(path.join(root, 'prisma/schema.prisma'), 'utf8');
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/operational/tenant-ownership-inventory.json'), 'utf8'));
 const identityMigration = fs.readFileSync(path.join(root, 'db-migrations/operational/20270101120000_protected_runtime_role_identity.sql'), 'utf8');
+const organizationMigration = fs.readFileSync(path.join(root, 'db-migrations/operational/20270101130000_company_organization_reference_integrity.sql'), 'utf8');
+const migrationManifest = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/operational/manifest.json'), 'utf8'));
 
 function parseModelBlocks(source) {
   const declarations = [...source.matchAll(/^model\s+(\w+)\s*\{/gm)];
@@ -22,30 +24,32 @@ function parseRelations(source) {
   const models = parseModelBlocks(source);
   const edges = [];
   for (const [child, block] of models) {
-    const relation = /^\s*(\w+)\s+(\w+)\??\s+@relation\(\s*fields:\s*\[([^\]]+)\],\s*references:\s*\[([^\]]+)\]([^)]*)\)/gm;
+    const relation = /^\s*(\w+)\s+(\w+)\??\s+@relation\(([^)]*)\)/gm;
     let match;
     while ((match = relation.exec(block))) {
-      const options = match[5];
+      const args = match[3];
+      const childFields = args.match(/fields:\s*\[([^\]]+)\]/);
+      const parentFields = args.match(/references:\s*\[([^\]]+)\]/);
+      if (!childFields || !parentFields) continue;
+      const childColumns = childFields[1].split(',').map((field) => field.trim());
+      const parentColumns = parentFields[1].split(',').map((field) => field.trim());
+      const childHasCompany = /^\s*company_id\s+String/m.test(block);
+      const parentHasCompany = /^\s*company_id\s+String/m.test(models.get(match[2]) || '');
       edges.push({
         child,
         relation: match[1],
         parent: match[2],
-        child_fields: match[3].split(',').map((field) => field.trim()),
-        parent_fields: match[4].split(',').map((field) => field.trim()),
-        on_delete: options.match(/onDelete:\s*(\w+)/)?.[1] || 'DEFAULT',
-        on_update: options.match(/onUpdate:\s*(\w+)/)?.[1] || 'DEFAULT',
-        constraint_name: options.match(/map:\s*"([^"]+)"/)?.[1] || null,
-        child_has_company_id: /^\s*company_id\s+String/m.test(block),
-        parent_has_company_id: /^\s*company_id\s+String/m.test(models.get(match[2]) || ''),
-        company_id_in_fk: match[3].split(',').map((field) => field.trim()).includes('company_id')
-          && match[4].split(',').map((field) => field.trim()).includes('company_id'),
-        classification: /^\s*company_id\s+String/m.test(block)
-          && /^\s*company_id\s+String/m.test(models.get(match[2]) || '')
-          && !match[3].split(',').map((field) => field.trim()).includes('company_id')
+        child_fields: childColumns,
+        parent_fields: parentColumns,
+        on_delete: args.match(/onDelete:\s*(\w+)/)?.[1] || 'DEFAULT',
+        on_update: args.match(/onUpdate:\s*(\w+)/)?.[1] || 'DEFAULT',
+        constraint_name: args.match(/map:\s*"([^"]+)"/)?.[1] || null,
+        child_has_company_id: childHasCompany,
+        parent_has_company_id: parentHasCompany,
+        company_id_in_fk: childColumns.includes('company_id') && parentColumns.includes('company_id'),
+        classification: childHasCompany && parentHasCompany && !childColumns.includes('company_id')
           ? 'DIRECT_TO_DIRECT_REQUIRES_COMPANY_CONSISTENCY_REVIEW'
-          : !/^\s*company_id\s+String/m.test(block)
-            ? 'INHERITED_PARENT_PREDICATE_REQUIRED'
-            : 'REVIEW',
+          : !childHasCompany ? 'INHERITED_PARENT_PREDICATE_REQUIRED' : 'REVIEW',
       });
     }
   }
@@ -59,6 +63,7 @@ test('GAP-0002 relation inventory exactly matches every declared Operational Pri
   assert.equal(inventory.prisma_relation_inventory.source_schema_blob_sha, inventory.source.git_blob_sha);
   assert.deepEqual(recorded, actual);
   assert.equal(inventory.prisma_relation_inventory.relation_count, actual.length);
+  assert.equal(actual.length, 91);
 });
 
 test('every inherited model has a complete recorded path to a direct company-scoped ancestor', () => {
@@ -93,6 +98,35 @@ test('logical-parent tables remain explicitly gated without Prisma relation or c
     assert.equal(item.postgres_fk_status, 'UNVERIFIED');
     assert.match(item.predicate_contract, /current runtime company/i);
   }
+});
+
+test('company-qualified organization relations are represented in Prisma and the release manifest', () => {
+  const expected = [
+    ['departments', 'parent', 'departments_parent_company_fk'],
+    ['employees', 'branch', 'employees_company_branch_fk'],
+    ['employees', 'department', 'employees_company_department_fk'],
+    ['employees', 'designation', 'employees_company_designation_fk'],
+    ['employees', 'manager', 'employees_company_manager_fk'],
+    ['users', 'employee', 'users_company_employee_fk'],
+    ['employee_onboarding_draft', 'employee', 'employee_onboarding_draft_company_employee_fk'],
+  ];
+  for (const [child, relation, constraint] of expected) {
+    const edge = inventory.prisma_relation_inventory.relations.find((item) => item.child === child && item.relation === relation);
+    assert.ok(edge, child + '.' + relation + ' must be inventoried');
+    assert.equal(edge.constraint_name, constraint);
+    assert.equal(edge.company_id_in_fk, true);
+  }
+  const migrationName = '20270101130000_company_organization_reference_integrity.sql';
+  assert.ok(migrationManifest.migrations.some((item) => item.name === migrationName && item.file === migrationName));
+  assert.match(organizationMigration, /employees_company_manager_fk/);
+  assert.match(organizationMigration, /employee_onboarding_draft_company_employee_fk/);
+  assert.match(organizationMigration, /departments_parent_company_fk/);
+  assert.match(organizationMigration, /missing or cross-company/);
+});
+
+test('global role exception remains an explicit review item rather than an unsafe composite FK', () => {
+  assert.ok(inventory.direct_company_fk_review.remaining.some((item) => item.relation === 'users.role'));
+  assert.match(inventory.direct_company_fk_review.remaining.find((item) => item.relation === 'users.role').reason, /global system roles/);
 });
 
 test('protected runtime identity lookup remains based on session_user and cannot expose mapping rows', () => {
