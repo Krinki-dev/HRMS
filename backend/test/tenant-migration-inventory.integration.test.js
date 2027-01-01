@@ -107,17 +107,18 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
     await setupPool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.otp_store (id, tenant_id, company_id, identifier, otp_hash)
        VALUES
-         ($1, $2, $3, `tenant-otp`),
-         ($4, $2, $5, `other-company-otp`),
-         ($6, $2, NULL, 'legacy-email:alice@example.test', 'legacy-otp')`,
+         ($1, $2, $3, $4, 'tenant-otp'),
+         ($5, $2, $6, $7, 'other-company-otp'),
+         ($8, $2, NULL, 'legacy-email:alice@example.test', 'legacy-otp')`,
       [
         randomUUID(),
         tenantId,
         companyId,
+        `tenant:${tenantId.toLowerCase()}:company:${companyId.toLowerCase()}:email:alice@example.test`,
         randomUUID(),
         otherCompanyId,
-        randomUUID(),
-      ]
+        `tenant:${tenantId.toLowerCase()}:company:${otherCompanyId.toLowerCase()}:email:bob@example.test`,
+        randomUUID(),      ]
     );
     await setupPool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.pt_slabs (id, state) VALUES ($1, 'Haryana')`,
