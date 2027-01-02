@@ -153,7 +153,8 @@
     "Batch 261 RLS policy SQL is deliberately held out of the Operational release manifest. Enabling FORCE RLS in the shared schema before each shared tenant has a distinct mapped PostgreSQL login would make the current generic shared runtime login resolve no company and deny all tenant data. The migration and source-contract tests are authored, but registration/activation is gated on the complete shared runtime-role provisioning, encrypted Central credential persistence, request routing and cleanup lifecycle. No release can apply this RLS migration yet.",
     "Batch 262 adds source support for tenant-specific runtime login roles in both shared/public and dedicated-schema allocations. Shared roles are granted DML only on the 91 inventoried Operational tables and their owned sequences; no default privileges or migration ledger grants are given. The provisioner permits the single protected hrms_security.current_runtime_company_id() routine while continuing to reject other external routine execution. The RLS migration now adds a preflight and SECURITY INVOKER advisory-lock trigger guard for users.role company consistency, preserving global system-role assignment. These source changes are not executed or certified; RLS remains unregistered and NOT_ENABLED.",
     "Batch 262 wires managed-cloud tenant registration to the runtime-role provisioner before activation and adds a controlled `provision-tenant-runtime-roles.js` pre-stage CLI (dry-run by default; `--apply` requires TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED=true). Legacy `not_configured` cloud tenants are eligible for pre-stage. The users.role guard explicitly preserves company-owned seeded system roles (including Super Admin/Employee) while allowing global roles only when company_id IS NULL and is_system=true.",
-    "Batch 262 extends GAP-0002 source implementation: shared and dedicated managed-cloud runtime-role provisioning is now integrated into new tenant registration before activation; the provisioner supports legacy not_configured tenants and restricts shared table/sequence grants to the 91-model inventory (no shared default grants or migration-ledger access). Added a dry-run-by-default pre-stage CLI with explicit --apply and TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED=true gates plus an active-tenant postflight. Added the users.role preflight and serialized SECURITY INVOKER trigger guard, preserving company-owned seeded system roles and global system-role assignments. RLS migration also has an atomic postflight for all 91 tables, both triggers and protected lookup function ownership. None of this was executed against a database; RLS remains unregistered and NOT_ENABLED pending pre-stage and catalog/adversarial PostgreSQL evidence."
+    "Batch 262 extends GAP-0002 source implementation: shared and dedicated managed-cloud runtime-role provisioning is now integrated into new tenant registration before activation; the provisioner supports legacy not_configured tenants and restricts shared table/sequence grants to the 91-model inventory (no shared default grants or migration-ledger access). Added a dry-run-by-default pre-stage CLI with explicit --apply and TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED=true gates plus an active-tenant postflight. Added the users.role preflight and serialized SECURITY INVOKER trigger guard, preserving company-owned seeded system roles and global system-role assignments. RLS migration also has an atomic postflight for all 91 tables, both triggers and protected lookup function ownership. None of this was executed against a database; RLS remains unregistered and NOT_ENABLED pending pre-stage and catalog/adversarial PostgreSQL evidence.",
+    "Batch 262 follow-up: credential rotation/finalization failure now captures the prior active mapping row version before altering the role and deactivates only that exact version on failure; a successful bind replaces the version used for cleanup. This reduces stale cleanup and rotation mismatch risk but does not replace disposable PostgreSQL concurrency/commit-ambiguity testing."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5266,7 +5267,8 @@
         "RLS migration remains held out of the release manifest until active managed-cloud tenant pre-stage and PostgreSQL catalog/ACL proof succeed.",
         "Cross-database password rotation/finalization recovery still needs a safe generation/rollback design and disposable PostgreSQL proof.",
         "Role owner, effective ACLs, role memberships, default privileges, BYPASSRLS and runtime login catalog proof remains pending.",
-        "Background workers and other non-HTTP tenant DB consumers still need an explicit path audit proving they use the same tenant runtime credentials."
+        "Background workers and other non-HTTP tenant DB consumers still need an explicit path audit proving they use the same tenant runtime credentials.",
+        "The exact-version cleanup now fences an active mapping when a credential rotation/finalization fails after role mutation; concurrent expired-lease worker races and lost-commit ambiguity still need disposable PostgreSQL proof."
       ]
     }
   },
@@ -5972,7 +5974,8 @@
         "roles BEFORE INSERT OR UPDATE OF company_id, is_system"
       ],
       "note": "The trigger intentionally remains SECURITY INVOKER so the caller's RLS visibility applies; global system roles are SELECT-visible while writes remain tenant-company scoped.",
-      "role_classification": "Company-owned roles may have is_system TRUE or FALSE. Only company_id NULL roles must have is_system TRUE."
+      "role_classification": "Company-owned roles may have is_system TRUE or FALSE. Only company_id NULL roles must have is_system TRUE.",
+      "function_privilege": "PUBLIC EXECUTE is revoked from the internal SECURITY INVOKER trigger function; it is intended for trigger invocation only."
     },
     "shared_runtime_role_grants": {
       "status": "SOURCE_AUTHORED__NOT_EXECUTED",
