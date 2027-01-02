@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 253,
+  "batch": 254,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -145,7 +145,8 @@
     "The 69 scalar identifier-like candidates are now each represented exactly once across 51 source-trace groups. This closes source classification only; it does not certify PostgreSQL FK catalog parity or authorize RLS policy generation.",
     "Batch 251 rechecks the explicit 91-model policy design against the current Operational Prisma model set and records source-only dispositions for logical-parent, global-reference, retained-shared and global-role exception scopes. All nonstandard scopes remain fail-closed; no policy generation or runtime access is authorized by this source review.",
     "Batch 252 specifies the users.role database-enforcement contract. Existing application role writers are guarded, but a cross-table database trigger must account for concurrent role-scope changes and FORCE RLS visibility. No trigger migration is authored until the privileged function owner and catalog state are verified; no production or database action is authorized.",
-    "Batch 253 hardens the existing dedicated-schema runtime-role provisioner: role preflight and post-provision checks now reject public-schema CREATE and database CREATE privileges and verify NOINHERIT/LOGIN. This closes a concrete least-privilege gap in the application provisioner but does not activate shared-schema access, generate RLS policies or resolve the privileged users.role trigger owner. Static regression coverage was authored, not run; no database or production role was accessed."
+    "Batch 253 hardens the existing dedicated-schema runtime-role provisioner: role preflight and post-provision checks now reject public-schema CREATE and database CREATE privileges and verify NOINHERIT/LOGIN. This closes a concrete least-privilege gap in the application provisioner but does not activate shared-schema access, generate RLS policies or resolve the privileged users.role trigger owner. Static regression coverage was authored, not run; no database or production role was accessed.",
+    "Batch 254 centralizes the dedicated-schema runtime-role least-privilege predicate in hasUnsafeRuntimeRolePrivileges and applies it to both existing-role preflight and post-provision verification. Added unit coverage for the safe role shape, every prohibited privilege/ownership/membership condition and missing role state; updated the source contract to protect both call sites. Tests were authored only and not run. Shared-schema RLS and the users.role database guard remain blocked; no database or production action occurred."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5742,8 +5743,8 @@
     ]
   },
   "runtime_role_privilege_contract": {
-    "batch": 253,
-    "status": "DEDICATED_ROLE_POSTCHECK_HARDENED__SHARED_RLS_AND_GLOBAL_ROLE_GUARD_STILL_BLOCKED",
+    "batch": 254,
+    "status": "CENTRALIZED_AND_UNIT_COVERED__DEDICATED_ROLE_ONLY",
     "source": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
     "correction": [
       "Existing dedicated-schema runtime roles are rejected if they have CREATE on the public schema or CREATE on the current database.",
@@ -5752,12 +5753,22 @@
     ],
     "rationale": "A tenant role with CREATE on public could create objects outside its dedicated tenant schema; database CREATE would permit schema creation. These privileges are not required for tenant DML and must fail closed.",
     "scope": "Dedicated-schema runtime-role provisioning only. This does not provision shared-schema roles and does not enable Operational RLS.",
-    "tests": "Static regression contract authored in backend/test/tenant-ownership-path-contract.test.js; NOT RUN by user instruction.",
+    "tests": {
+      "unit": "backend/test/tenant-runtime-role-provisioner.test.js: safe baseline plus every escalation flag and missing role state",
+      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: shared helper is used by both preflight and postcheck and contains public/database CREATE plus NOINHERIT/LOGIN checks",
+      "execution": "NOT_RUN_BY_USER_INSTRUCTION"
+    },
     "migration": "NO DATABASE MIGRATION REQUIRED FOR THIS APPLICATION-SIDE PROVISIONER CHECK; no role catalog was accessed or changed.",
     "remaining_blockers": [
       "Shared-schema RLS remains NOT_ENABLED; all 91 model policies and catalog/FK/parent-path prerequisites remain gated.",
       "The privileged owner/row_security model for the users.role cross-table database guard remains unverified; no trigger migration was created.",
       "Actual deployed role privileges remain unverified because no database connection or catalog inspection was performed."
-    ]
+    ],
+    "implementation": [
+      "Added hasUnsafeRuntimeRolePrivileges(role) as the single fail-closed privilege predicate used by both existing-role preflight and post-provision verification.",
+      "The predicate rejects missing role state, SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS, INHERIT, NOLOGIN, any membership, owned objects, target-schema CREATE, public-schema CREATE, database CREATE and external object access.",
+      "Post-provision verification separately requires target-schema USAGE."
+    ],
+    "scope_note": "This is a dedicated-schema role-provisioner hardening/refactor only. It does not create shared-schema roles, enable RLS, prove deployed PostgreSQL role catalog state, or resolve the privileged users.role cross-table trigger owner."
   }
 }
