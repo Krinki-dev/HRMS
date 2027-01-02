@@ -469,3 +469,14 @@ test('dedicated runtime roles cannot retain public or database schema-creation p
   assert.match(provisioner, /role\.rolinherit \|\| !role\.rolcanlogin/);
   assert.match(provisioner, /role\.public_schema_create \|\| role\.database_create \|\| role\.external_schema_create/);
 });
+
+
+test('runtime identity cleanup is fenced to the exact mapping row version returned at bind time', () => {
+  const identity = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeIdentity.js'), 'utf8');
+  const provisioner = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeRoleProvisioner.js'), 'utf8');
+  assert.match(identity, /xmin::text AS binding_version/);
+  assert.match(identity, /xmin::text = \\$4/);
+  assert.match(identity, /TENANT_RUNTIME_IDENTITY_BINDING_VERSION_REQUIRED/);
+  assert.match(provisioner, /identityBindingVersion = binding.bindingVersion/);
+  assert.match(provisioner, /bindingVersion: identityBindingVersion/);
+});
