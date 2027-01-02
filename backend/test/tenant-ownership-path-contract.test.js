@@ -160,8 +160,8 @@ test('Batch 247 scalar source traces preserve unresolved candidates and non-rela
   const trace = inventory.scalar_reference_trace_batch_247;
   assert.equal(trace.policy_generation_allowed, false);
   assert.equal(trace.status, 'PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED');
-  assert.equal(trace.traced_group_count, 22);
-  assert.equal(trace.traced.length, 22);
+  assert.equal(trace.traced_group_count, 33);
+  assert.equal(trace.traced.length, 33);
   const fields = trace.traced.flatMap((item) => item.fields);
   for (const field of [
     'departments.head_id',
@@ -265,4 +265,16 @@ test('shared managed tenants fail closed until a dedicated RLS-bound runtime rol
   assert.equal(inventory.runtime_role_lifecycle_review.status, 'SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED');
   assert.match(inventory.runtime_role_lifecycle_review.required_completion[0], /shared-schema role lifecycle/);
   assert.match(inventory.runtime_role_lifecycle_review.fail_closed, /rejects managed cloud routing/);
+});
+
+test('Batch 248 asset actor identifiers are guarded by active same-company user checks', () => {
+  const assetService = fs.readFileSync(path.join(root, 'modules/assets/assets.service.js'), 'utf8');
+  const assetOwnershipTests = fs.readFileSync(path.join(root, 'test/assets-tenant-ownership.test.js'), 'utf8');
+  const fnfTests = fs.readFileSync(path.join(root, 'test/asset-fnf-recovery.test.js'), 'utf8');
+  assert.match(assetService, /where: \{ id: allocatedBy, company_id: companyId, is_active: true, deleted_at: null \}/);
+  assert.match(assetService, /where: \{ id: actorId, company_id: companyId, is_active: true, deleted_at: null \}/);
+  assert.match(assetOwnershipTests, /allocator user from another company/);
+  assert.match(assetOwnershipTests, /FnF recovery request rejects a requester user from another company/);
+  assert.match(fnfTests, /Finance reviewer must be an active user of the same company/);
+  assert.equal(inventory.scalar_reference_trace_batch_248.test_execution, 'NOT_RUN_BY_USER_INSTRUCTION');
 });
