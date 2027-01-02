@@ -28,6 +28,15 @@ async function getAssignment(tx, companyId, employeeId, date) {
   });
 }
 
+async function assertCompanyActor(tx, companyId, actor) {
+  if (!actor?.userId) throw new Error('EMPLOYEE_LOGIN_REQUIRED');
+  const user = await tx.users.findFirst({
+    where: { id: actor.userId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!user) throw new Error('NOT_FOUND');
+}
+
 async function assertManagerScope(tx, companyId, actor, employeeIds) {
   const roleName = normalizeRoleName(actor.operationalUser?.role?.name);
   if (!APPROVER_ROLES.has(roleName) || !actor.employeeId) throw new Error('SHIFT_SWAP_APPROVAL_FORBIDDEN');
@@ -127,6 +136,7 @@ const service = {
     if (!targetId || targetId === actor.employeeId) throw new Error('INVALID_SWAP_TARGET');
     const date = parseDate(data.shiftDate);
     return db.$transaction(async (tx) => {
+      await assertCompanyActor(tx, companyId, actor);
       const employees = await tx.employees.findMany({
         where: { id: { in: [actor.employeeId, targetId] }, company_id: companyId, status: 'active', deleted_at: null },
         select: { id: true, branch_id: true, department_id: true },
@@ -166,6 +176,7 @@ const service = {
   },
 
   respond: async (db, companyId, actor, id, decision, reason = null) => db.$transaction(async (tx) => {
+    await assertCompanyActor(tx, companyId, actor);
     const request = await tx.shift_swap_requests.findFirst({ where: { id, company_id: companyId } });
     if (!request || request.target_employee_id !== actor.employeeId || request.status !== 'pending_peer') throw new Error('NOT_FOUND');
     const next = decision === 'accept' ? 'pending_approval' : 'rejected';
@@ -179,6 +190,7 @@ const service = {
   }),
 
   decide: async (db, companyId, actor, id, decision, reason = null) => db.$transaction(async (tx) => {
+    await assertCompanyActor(tx, companyId, actor);
     const request = await tx.shift_swap_requests.findFirst({ where: { id, company_id: companyId } });
     if (!request || request.status !== 'pending_approval') throw new Error('NOT_FOUND');
     await assertManagerScope(tx, companyId, actor, [request.requester_employee_id, request.target_employee_id]);
