@@ -385,6 +385,7 @@ async function provisionTenantRuntimeRole(tenantId) {
           ['CREATE ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS', roleName, password]
         );
         await client.query(create.rows[0].ddl);
+        identityCleanupRequired = priorBinding.rowCount === 1 && priorBinding.rows[0].is_active === true;
         const comment = await client.query(
           'SELECT format($1, $2, $3) AS ddl',
           ['COMMENT ON ROLE %I IS %L', roleName, marker]
