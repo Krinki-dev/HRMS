@@ -100,6 +100,7 @@ test('users.role is preflighted and enforced by serialized database triggers', (
   assert.match(migration, /company_id IS NULL AND role_is_system IS TRUE/);
   assert.match(migration, /users_role_company_scope_guard/);
   assert.match(migration, /roles_assigned_user_company_guard/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION hrms_security\.enforce_runtime_user_role_scope\(\) FROM PUBLIC/);
 });
 
 
