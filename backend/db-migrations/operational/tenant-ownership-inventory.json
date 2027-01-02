@@ -134,7 +134,8 @@
     "Batch 246 adds a 91-model explicit policy design matrix. Direct company rows use the protected runtime company identity; inherited rows require every owning relation guard along its complete parent path; logical-parent rows, global-reference candidates and retained shared tables remain blocked or platform-only. This is a design contract only, not an executable RLS migration.",
     "Batch 246 source trace found the shared-schema runtime-role lifecycle is not evidenced by the inspected provisioner: resolver requires a ready runtime role for managed cloud routing, while the provisioner claim is dedicated_schema-only. Keep Free/Trial managed shared-schema access blocked until a distinct RLS-bound runtime role lifecycle is implemented.",
     "Batch 247 source tracing classifies selected scalar candidates by actual source contract: JSON actor/audience collections, polymorphic audit targets, cross-database/external provider identifiers, dormant logical parents and same-company scalar references. Unlisted candidates remain gated; no FK or RLS eligibility is inferred from naming.",
-    "Batch 247 rechecks the four payslip-related direct-to-direct references against current Prisma and migration source. Leave encashment, FnF and expense-claim payslip links use same-employee composite references; payroll publication delivery uses company-to-run plus run-to-payslip composite references. These are source declarations only; deployed PostgreSQL catalog, validation and migration execution remain unverified. users.role remains the sole unresolved global-role company-binding exception in this review."
+    "Batch 247 rechecks the four payslip-related direct-to-direct references against current Prisma and migration source. Leave encashment, FnF and expense-claim payslip links use same-employee composite references; payroll publication delivery uses company-to-run plus run-to-payslip composite references. These are source declarations only; deployed PostgreSQL catalog, validation and migration execution remain unverified. users.role remains the sole unresolved global-role company-binding exception in this review.",
+    "Batch 247 extends scalar tracing to authenticated actor fields in attendance, leave, payroll, employee-exit/FnF, recruitment and leave-policy workflows. Actor IDs remain scalar audit references until authenticated caller binding and same-company authorization are proven; no FK is inferred."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5235,9 +5236,76 @@
         "classification": "DORMANT_LOGICAL_EMPLOYEE_PARENT",
         "evidence": "Reference manifest identifies employee ownership, but no mounted Comp-Off route/service was found; no Prisma relation or verified PostgreSQL FK is declared.",
         "status": "DORMANT__KEEP_POLICY_GATED"
+      },
+      {
+        "fields": [
+          "employee_photo_consents.actor_user_id"
+        ],
+        "classification": "AUTHENTICATED_USER_ACTOR_SCALAR",
+        "evidence": "Employee service records actor_user_id from the authenticated user context when creating photo-consent history. The employee parent is company-qualified; no user/company composite FK is declared for the actor.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "regularization_requests.approved_by"
+        ],
+        "classification": "APPROVER_USER_ACTOR_SCALAR",
+        "evidence": "Attendance service writes approverId when conditionally approving/rejecting a request whose row is constrained by request id, company_id and employee scope. The actor field has no Prisma FK; authenticated actor/company binding remains a separate prerequisite.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "leave_applications.approved_by"
+        ],
+        "classification": "APPROVER_USER_ACTOR_SCALAR",
+        "evidence": "Leave service writes approverId while the update predicate scopes the application by company and employee ownership. The actor field has no Prisma FK.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "payroll_runs.processed_by",
+          "payroll_runs.locked_by"
+        ],
+        "classification": "PAYROLL_OPERATOR_ACTOR_SCALARS",
+        "evidence": "Payroll service writes processedBy and lockedBy during company-scoped payroll-run state transitions. The actor identifiers remain scalar and are not bound to a same-company user by a declared FK.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "employee_exits.created_by",
+          "exit_checklist_items.completed_by",
+          "fnf_settlements.created_by",
+          "fnf_settlements.approved_by",
+          "fnf_settlements.processed_by"
+        ],
+        "classification": "EMPLOYEE_EXIT_WORKFLOW_ACTOR_SCALARS",
+        "evidence": "Employee Exit service writes actorId into exit, checklist and FnF lifecycle records while each workflow operation resolves the company-owned employee/exit/settlement and enforces separation of duties. No actor-user FK is declared.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "job_requisitions.created_by",
+          "job_requisitions.approved_by"
+        ],
+        "classification": "RECRUITMENT_WORKFLOW_ACTOR_SCALARS",
+        "evidence": "Recruitment service writes userId/approvedBy into company-scoped requisitions and rechecks organization references before approval. The scalar actor columns have no Prisma FK.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "leave_policy_versions.created_by"
+        ],
+        "classification": "LEAVE_POLICY_ACTOR_SCALAR",
+        "evidence": "Leave service writes actor.userId when creating policy-version snapshots inside company-scoped leave-type operations. The actor column has no Prisma FK.",
+        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
       }
     ],
     "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
-    "policy_generation_allowed": false
+    "policy_generation_allowed": false,
+    "traced_group_count": 22,
+    "notes": [
+      "Actor scalar fields are recorded as audit/authorization identities, not automatically converted to foreign keys. Their caller authentication and same-company authorization must be proven independently; no DB FK is inferred from actorId/userId naming.",
+      "Payroll bonus created_by remains unresolved because the service accepts data.created_by in the inspected write path; verify the controller payload contract before treating it as a trusted authenticated actor."
+    ]
   }
 }
