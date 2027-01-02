@@ -1,3 +1,82 @@
+-- Serialize user-role assignment and role-scope mutation on the role identifier.
+-- SECURITY INVOKER is intentional: RLS still constrains the rows visible to the caller.
+CREATE OR REPLACE FUNCTION hrms_security.enforce_runtime_user_role_scope()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, hrms_security
+AS $role_guard$
+DECLARE
+  role_company_id TEXT;
+  role_is_system BOOLEAN;
+  affected_rows BIGINT := 0;
+  has_conflicting_assignments BOOLEAN := FALSE;
+BEGIN
+  IF TG_TABLE_NAME = 'users' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.role_id, 0));
+    EXECUTE format(
+      'SELECT company_id, is_system FROM %I.roles WHERE id = $1 FOR KEY SHARE',
+      TG_TABLE_SCHEMA
+    ) INTO role_company_id, role_is_system USING NEW.role_id;
+    GET DIAGNOSTICS affected_rows = ROW_COUNT;
+    IF affected_rows <> 1 OR NOT (
+      (role_company_id = NEW.company_id AND role_is_system IS FALSE)
+      OR (role_company_id IS NULL AND role_is_system IS TRUE)
+    ) THEN
+      RAISE EXCEPTION 'User role must be company-owned by the same company or a global system role'
+        USING ERRCODE = '23514', CONSTRAINT = 'users_role_company_scope_guard';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF TG_TABLE_NAME = 'roles' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.id, 0));
+    IF NOT (
+      (NEW.company_id IS NOT NULL AND NEW.is_system IS FALSE)
+      OR (NEW.company_id IS NULL AND NEW.is_system IS TRUE)
+    ) THEN
+      RAISE EXCEPTION 'Role must be either company-owned and non-system or global and system'
+        USING ERRCODE = '23514', CONSTRAINT = 'roles_company_system_scope_guard';
+    END IF;
+    IF NEW.company_id IS NOT NULL THEN
+      EXECUTE format(
+        'SELECT EXISTS (
+           SELECT 1 FROM %I.users
+           WHERE role_id = $1 AND company_id IS DISTINCT FROM $2
+         )',
+        TG_TABLE_SCHEMA
+      ) INTO has_conflicting_assignments USING NEW.id, NEW.company_id;
+      IF has_conflicting_assignments THEN
+        RAISE EXCEPTION 'Role company cannot change while users from another company are assigned'
+          USING ERRCODE = '23514', CONSTRAINT = 'roles_assigned_user_company_guard';
+      END IF;
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  RAISE EXCEPTION 'Unexpected table for runtime user-role scope guard';
+END
+$role_guard$;
+
+DO $role_triggers$
+DECLARE target_schema TEXT := current_schema();
+BEGIN
+  EXECUTE format('DROP TRIGGER IF EXISTS users_runtime_role_scope_guard ON %I.users', target_schema);
+  EXECUTE format(
+    'CREATE TRIGGER users_runtime_role_scope_guard
+       BEFORE INSERT OR UPDATE OF company_id, role_id ON %I.users
+       FOR EACH ROW EXECUTE FUNCTION hrms_security.enforce_runtime_user_role_scope()',
+    target_schema
+  );
+  EXECUTE format('DROP TRIGGER IF EXISTS roles_runtime_user_scope_guard ON %I.roles', target_schema);
+  EXECUTE format(
+    'CREATE TRIGGER roles_runtime_user_scope_guard
+       BEFORE UPDATE OF company_id, is_system ON %I.roles
+       FOR EACH ROW EXECUTE FUNCTION hrms_security.enforce_runtime_user_role_scope()',
+    target_schema
+  );
+END
+$role_triggers$;
+
 -- GAP-0002: complete default-deny Operational tenant RLS policy set.
 -- The release migration runner sets search_path to the selected Operational schema.
 -- This file is intentionally schema-relative so it can be applied to a shared or
@@ -9,6 +88,8 @@ DO $preflight$
 DECLARE target_schema TEXT := current_schema();
 DECLARE expected_table TEXT;
 DECLARE missing_tables TEXT[] := ARRAY[]::TEXT[];
+DECLARE has_invalid_user_role BOOLEAN := FALSE;
+DECLARE has_invalid_role_scope BOOLEAN := FALSE;
 BEGIN
   IF target_schema IS NULL OR target_schema IN ('pg_catalog', 'information_schema', 'hrms_security') THEN
     RAISE EXCEPTION 'GAP-0002 RLS requires a tenant Operational schema';
@@ -23,6 +104,37 @@ BEGIN
   END IF;
   IF to_regprocedure('hrms_security.current_runtime_company_id()') IS NULL THEN
     RAISE EXCEPTION 'GAP-0002 protected runtime identity function is missing';
+  END IF;
+  -- Reject pre-existing user/role mismatches before adding database enforcement.
+  EXECUTE format(
+    'SELECT EXISTS (
+       SELECT 1
+       FROM %I.users AS assigned_user
+       LEFT JOIN %I.roles AS assigned_role ON assigned_role.id = assigned_user.role_id
+       WHERE assigned_role.id IS NULL
+          OR NOT (
+            (assigned_role.company_id = assigned_user.company_id AND assigned_role.is_system IS FALSE)
+            OR (assigned_role.company_id IS NULL AND assigned_role.is_system IS TRUE)
+          )
+     )',
+    target_schema, target_schema
+  ) INTO has_invalid_user_role;
+  IF has_invalid_user_role THEN
+    RAISE EXCEPTION 'GAP-0002 users.role preflight found missing or cross-company role assignments';
+  END IF;
+
+  EXECUTE format(
+    'SELECT EXISTS (
+       SELECT 1 FROM %I.roles
+       WHERE NOT (
+         (company_id IS NOT NULL AND is_system IS FALSE)
+         OR (company_id IS NULL AND is_system IS TRUE)
+       )
+     )',
+    target_schema
+  ) INTO has_invalid_role_scope;
+  IF has_invalid_role_scope THEN
+    RAISE EXCEPTION 'GAP-0002 roles preflight found invalid company/global role classification';
   END IF;
 END
 $preflight$;
