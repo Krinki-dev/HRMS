@@ -136,7 +136,8 @@
     "Batch 247 source tracing classifies selected scalar candidates by actual source contract: JSON actor/audience collections, polymorphic audit targets, cross-database/external provider identifiers, dormant logical parents and same-company scalar references. Unlisted candidates remain gated; no FK or RLS eligibility is inferred from naming.",
     "Batch 247 rechecks the four payslip-related direct-to-direct references against current Prisma and migration source. Leave encashment, FnF and expense-claim payslip links use same-employee composite references; payroll publication delivery uses company-to-run plus run-to-payslip composite references. These are source declarations only; deployed PostgreSQL catalog, validation and migration execution remain unverified. users.role remains the sole unresolved global-role company-binding exception in this review.",
     "Batch 247 extends scalar tracing to authenticated actor fields in attendance, leave, payroll, employee-exit/FnF, recruitment and leave-policy workflows. Actor IDs remain scalar audit references until authenticated caller binding and same-company authorization are proven; no FK is inferred.",
-    "Batch 248 source tracing adds training, assets, performance and recruitment scalar-reference dispositions. Asset allocation and FnF recovery actor IDs now require active same-company users at the service boundary; test coverage is authored but not executed. Employee lifecycle actors and payroll bonus created_by remain unresolved source-boundary items."
+    "Batch 248 source tracing adds training, assets, performance and recruitment scalar-reference dispositions. Asset allocation and FnF recovery actor IDs now require active same-company users at the service boundary; test coverage is authored but not executed. Employee lifecycle actors and payroll bonus created_by remain unresolved source-boundary items.",
+    "Batch 248 extends the active same-company actor guard to Employee Lifecycle operations: probation confirmation, transfer, exit initiation, FnF settlement and exit checklist updates. The guard validates supplied actor.userId before workflow changes; source-contract coverage is authored but not executed."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5383,11 +5384,12 @@
         "fields": [
           "employee_transfers.created_by",
           "employee_exits.created_by",
-          "exit_checklist_items.completed_by"
+          "exit_checklist_items.completed_by",
+          "fnf_settlements.processed_by"
         ],
         "classification": "EMPLOYEE_LIFECYCLE_AUDIT_ACTORS",
-        "evidence": "Employee lifecycle service writes actor.userId into transfer, exit and checklist rows, while employee/exit targets are company-scoped. The inspected service does not independently resolve actor.userId to an active same-company user before writes.",
-        "status": "AUTH_CONTEXT_ASSUMED__SAME_COMPANY_DB_CHECK_MISSING"
+        "evidence": "Employee lifecycle service writes actor.userId into transfer, exit, FnF processed_by and checklist rows. Batch 248 adds a common active same-company user lookup before these lifecycle operations, including audit writes. This service-level guard does not prove PostgreSQL actor FK or catalog integrity.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
       },
       {
         "fields": [
@@ -5421,11 +5423,14 @@
       {
         "file": "backend/test/asset-fnf-recovery.test.js",
         "change": "add foreign-company Finance reviewer rejection test"
+      },
+      {
+        "file": "backend/modules/employees/employees.lifecycle.service.js",
+        "change": "add validateCompanyActor() and require any supplied actor.userId to resolve to an active, non-deleted user in the current company before probation, transfer, exit initiation, FnF settlement and exit checklist operations"
       }
     ],
     "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
     "remaining_focus": [
-      "employee lifecycle actor validation",
       "payroll bonus created_by caller contract",
       "remaining scalar candidates and external/dormant identifier classification",
       "users.role database enforcement",
