@@ -225,7 +225,7 @@ async function grantTenantRuntimePrivileges(client, { schemaName, roleName, stor
   return { tableCount: null, sequenceCount: null, defaultPrivileges: true };
 }
 
-async function provisionDedicatedSchemaRuntimeRole(tenantId) {
+async function provisionTenantRuntimeRole(tenantId) {
   const claimToken = crypto.randomUUID();
   const claimed = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
     UPDATE tenants
@@ -528,5 +528,6 @@ module.exports = {
   grantTenantRuntimePrivileges,
   SHARED_RUNTIME_TABLES,
   hasUnsafeRuntimeRolePrivileges,
-  provisionDedicatedSchemaRuntimeRole,
+  provisionTenantRuntimeRole,
+  provisionDedicatedSchemaRuntimeRole: provisionTenantRuntimeRole,
 };
