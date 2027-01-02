@@ -122,7 +122,7 @@ test('shared-schema runtime provisioning is tenant-specific and allows only the 
 test('new managed-cloud tenant registration provisions its runtime identity before activation', () => {
   const service = read('modules/platform/platform.service.js');
   const storageReady = service.indexOf("SET storage_status = 'ready'");
-  const provisioner = service.indexOf('await provisionDedicatedSchemaRuntimeRole(tenantId)');
+  const provisioner = service.indexOf('await provisionTenantRuntimeRole(tenantId)');
   const activation = service.indexOf("runtime_role_status = 'ready'", provisioner);
   assert.ok(storageReady >= 0 && provisioner > storageReady, 'storage must be ready before role provisioning claim');
   assert.ok(activation > provisioner, 'tenant activation must require the provisioned runtime role');
