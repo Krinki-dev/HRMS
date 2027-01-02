@@ -23,6 +23,22 @@ function deriveRuntimeRoleName(tenantId) {
   return ROLE_PREFIX + normalized;
 }
 
+function resolveRuntimeSchemaName(tenant) {
+  if (!tenant || typeof tenant !== 'object' || !tenant.id) {
+    const error = new Error('A tenant storage allocation is required for runtime-role provisioning.');
+    error.code = 'TENANT_RUNTIME_ROLE_STORAGE_REQUIRED';
+    throw error;
+  }
+  const expectedDedicatedSchema = 'tenant_' + String(tenant.id).replace(/-/g, '').toLowerCase();
+  if (tenant.storage_tier === 'shared' && tenant.schema_name === 'public') return 'public';
+  if (tenant.storage_tier === 'dedicated_schema' && tenant.schema_name === expectedDedicatedSchema) {
+    return assertSchemaName(tenant.schema_name);
+  }
+  const error = new Error('Runtime-role provisioning schema does not match the immutable storage allocation.');
+  error.code = 'TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH';
+  throw error;
+}
+
 function buildRuntimeConnectionUrl(adminUrl, roleName, password, schemaName) {
   const parsed = new URL(adminUrl);
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
@@ -99,15 +115,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
   let identityBound = false;
   let identityBindingVersion = null;
   try {
-    const schemaName = tenant.storage_tier === 'shared'
-      ? 'public'
-      : assertSchemaName(tenant.schema_name);
-    if ((tenant.storage_tier === 'shared' && tenant.schema_name !== 'public') ||
-        (tenant.storage_tier === 'dedicated_schema' && tenant.schema_name !== `tenant_${String(tenant.id).replace(/-/g, '').toLowerCase()}`)) {
-      const error = new Error('Runtime-role provisioning schema does not match the immutable storage allocation.');
-      error.code = 'TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH';
-      throw error;
-    }
+    const schemaName = resolveRuntimeSchemaName(tenant);
     const roleName = deriveRuntimeRoleName(tenant.id);
     const adminUrl = resolveManagedTenantProvisioningUrl({ schemaName });
     const password = crypto.randomBytes(48).toString('base64url');
@@ -374,6 +382,7 @@ module.exports = {
   MAX_ATTEMPTS,
   LEASE_SECONDS,
   deriveRuntimeRoleName,
+  resolveRuntimeSchemaName,
   buildRuntimeConnectionUrl,
   assertOperationalCompanyExists,
   hasUnsafeRuntimeRolePrivileges,
