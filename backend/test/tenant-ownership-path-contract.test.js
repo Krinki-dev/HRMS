@@ -444,6 +444,13 @@ test('Batch 252 documents the database invariant required for company and global
   assert.equal(inventory.rls_status, 'NOT_ENABLED');
 });
 
+test('production tenant requests hold their pooled database client lease until response completion', () => {
+  const middleware = fs.readFileSync(path.join(root, 'shared/middleware/tenant.js'), 'utf8');
+  assert.match(middleware, /req\.db = await resolveTenantDB\(tenant, req, res\);/);
+  assert.match(middleware, /res\.once\('finish', release\)/);
+  assert.match(middleware, /res\.once\('close', release\)/);
+});
+
 test('managed runtime routing binds the recorded role to the immutable tenant UUID', () => {
   const resolver = fs.readFileSync(path.join(root, 'shared/utils/tenantStorageResolver.js'), 'utf8');
   assert.ok(resolver.includes("const expectedRuntimeRoleName = `hrms_rt_${deriveTenantSchemaName(tenant.id).slice('tenant_'.length)}`;"));
