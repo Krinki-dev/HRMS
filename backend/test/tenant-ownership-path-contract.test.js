@@ -156,6 +156,44 @@ test('global role exception remains an explicit review item rather than an unsaf
   assert.match(inventory.direct_company_fk_review.remaining.find((item) => item.relation === 'users.role').reason, /global system roles/);
 });
 
+test('Batch 247 scalar source traces preserve unresolved candidates and non-relational identifier classes', () => {
+  const trace = inventory.scalar_reference_trace_batch_247;
+  assert.equal(trace.policy_generation_allowed, false);
+  assert.equal(trace.status, 'PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED');
+  const fields = trace.traced.flatMap((item) => item.fields);
+  for (const field of [
+    'departments.head_id',
+    'employees.central_kyc_id',
+    'interviews.interviewer_ids',
+    'interview_feedback.interviewer_id',
+    'announcements.audience_ids',
+    'surveys.audience_ids',
+    'audit_logs.record_id',
+    'temp_auth_tokens.user_id',
+    'compoff_records.employee_id',
+  ]) assert.ok(fields.includes(field), field + ' must have an explicit source-trace disposition');
+  assert.match(trace.remaining_rule, /remain UNVERIFIED/);
+  assert.equal(inventory.policy_generation_allowed, false);
+});
+
+test('payslip direct-reference review is reconciled without flattening composite keys', () => {
+  const resolved = inventory.direct_company_fk_review.resolved_source_review;
+  for (const relation of [
+    'leave_encashments.payslip',
+    'fnf_settlements.payslip',
+    'expense_claims.payslip',
+    'payroll_publication_deliveries.payslip',
+  ]) assert.ok(resolved.some((item) => item.relation === relation), relation + ' must be source-reconciled');
+  assert.equal(inventory.direct_company_fk_review.remaining.length, 1);
+  assert.equal(inventory.direct_company_fk_review.remaining[0].relation, 'users.role');
+  const models = parseModelBlocks(schema);
+  assert.match(models.get('leave_encashments'), /@relation\(fields:\s*\[payslip_id,\s*employee_id\],\s*references:\s*\[id,\s*employee_id\]/);
+  assert.match(models.get('fnf_settlements'), /@relation\(fields:\s*\[payslip_id,\s*employee_id\],\s*references:\s*\[id,\s*employee_id\]/);
+  assert.match(models.get('expense_claims'), /@relation\(fields:\s*\[payslip_id,\s*employee_id\],\s*references:\s*\[id,\s*employee_id\]/);
+  assert.match(models.get('payroll_publication_deliveries'), /@relation\(fields:\s*\[payroll_run_id,\s*payslip_id\],\s*references:\s*\[payroll_run_id,\s*id\]/);
+  assert.equal(inventory.direct_company_fk_review.resolved_source_review.every((item) => item.migration_execution === 'NOT_VERIFIED'), true);
+});
+
 test('protected runtime identity lookup remains based on session_user and cannot expose mapping rows', () => {
   assert.match(identityMigration, /SECURITY DEFINER/);
   assert.match(identityMigration, /SET search_path = pg_catalog, hrms_security/);
