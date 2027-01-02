@@ -137,7 +137,8 @@
     "Batch 247 rechecks the four payslip-related direct-to-direct references against current Prisma and migration source. Leave encashment, FnF and expense-claim payslip links use same-employee composite references; payroll publication delivery uses company-to-run plus run-to-payslip composite references. These are source declarations only; deployed PostgreSQL catalog, validation and migration execution remain unverified. users.role remains the sole unresolved global-role company-binding exception in this review.",
     "Batch 247 extends scalar tracing to authenticated actor fields in attendance, leave, payroll, employee-exit/FnF, recruitment and leave-policy workflows. Actor IDs remain scalar audit references until authenticated caller binding and same-company authorization are proven; no FK is inferred.",
     "Batch 248 source tracing adds training, assets, performance and recruitment scalar-reference dispositions. Asset allocation and FnF recovery actor IDs now require active same-company users at the service boundary; test coverage is authored but not executed. Employee lifecycle actors and payroll bonus created_by remain unresolved source-boundary items.",
-    "Batch 248 extends the active same-company actor guard to Employee Lifecycle operations: probation confirmation, transfer, exit initiation, FnF settlement and exit checklist updates. The guard validates supplied actor.userId before workflow changes; source-contract coverage is authored but not executed."
+    "Batch 248 extends the active same-company actor guard to Employee Lifecycle operations: probation confirmation, transfer, exit initiation, FnF settlement and exit checklist updates. The guard validates supplied actor.userId before workflow changes; source-contract coverage is authored but not executed.",
+    "Batch 248 closes the payroll bonus creator caller-boundary gap: the service validates any supplied created_by against an active same-company user, and the controller sources it from req.user.id. Regression contract authored, not executed."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5396,8 +5397,8 @@
           "payroll_bonuses.created_by"
         ],
         "classification": "UNTRUSTED_ORIGIN_REQUIRES_CONTROLLER_TRACE",
-        "evidence": "Payroll service maps data.created_by from the input object directly into the bonus row. The inspected write does not independently bind this scalar to the authenticated company user.",
-        "status": "CALLER_CONTRACT_AND_WRITER_GUARD_REQUIRED"
+        "evidence": "Payroll controller supplies req.user.id and Batch 248 adds an active same-company user lookup in addBonus before creating the bonus. The field remains optional for internal calls that do not supply a creator; any supplied creator must be tenant-bound.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
       }
     ],
     "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
@@ -5427,11 +5428,14 @@
       {
         "file": "backend/modules/employees/employees.lifecycle.service.js",
         "change": "add validateCompanyActor() and require any supplied actor.userId to resolve to an active, non-deleted user in the current company before probation, transfer, exit initiation, FnF settlement and exit checklist operations"
+      },
+      {
+        "file": "backend/modules/payroll/payroll.service.js",
+        "change": "validate a supplied payroll_bonuses.created_by as an active, non-deleted user in the current company before bonus creation; controller supplies authenticated req.user.id"
       }
     ],
     "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
     "remaining_focus": [
-      "payroll bonus created_by caller contract",
       "remaining scalar candidates and external/dormant identifier classification",
       "users.role database enforcement",
       "shared-schema runtime-role lifecycle"
