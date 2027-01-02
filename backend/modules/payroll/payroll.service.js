@@ -992,6 +992,13 @@ const payrollService = {
       select: { id: true },
     });
     if (!employee) throw new Error('NOT_FOUND');
+    if (data.created_by) {
+      const creator = await tx.users.findFirst({
+        where: { id: data.created_by, company_id: companyId, is_active: true, deleted_at: null },
+        select: { id: true },
+      });
+      if (!creator) throw new Error('NOT_FOUND');
+    }
 
     const amount = Number(data.amount);
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('INVALID_BONUS_AMOUNT');
