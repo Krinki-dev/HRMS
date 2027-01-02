@@ -40,6 +40,16 @@ function sqlIdentifier(value) {
   return '"' + String(value).replace(/"/g, '""') + '"';
 }
 
+function hasUnsafeRuntimeRolePrivileges(role) {
+  if (!role || typeof role !== 'object') return true;
+  return Boolean(
+    role.rolsuper || role.rolcreatedb || role.rolcreaterole || role.rolreplication ||
+    role.rolbypassrls || role.rolinherit || !role.rolcanlogin ||
+    role.has_memberships || role.owns_objects || role.target_schema_create ||
+    role.public_schema_create || role.database_create || role.has_external_object_access
+  );
+}
+
 async function assertOperationalCompanyExists(client, schemaName, companyId) {
   const safeSchemaName = assertSchemaName(schemaName);
   const result = await client.query(
@@ -166,11 +176,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
       const marker = 'HRMS tenant runtime role ' + tenant.id;
       if (roleState.rowCount === 1) {
         const existing = roleState.rows[0];
-        if (existing.role_marker !== marker || existing.rolsuper || existing.rolcreatedb ||
-            existing.rolcreaterole || existing.rolreplication || existing.rolbypassrls ||
-            existing.rolinherit || !existing.rolcanlogin || existing.has_memberships || existing.owns_objects ||
-            existing.target_schema_create || existing.public_schema_create || existing.database_create ||
-            existing.has_external_object_access) {
+        if (existing.role_marker !== marker || hasUnsafeRuntimeRolePrivileges(existing)) {
           const error = new Error('Existing runtime role does not match the safe HRMS role contract.');
           error.code = 'TENANT_RUNTIME_ROLE_COLLISION';
           throw error;
@@ -241,12 +247,8 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                ) AS has_external_object_access
         FROM pg_roles r WHERE r.rolname = $1
       `, [roleName, schemaName]);
-      if (verified.rowCount !== 1 || verified.rows[0].rolsuper || verified.rows[0].rolcreatedb ||
-          verified.rows[0].rolcreaterole || verified.rows[0].rolreplication || verified.rows[0].rolbypassrls ||
-          verified.rows[0].rolinherit || !verified.rows[0].rolcanlogin ||
-          verified.rows[0].has_memberships || verified.rows[0].owns_objects || !verified.rows[0].schema_usage ||
-          verified.rows[0].schema_create || verified.rows[0].public_schema_create || verified.rows[0].database_create ||
-          verified.rows[0].has_external_object_access) {
+      if (verified.rowCount !== 1 || hasUnsafeRuntimeRolePrivileges(verified.rows[0]) ||
+          !verified.rows[0].schema_usage) {
         const error = new Error('Provisioned runtime role failed post-provision privilege checks.');
         error.code = 'TENANT_RUNTIME_ROLE_POSTCHECK_FAILED';
         throw error;
@@ -332,5 +334,6 @@ module.exports = {
   deriveRuntimeRoleName,
   buildRuntimeConnectionUrl,
   assertOperationalCompanyExists,
+  hasUnsafeRuntimeRolePrivileges,
   provisionDedicatedSchemaRuntimeRole,
 };
