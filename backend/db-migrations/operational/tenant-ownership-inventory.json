@@ -140,7 +140,8 @@
     "Batch 248 extends the active same-company actor guard to Employee Lifecycle operations: probation confirmation, transfer, exit initiation, FnF settlement and exit checklist updates. The guard validates supplied actor.userId before workflow changes; source-contract coverage is authored but not executed.",
     "Batch 248 closes the payroll bonus creator caller-boundary gap: the service validates any supplied created_by against an active same-company user, and the controller sources it from req.user.id. Regression contract authored, not executed.",
     "Batch 248 extends actor scoping to Shift Swap, Notification read receipts and Employee Onboarding draft creation. OTP tenant_id is explicitly classified as a Central tenant identity, not an Operational FK. Recruitment requisition organization references are confirmed to have active same-company service validation.",
-    "Batch 248 completes the source-level classification of all 69 scalar identifier-like fields: 51 trace groups now cover all 69 candidate fields. Several are explicitly dormant, external-provider/Central IDs, actor audit labels, or same-company employee/user references. This is not PostgreSQL catalog proof; no RLS policy generation is authorized."
+    "Batch 248 completes the source-level classification of all 69 scalar identifier-like fields: 51 trace groups now cover all 69 candidate fields. Several are explicitly dormant, external-provider/Central IDs, actor audit labels, or same-company employee/user references. This is not PostgreSQL catalog proof; no RLS policy generation is authorized.",
+    "Batch 248 deduplicated overlapping Batch 247/248 actor trace groups. The final source-trace ledger contains 51 groups and exactly 69 unique scalar candidate fields."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5284,8 +5285,8 @@
           "fnf_settlements.processed_by"
         ],
         "classification": "EMPLOYEE_EXIT_WORKFLOW_ACTOR_SCALARS",
-        "evidence": "Employee Exit service writes actorId into exit, checklist and FnF lifecycle records while each workflow operation resolves the company-owned employee/exit/settlement and enforces separation of duties. No actor-user FK is declared.",
-        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+        "evidence": "Employee Exit service writes actorId into exit, checklist and FnF lifecycle records. Batch 248 adds validateCompanyActor() to require any supplied actor.userId to resolve to an active same-company user before the corresponding lifecycle operation. This service-level guard does not prove PostgreSQL actor FK or catalog integrity.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
       },
       {
         "fields": [
@@ -5293,8 +5294,8 @@
           "job_requisitions.approved_by"
         ],
         "classification": "RECRUITMENT_WORKFLOW_ACTOR_SCALARS",
-        "evidence": "Recruitment service writes userId/approvedBy into company-scoped requisitions and rechecks organization references before approval. The scalar actor columns have no Prisma FK.",
-        "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+        "evidence": "Recruitment service uses assertCompanyUser for requisition creator and approver actor IDs; organization references are separately validated against the same company.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
       },
       {
         "fields": [
@@ -5375,8 +5376,6 @@
       },
       {
         "fields": [
-          "job_requisitions.created_by",
-          "job_requisitions.approved_by",
           "offers.created_by"
         ],
         "classification": "SAME_COMPANY_RECRUITMENT_USER_ACTORS",
@@ -5385,10 +5384,7 @@
       },
       {
         "fields": [
-          "employee_transfers.created_by",
-          "employee_exits.created_by",
-          "exit_checklist_items.completed_by",
-          "fnf_settlements.processed_by"
+          "employee_transfers.created_by"
         ],
         "classification": "EMPLOYEE_LIFECYCLE_AUDIT_ACTORS",
         "evidence": "Employee lifecycle service writes actor.userId into transfer, exit, FnF processed_by and checklist rows. Batch 248 adds a common active same-company user lookup before these lifecycle operations, including audit writes. This service-level guard does not prove PostgreSQL actor FK or catalog integrity.",
@@ -5558,7 +5554,8 @@
     "notes": [
       "Actor scalar fields are recorded as audit/authorization identities, not automatically converted to foreign keys. Their caller authentication and same-company authorization must be proven independently; no DB FK is inferred from actorId/userId naming.",
       "Payroll bonus created_by remains unresolved because the service accepts data.created_by in the inspected write path; verify the controller payload contract before treating it as a trusted authenticated actor."
-    ]
+    ],
+    "traced_field_count": 69
   },
   "scalar_reference_trace_batch_248": {
     "status": "SOURCE_REVIEW_AND_ACTOR_GUARD_BATCH__POLICY_GENERATION_STILL_BLOCKED",
