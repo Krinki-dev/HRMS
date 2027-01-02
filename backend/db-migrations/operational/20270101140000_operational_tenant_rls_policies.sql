@@ -34,7 +34,7 @@ BEGIN
        LEFT JOIN %I.roles AS assigned_role ON assigned_role.id = assigned_user.role_id
        WHERE assigned_role.id IS NULL
           OR NOT (
-            (assigned_role.company_id = assigned_user.company_id AND assigned_role.is_system IS FALSE)
+            (assigned_role.company_id = assigned_user.company_id AND assigned_role.company_id IS NOT NULL)
             OR (assigned_role.company_id IS NULL AND assigned_role.is_system IS TRUE)
           )
      )',
@@ -48,7 +48,7 @@ BEGIN
     'SELECT EXISTS (
        SELECT 1 FROM %I.roles
        WHERE NOT (
-         (company_id IS NOT NULL AND is_system IS FALSE)
+         (company_id IS NOT NULL)
          OR (company_id IS NULL AND is_system IS TRUE)
        )
      )',
@@ -81,7 +81,7 @@ BEGIN
     ) INTO role_company_id, role_is_system USING NEW.role_id;
     GET DIAGNOSTICS affected_rows = ROW_COUNT;
     IF affected_rows <> 1 OR NOT (
-      (role_company_id = NEW.company_id AND role_is_system IS FALSE)
+      (role_company_id = NEW.company_id AND role_company_id IS NOT NULL)
       OR (role_company_id IS NULL AND role_is_system IS TRUE)
     ) THEN
       RAISE EXCEPTION 'User role must be company-owned by the same company or a global system role'
@@ -93,7 +93,7 @@ BEGIN
   IF TG_TABLE_NAME = 'roles' THEN
     PERFORM pg_advisory_xact_lock(hashtextextended(NEW.id, 0));
     IF NOT (
-      (NEW.company_id IS NOT NULL AND NEW.is_system IS FALSE)
+      (NEW.company_id IS NOT NULL)
       OR (NEW.company_id IS NULL AND NEW.is_system IS TRUE)
     ) THEN
       RAISE EXCEPTION 'Role must be either company-owned and non-system or global and system'
