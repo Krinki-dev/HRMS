@@ -132,7 +132,7 @@ BEGIN
   EXECUTE format('DROP TRIGGER IF EXISTS roles_runtime_user_scope_guard ON %I.roles', target_schema);
   EXECUTE format(
     'CREATE TRIGGER roles_runtime_user_scope_guard
-       BEFORE UPDATE OF company_id, is_system ON %I.roles
+       BEFORE INSERT OR UPDATE OF company_id, is_system ON %I.roles
        FOR EACH ROW EXECUTE FUNCTION hrms_security.enforce_runtime_user_role_scope()',
     target_schema
   );
