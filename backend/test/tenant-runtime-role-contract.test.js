@@ -129,3 +129,14 @@ test('new managed-cloud tenant registration provisions its runtime identity befo
   assert.match(service, /SET runtime_role_status = 'failed'/);
   assert.match(service, /storage_status = 'ready',[\s\S]*?runtime_role_status = 'failed'/);
 });
+
+
+test('controlled pre-stage CLI is dry-run by default and requires explicit apply plus an environment gate', () => {
+  const script = read('scripts/provision-tenant-runtime-roles.js');
+  assert.match(script, /const apply = process\.argv\.includes\('--apply'\)/);
+  assert.match(script, /TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED !== 'true'/);
+  assert.match(script, /runtime_role_status <> 'ready'/);
+  assert.match(script, /storage_tier IN \('shared', 'dedicated_schema'\)/);
+  assert.match(script, /provisionTenantRuntimeRole\(candidate\.id\)/);
+  assert.match(script, /mode: 'dry_run'/);
+});
