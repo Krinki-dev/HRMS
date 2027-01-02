@@ -278,3 +278,13 @@ test('Batch 248 asset actor identifiers are guarded by active same-company user 
   assert.match(fnfTests, /Finance reviewer must be an active user of the same company/);
   assert.equal(inventory.scalar_reference_trace_batch_248.test_execution, 'NOT_RUN_BY_USER_INSTRUCTION');
 });
+
+test('employee lifecycle actor writes are bound to active same-company users', () => {
+  const lifecycle = fs.readFileSync(path.join(root, 'modules/employees/employees.lifecycle.service.js'), 'utf8');
+  assert.match(lifecycle, /async function validateCompanyActor\(tx, companyId, userId\)/);
+  assert.match(lifecycle, /where: \{ id: userId, company_id: companyId, is_active: true, deleted_at: null \}/);
+  assert.equal((lifecycle.match(/await validateCompanyActor\(tx, companyId, actor\.userId\)/g) || []).length, 5);
+  for (const field of ['created_by: actor.userId', 'completed_by: completed ? (actor.userId || null) : null', 'processed_by: actor.userId || null']) {
+    assert.ok(lifecycle.includes(field), field + ' must remain tied to the validated lifecycle actor');
+  }
+});
