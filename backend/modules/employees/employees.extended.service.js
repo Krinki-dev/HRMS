@@ -84,16 +84,25 @@ const draftService = {
   async createDraft(db, companyId, createdBy) {
     const expires = new Date();
     expires.setDate(expires.getDate() + 30);
-    const draft = await db.employee_onboarding_draft.create({
-      data: {
-        company_id: companyId,
-        created_by: createdBy,
-        aadhaar_hash: null,
-        completed_steps: '[]',
-        expires_at: expires,
-      },
+    return db.$transaction(async (tx) => {
+      const actorRows = await tx.$queryRaw`
+        SELECT id FROM users
+        WHERE id = ${createdBy} AND company_id = ${companyId}
+          AND is_active = TRUE AND deleted_at IS NULL
+        FOR SHARE
+      `;
+      if (!Array.isArray(actorRows) || actorRows.length !== 1) throw new Error('NOT_FOUND');
+      const draft = await tx.employee_onboarding_draft.create({
+        data: {
+          company_id: companyId,
+          created_by: createdBy,
+          aadhaar_hash: null,
+          completed_steps: '[]',
+          expires_at: expires,
+        },
+      });
+      return { draftId: draft.id };
     });
-    return { draftId: draft.id };
   },
 
   async saveStep(db, companyId, draftId, stepNumber, data, employeeId = null) {
