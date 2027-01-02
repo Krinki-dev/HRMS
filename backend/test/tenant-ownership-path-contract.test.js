@@ -267,6 +267,23 @@ test('shared managed tenants fail closed until a dedicated RLS-bound runtime rol
   assert.match(inventory.runtime_role_lifecycle_review.fail_closed, /rejects managed cloud routing/);
 });
 
+test('shared-schema runtime provisioning cannot reuse the dedicated-schema grant-all path', () => {
+  const provisioner = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeRoleProvisioner.js'), 'utf8');
+  const identity = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeIdentity.js'), 'utf8');
+  assert.match(provisioner, /storage_tier = 'dedicated_schema'/);
+  assert.doesNotMatch(provisioner, /storage_tier = 'shared'/);
+  assert.match(provisioner, /Shared-schema roles are intentionally not handled here/);
+  assert.match(provisioner, /GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA/);
+  assert.match(provisioner, /GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA/);
+  assert.match(identity, /WHERE hrms_security\.tenant_runtime_role_map\.tenant_id = EXCLUDED\.tenant_id/);
+  assert.match(identity, /AND hrms_security\.tenant_runtime_role_map\.company_id = EXCLUDED\.company_id/);
+  assert.doesNotMatch(identity, /SET tenant_id = EXCLUDED\.tenant_id|SET company_id = EXCLUDED\.company_id/);
+  assert.match(identityMigration, /mapping\.role_name = session_user/);
+  assert.equal(inventory.runtime_role_lifecycle_review.status, 'SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED');
+  assert.equal(inventory.rls_status, 'NOT_ENABLED');
+  assert.equal(inventory.policy_generation_allowed, false);
+});
+
 test('Batch 248 asset actor identifiers are guarded by active same-company user checks', () => {
   const assetService = fs.readFileSync(path.join(root, 'modules/assets/assets.service.js'), 'utf8');
   const assetOwnershipTests = fs.readFileSync(path.join(root, 'test/assets-tenant-ownership.test.js'), 'utf8');
