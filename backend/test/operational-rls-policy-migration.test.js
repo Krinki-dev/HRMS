@@ -12,7 +12,7 @@ const migration = fs.readFileSync(path.join(root, 'db-migrations/operational/202
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/operational/manifest.json'), 'utf8'));
 
 function modelNames(source) {
-  return [...source.matchAll(/^model\\s+(\\w+)\\s*\\{/gm)].map((match) => match[1]);
+  return [...source.matchAll(/^model\s+(\w+)\s*\{/gm)].map((match) => match[1]);
 }
 
 test('Operational RLS migration is registered after protected identity and company-integrity foundations', () => {
