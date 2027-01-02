@@ -326,3 +326,12 @@ test('Batch 248 source-trace records cover Central OTP identity and newly guarde
   assert.equal(inventory.scalar_reference_trace_batch_248.added_groups, 16);
   assert.match(trace.find((item) => item.fields.includes('otp_store.tenant_id')).evidence, /Central tenant UUID/);
 });
+
+test('expense claim approver must be an active user in the authenticated company', () => {
+  const expenses = fs.readFileSync(path.join(root, 'modules/expenses/expenses.service.js'), 'utf8');
+  const controller = fs.readFileSync(path.join(root, 'modules/expenses/expenses.controller.js'), 'utf8');
+  assert.match(controller, /req\.user\.id/);
+  assert.match(expenses, /async function assertActiveCompanyApprover\(tx, companyId, approverId\)/);
+  assert.match(expenses, /where: \{ id: approverId, company_id: companyId, is_active: true, deleted_at: null \}/);
+  assert.equal((expenses.match(/await assertActiveCompanyApprover\(tx, companyId, approverId\)/g) || []).length, 2);
+});
