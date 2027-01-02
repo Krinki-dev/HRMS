@@ -106,3 +106,14 @@ test('dedicated-schema runtime binding validates the company in the resolved ten
   assert.ok(companyCheck >= 0 && companyCheck < roleMutation, 'company must be verified before role mutation');
   assert.ok(companyCheck < identityBind, 'company must be verified before identity binding');
 });
+
+
+test('shared-schema runtime provisioning is tenant-specific and allows only the protected RLS helper outside public', () => {
+  const provisioner = read('shared/utils/tenantRuntimeRoleProvisioner.js');
+  assert.match(provisioner, /storage_tier IN \\(\'shared\', \'dedicated_schema\'\\)/);
+  assert.match(provisioner, /function resolveRuntimeSchemaName/);
+  assert.match(provisioner, /tenant\.storage_tier === \'shared\'/);
+  assert.match(provisioner, /TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH/);
+  assert.equal((provisioner.match(/to_regprocedure\('hrms_security\.current_runtime_company_id\(\)'\)/g) || []).length, 2);
+  assert.match(provisioner, /companyId:\s*tenant\.operational_company_id/);
+});
