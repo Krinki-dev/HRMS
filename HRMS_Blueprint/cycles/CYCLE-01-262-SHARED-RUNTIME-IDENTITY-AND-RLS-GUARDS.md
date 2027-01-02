@@ -63,3 +63,6 @@ The RLS migration remains out of the Operational release manifest. Existing acti
 - The pre-stage CLI includes legacy `not_configured` tenants and performs an active-managed-tenant readiness postflight.
 - Runtime credential rotation failure cleanup now captures the exact prior active identity mapping row version before changing the role password. If finalization fails, cleanup deactivates only that exact row version; a successful rebind replaces the cleanup version. This reduces stale cleanup risk but still requires PostgreSQL concurrency and lost-commit ambiguity testing.
 - The internal SECURITY INVOKER role-guard trigger function has PUBLIC execution revoked.
+
+
+- Additional privilege hardening: runtime-role postchecks reject executable SECURITY DEFINER routines in the target tenant schema, as well as external routine access other than the exact protected company lookup helper. Shared role grants are constrained to the 91-table inventory and owned sequences.
