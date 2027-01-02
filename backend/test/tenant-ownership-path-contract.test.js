@@ -461,9 +461,10 @@ test('dedicated runtime roles cannot retain public or database schema-creation p
   const provisioner = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeRoleProvisioner.js'), 'utf8');
   assert.match(provisioner, /has_schema_privilege\(r\.rolname, 'public', 'CREATE'\) AS public_schema_create/);
   assert.match(provisioner, /has_database_privilege\(r\.rolname, current_database\(\), 'CREATE'\) AS database_create/);
+  assert.match(provisioner, /has_schema_privilege\(r\.rolname, ns\.oid, 'CREATE'\)\s*\) AS external_schema_create/);
   assert.match(provisioner, /function hasUnsafeRuntimeRolePrivileges\(role\)/);
   assert.match(provisioner, /hasUnsafeRuntimeRolePrivileges\(existing\)/);
   assert.match(provisioner, /hasUnsafeRuntimeRolePrivileges\(verified\.rows\[0\]\)/);
   assert.match(provisioner, /role\.rolinherit \|\| !role\.rolcanlogin/);
-  assert.match(provisioner, /role\.public_schema_create \|\| role\.database_create/);
+  assert.match(provisioner, /role\.public_schema_create \|\| role\.database_create \|\| role\.external_schema_create/);
 });
