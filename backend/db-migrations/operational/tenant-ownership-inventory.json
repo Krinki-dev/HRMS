@@ -154,7 +154,8 @@
     "Batch 262 adds source support for tenant-specific runtime login roles in both shared/public and dedicated-schema allocations. Shared roles are granted DML only on the 91 inventoried Operational tables and their owned sequences; no default privileges or migration ledger grants are given. The provisioner permits the single protected hrms_security.current_runtime_company_id() routine while continuing to reject other external routine execution. The RLS migration now adds a preflight and SECURITY INVOKER advisory-lock trigger guard for users.role company consistency, preserving global system-role assignment. These source changes are not executed or certified; RLS remains unregistered and NOT_ENABLED.",
     "Batch 262 wires managed-cloud tenant registration to the runtime-role provisioner before activation and adds a controlled `provision-tenant-runtime-roles.js` pre-stage CLI (dry-run by default; `--apply` requires TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED=true). Legacy `not_configured` cloud tenants are eligible for pre-stage. The users.role guard explicitly preserves company-owned seeded system roles (including Super Admin/Employee) while allowing global roles only when company_id IS NULL and is_system=true.",
     "Batch 262 extends GAP-0002 source implementation: shared and dedicated managed-cloud runtime-role provisioning is now integrated into new tenant registration before activation; the provisioner supports legacy not_configured tenants and restricts shared table/sequence grants to the 91-model inventory (no shared default grants or migration-ledger access). Added a dry-run-by-default pre-stage CLI with explicit --apply and TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED=true gates plus an active-tenant postflight. Added the users.role preflight and serialized SECURITY INVOKER trigger guard, preserving company-owned seeded system roles and global system-role assignments. RLS migration also has an atomic postflight for all 91 tables, both triggers and protected lookup function ownership. None of this was executed against a database; RLS remains unregistered and NOT_ENABLED pending pre-stage and catalog/adversarial PostgreSQL evidence.",
-    "Batch 262 follow-up: credential rotation/finalization failure now captures the prior active mapping row version before altering the role and deactivates only that exact version on failure; a successful bind replaces the version used for cleanup. This reduces stale cleanup and rotation mismatch risk but does not replace disposable PostgreSQL concurrency/commit-ambiguity testing."
+    "Batch 262 follow-up: credential rotation/finalization failure now captures the prior active mapping row version before altering the role and deactivates only that exact version on failure; a successful bind replaces the version used for cleanup. This reduces stale cleanup and rotation mismatch risk but does not replace disposable PostgreSQL concurrency/commit-ambiguity testing.",
+    "Batch 262 additional hardening: runtime-role post-provision checks now reject any executable SECURITY DEFINER routine in the target tenant schema, not only cross-schema routine access. The sole external routine exception remains the protected current_runtime_company_id() helper; the internal role guard trigger function has PUBLIC EXECUTE revoked."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5269,6 +5270,14 @@
         "Role owner, effective ACLs, role memberships, default privileges, BYPASSRLS and runtime login catalog proof remains pending.",
         "Background workers and other non-HTTP tenant DB consumers still need an explicit path audit proving they use the same tenant runtime credentials.",
         "The exact-version cleanup now fences an active mapping when a credential rotation/finalization fails after role mutation; concurrent expired-lease worker races and lost-commit ambiguity still need disposable PostgreSQL proof."
+      ],
+      "privilege_checks": [
+        "NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS, NOINHERIT, LOGIN.",
+        "No memberships and no owned objects.",
+        "No target/public/external schema CREATE, database CREATE, external table/sequence access or external routine EXECUTE.",
+        "Only hrms_security.current_runtime_company_id() is exempted from external routine execution denial.",
+        "Any executable SECURITY DEFINER routine in the target tenant schema is rejected.",
+        "Shared roles receive DML only on the 91 inventoried Operational model tables and their owned sequences; no default privileges or migration-ledger access."
       ]
     }
   },
@@ -5984,6 +5993,6 @@
       "default_privileges": false,
       "migration_ledger_access": false
     },
-    "postflight": "Atomic SQL postflight verifies ENABLE/FORCE and at least one policy on all 91 tables, both users/roles guard triggers, and SECURITY DEFINER status/non-runtime ownership of the protected company lookup function."
+    "postflight": "Atomic SQL postflight verifies ENABLE/FORCE and at least one policy on all 91 tables, both users/roles guard triggers, and SECURITY DEFINER/non-runtime ownership of the protected company lookup function."
   }
 }
