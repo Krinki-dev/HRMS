@@ -10,6 +10,7 @@ const bcrypt           = require('bcryptjs');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { buildStorageDescriptor, customerDatabaseConnectionsEnabled } = require('../../shared/utils/tenantStorageConfig');
 const { buildLocalPostgresUrl, resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
+const { provisionDedicatedSchemaRuntimeRole } = require('../../shared/utils/tenantRuntimeRoleProvisioner');
 const { resolveManagedTenantProvisioningUrl } = require('../../shared/utils/tenantProvisioningConfig');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
@@ -452,28 +453,65 @@ const registerTenant = async (req, res) => {
     }
 
     if (selectedDbMode === 'cloud') {
-      // Do not activate a managed tenant until its isolated runtime role and
-      // credential have been provisioned by the dedicated lifecycle service.
-      await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+      // The tenant remains inactive while its tenant-specific PostgreSQL login,
+      // protected session_user mapping and encrypted Central credential are created.
+      const storageReady = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
         UPDATE tenants
-        SET storage_status = 'failed',
-            storage_error_code = 'RUNTIME_ROLE_PROVISIONING_REQUIRED',
-            runtime_role_error_code = 'RUNTIME_ROLE_PROVISIONER_PENDING',
+        SET storage_status = 'ready',
+            storage_provisioned_at = NOW(),
+            storage_verified_at = NOW(),
             storage_lease_token = NULL,
             storage_lease_expires_at = NULL,
+            storage_error_code = NULL,
             updated_at = NOW()
         WHERE id = ${tenantId}::uuid
-          AND storage_status = 'provisioning'
-          AND storage_lease_token = ${storageLeaseToken}::uuid
           AND is_active = false
+          AND (
+            (${selectedDbMode === 'cloud'} = true
+              AND storage_status = 'ready'
+              AND storage_lease_token IS NULL
+              AND runtime_role_status = 'ready')
+            OR
+            (${selectedDbMode !== 'cloud'} = true
+              AND storage_status = 'provisioning'
+              AND storage_lease_token = ${storageLeaseToken}::uuid
+              AND storage_lease_expires_at > NOW())
+          )
       `);
-      return sendError(
-        res,
-        ERROR_CODES.SERVER,
-        'Workspace data was prepared, but secure tenant runtime credentials are not yet provisioned. The workspace remains inactive and requires the automated provisioning step.',
-        503,
-        { code: 'RUNTIME_ROLE_PROVISIONING_REQUIRED' }
-      );
+      if (storageReady !== 1) {
+        return sendError(res, ERROR_CODES.CONFLICT,
+          'Tenant storage provisioning lease was lost before runtime-role provisioning.', 409,
+          { code: 'TENANT_PROVISIONING_LEASE_LOST' });
+      }
+
+      try {
+        await provisionDedicatedSchemaRuntimeRole(tenantId);
+      } catch (runtimeRoleError) {
+        const safeCode = /^[A-Z0-9_]{1,80}$/.test(runtimeRoleError.code || '')
+          ? runtimeRoleError.code
+          : 'RUNTIME_ROLE_PROVISIONING_FAILED';
+        await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+          UPDATE tenants
+          SET storage_status = 'failed',
+              storage_error_code = 'RUNTIME_ROLE_PROVISIONING_FAILED',
+              runtime_role_error_code = ${safeCode},
+              updated_at = NOW()
+          WHERE id = ${tenantId}::uuid
+            AND storage_status = 'ready'
+            AND is_active = false
+        `);
+        logger.error('[registerTenant] Managed runtime-role provisioning failed; tenant remains inactive.', {
+          tenantId,
+          code: safeCode,
+        });
+        return sendError(
+          res,
+          ERROR_CODES.SERVER,
+          'Workspace data was prepared, but secure tenant runtime credentials could not be provisioned. The workspace remains inactive.',
+          503,
+          { code: 'RUNTIME_ROLE_PROVISIONING_FAILED', reasonCode: safeCode }
+        );
+      }
     }
 
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
