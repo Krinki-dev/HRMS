@@ -467,7 +467,7 @@ test('dedicated runtime roles cannot retain public or database schema-creation p
   assert.match(provisioner, /hasUnsafeRuntimeRolePrivileges\(existing\)/);
   assert.match(provisioner, /hasUnsafeRuntimeRolePrivileges\(verified\.rows\[0\]\)/);
   assert.match(provisioner, /role\.rolinherit \|\| !role\.rolcanlogin/);
-  assert.match(provisioner, /role\.public_schema_create \|\| role\.database_create \|\| role\.external_schema_create/);
+  assert.match(provisioner, /role\.public_schema_create \|\| role\.database_create \|\| role\.external_schema_create \|\|\s*role\.external_routine_execute/);
 });
 
 
