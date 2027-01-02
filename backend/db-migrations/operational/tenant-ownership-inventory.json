@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 246,
+  "batch": 247,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -132,7 +132,9 @@
     "Batch 246 corrects the relation parser to include named Prisma relations; the complete owning-side relation inventory now includes all 91 edges. Seven company-qualified organization/employee relations were corrected in Prisma and a registered idempotent migration was added. Five direct-to-direct relations remain under explicit consistency review, including the global-role exception. PostgreSQL catalog and write-path verification remain unverified.",
     "Batch 246 adds 69 scalar identifier-like fields across 47 models that are not covered by owning-side Prisma relations. They are discovery candidates only; no FK or tenant ownership is inferred. All require writer/domain trace before RLS eligibility.",
     "Batch 246 adds a 91-model explicit policy design matrix. Direct company rows use the protected runtime company identity; inherited rows require every owning relation guard along its complete parent path; logical-parent rows, global-reference candidates and retained shared tables remain blocked or platform-only. This is a design contract only, not an executable RLS migration.",
-    "Batch 246 source trace found the shared-schema runtime-role lifecycle is not evidenced by the inspected provisioner: resolver requires a ready runtime role for managed cloud routing, while the provisioner claim is dedicated_schema-only. Keep Free/Trial managed shared-schema access blocked until a distinct RLS-bound runtime role lifecycle is implemented."
+    "Batch 246 source trace found the shared-schema runtime-role lifecycle is not evidenced by the inspected provisioner: resolver requires a ready runtime role for managed cloud routing, while the provisioner claim is dedicated_schema-only. Keep Free/Trial managed shared-schema access blocked until a distinct RLS-bound runtime role lifecycle is implemented.",
+    "Batch 247 source tracing classifies selected scalar candidates by actual source contract: JSON actor/audience collections, polymorphic audit targets, cross-database/external provider identifiers, dormant logical parents and same-company scalar references. Unlisted candidates remain gated; no FK or RLS eligibility is inferred from naming.",
+    "Batch 247 rechecks the four payslip-related direct-to-direct references against current Prisma and migration source. Leave encashment, FnF and expense-claim payslip links use same-employee composite references; payroll publication delivery uses company-to-run plus run-to-payslip composite references. These are source declarations only; deployed PostgreSQL catalog, validation and migration execution remain unverified. users.role remains the sole unresolved global-role company-binding exception in this review."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -2652,7 +2654,7 @@
     ]
   },
   "direct_company_fk_review": {
-    "status": "PARTIAL_SOURCE_CORRECTION__CATALOG_AND_SERVICE_VERIFICATION_PENDING",
+    "status": "SOURCE_REVIEWED__GLOBAL_ROLE_DB_ENFORCEMENT_UNRESOLVED__CATALOG_UNVERIFIED",
     "composite_fk_corrected": [
       "departments.parent",
       "employees.branch",
@@ -2665,23 +2667,13 @@
     "remaining": [
       {
         "relation": "users.role",
-        "reason": "roles.company_id is nullable for global system roles; a simple company-qualified FK would incorrectly reject approved global-role membership. Requires explicit global-vs-company role write/read boundary and database enforcement design."
-      },
-      {
-        "relation": "leave_encashments.payslip",
-        "reason": "Current pair binds the payslip to the same employee; verify the transitive company guarantee and actual FK catalog."
-      },
-      {
-        "relation": "payroll_publication_deliveries.payslip",
-        "reason": "Current payroll_run_id+payslip_id pair must be reconciled with both rows' company-qualified payroll-run FK paths and actual catalog."
-      },
-      {
-        "relation": "fnf_settlements.payslip",
-        "reason": "Current pair binds the payslip to the same employee; verify the transitive company guarantee and actual FK catalog."
-      },
-      {
-        "relation": "expense_claims.payslip",
-        "reason": "Current pair binds the payslip to the same employee; verify the transitive company guarantee and actual FK catalog."
+        "reason": "roles.company_id is nullable for global system roles. Source role catalogue and assignment paths permit only company-owned roles or explicitly global system roles (company_id IS NULL AND is_system=true), but users.role_id currently references roles.id only. A naive (company_id, role_id) FK would reject legitimate global roles; a trigger/constraint design must also protect role ownership changes and existing memberships transactionally. Actual PostgreSQL catalog and runtime enforcement remain unverified.",
+        "source_evidence": [
+          "backend/prisma/schema.prisma model users/roles",
+          "backend/modules/roles/roles.service.js",
+          "backend/modules/platform/tenantMigrationSchemaReferenceManifest.js"
+        ],
+        "status": "APPLICATION_BOUNDARY_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED"
       }
     ],
     "migration": "20270101130000_company_organization_reference_integrity.sql",
@@ -2689,6 +2681,102 @@
       "Migration preflights existing references and fails closed on missing/cross-company organization or employee references.",
       "This source migration has not been executed; deployed catalog state and data compatibility are unknown.",
       "The users.role global-system-role exception remains deliberately unresolved and must not be converted to an unsafe composite FK."
+    ],
+    "resolved_source_review": [
+      {
+        "relation": "leave_encashments.payslip",
+        "status": "PRISMA_COMPOSITE_FK_DECLARED__CATALOG_UNVERIFIED",
+        "constraint": "leave_encashments_payslip_employee_fk",
+        "child_columns": [
+          "payslip_id",
+          "employee_id"
+        ],
+        "parent_columns": [
+          "id",
+          "employee_id"
+        ],
+        "company_guarantee": "The encashment employee is bound to company_id through leave_encashments_company_employee_fk; the optional payslip is bound to that same employee through the composite pair.",
+        "source": [
+          "backend/prisma/schema.prisma model leave_encashments",
+          "tenantMigrationReferenceManifest.js OPERATIONAL_MULTI_HOP_REFERENCES",
+          "Batch 222 source contract"
+        ],
+        "migration_execution": "NOT_VERIFIED"
+      },
+      {
+        "relation": "fnf_settlements.payslip",
+        "status": "PRISMA_AND_MIGRATION_FK_DECLARED__CATALOG_UNVERIFIED",
+        "constraint": "fnf_settlements_payslip_employee_fk",
+        "child_columns": [
+          "payslip_id",
+          "employee_id"
+        ],
+        "parent_columns": [
+          "id",
+          "employee_id"
+        ],
+        "company_guarantee": "FnF company_id+employee_id is bound to employees; optional payslip is bound to the same employee. Exit is also bound to the same employee.",
+        "source": [
+          "backend/prisma/schema.prisma model fnf_settlements",
+          "backend/db-migrations/operational/20270101023000_fnf_settlement_company_integrity.sql",
+          "tenantMigrationReferenceManifest.js"
+        ],
+        "migration_execution": "NOT_VERIFIED"
+      },
+      {
+        "relation": "expense_claims.payslip",
+        "status": "PRISMA_AND_MIGRATION_FK_DECLARED__CATALOG_UNVERIFIED",
+        "constraint": "expense_claims_payslip_employee_fk",
+        "child_columns": [
+          "payslip_id",
+          "employee_id"
+        ],
+        "parent_columns": [
+          "id",
+          "employee_id"
+        ],
+        "company_guarantee": "Expense claim company_id+employee_id is bound to employees; optional payslip is bound to the same employee.",
+        "source": [
+          "backend/prisma/schema.prisma model expense_claims",
+          "backend/db-migrations/operational/20270101030000_expense_claim_company_integrity.sql",
+          "tenantMigrationReferenceManifest.js"
+        ],
+        "migration_execution": "NOT_VERIFIED"
+      },
+      {
+        "relation": "payroll_publication_deliveries.payslip",
+        "status": "PRISMA_AND_MIGRATION_TRANSITIVE_COMPOSITE_FKS_DECLARED__CATALOG_UNVERIFIED",
+        "constraints": [
+          "payroll_publication_deliveries_company_id_payroll_run_id_fkey",
+          "payroll_publication_deliveries_payroll_run_id_payslip_id_fkey"
+        ],
+        "child_columns": [
+          [
+            "company_id",
+            "payroll_run_id"
+          ],
+          [
+            "payroll_run_id",
+            "payslip_id"
+          ]
+        ],
+        "parent_columns": [
+          [
+            "company_id",
+            "id"
+          ],
+          [
+            "payroll_run_id",
+            "id"
+          ]
+        ],
+        "company_guarantee": "Delivery company_id is bound to its payroll run; delivery payroll_run_id+payslip_id is bound to the payslip from that exact run. Payslip company_id is itself bound to the same run and employee.",
+        "source": [
+          "backend/prisma/schema.prisma model payroll_publication_deliveries",
+          "backend/db-migrations/20261215_payroll_publication_delivery_ledger.sql"
+        ],
+        "migration_execution": "NOT_VERIFIED"
+      }
     ]
   },
   "scalar_reference_candidates": {
@@ -5012,5 +5100,144 @@
       "Prove adversarial two-company isolation under real PostgreSQL using the exact tenant runtime login."
     ],
     "fail_closed": "The resolver rejects managed cloud routing when runtime role status or credential is not ready; do not weaken this fallback."
+  },
+  "scalar_reference_trace_batch_247": {
+    "status": "PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED",
+    "source_files": {
+      "schema": "backend/prisma/schema.prisma@b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
+      "reference_manifest": "backend/modules/platform/tenantMigrationReferenceManifest.js@3f19a1a98783062eaa5255808ac586c394bfb393",
+      "payroll_service": "backend/modules/payroll/payroll.service.js@1ae35fd0d31acd55b2d47038e84dda563e512860",
+      "recruitment_service": "backend/modules/recruitment/recruitment.service.js@9afd7b154246de50d0fca63417de34028c5cc7ac",
+      "notifications_service": "backend/modules/notifications/notifications.service.js@6282b7dba42c4e740ab304343dace784691bea00",
+      "attendance_service": "backend/modules/attendance/attendance.service.js@a4f639943193143ed4761afa10f47510a3147937",
+      "compliance_service": "backend/modules/compliance/compliance.service.js@ddd6ef6b1fceaae30bd5c8a9f9760b3b9ac28a1e",
+      "exit_service": "backend/modules/employees/employees.exit.service.js@04b7d5a0cec79d3d1b7fbe4fa6cdcca73a8a406d"
+    },
+    "traced": [
+      {
+        "fields": [
+          "departments.head_id"
+        ],
+        "classification": "SAME_COMPANY_EMPLOYEE_REFERENCE_CANDIDATE",
+        "evidence": "Explicit multi-parent reference contract pairs optional department head with employees.id and requires same company. This is not a Prisma FK or deployed-catalog proof.",
+        "status": "WRITER_AND_CATALOG_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "compliance_files.filing_id"
+        ],
+        "classification": "SAME_COMPANY_OPTIONAL_PARENT_CANDIDATE",
+        "evidence": "Reference manifest declares optional filing_id -> compliance_filings.id with same-company requirement. Prior mounted-route review found no active compliance_files CRUD writer; retain dormant/unwired gate.",
+        "status": "LIFECYCLE_AND_CATALOG_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "candidate_onboarding_invites.created_by"
+        ],
+        "classification": "SAME_COMPANY_USER_ACTOR_CANDIDATE",
+        "evidence": "Reference manifest includes creator user as a same-company parent alongside the company-qualified candidate; no Prisma owning-side FK is declared for created_by.",
+        "status": "WRITER_AND_CATALOG_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "audit_logs.user_id"
+        ],
+        "classification": "OPTIONAL_SAME_COMPANY_USER_ACTOR",
+        "evidence": "Reference manifest explicitly scopes a present audit actor user to the audit row company; remains scalar-only and catalog-unverified.",
+        "status": "WRITER_AND_CATALOG_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "audit_logs.record_id"
+        ],
+        "classification": "POLYMORPHIC_TARGET_NOT_SINGLE_FK",
+        "evidence": "Reference manifest maps record_type to a finite set of company-owned target tables and separately identifies non-relational labels; unknown/missing target types require fail-closed handling.",
+        "status": "TYPE_MAP_AND_WRITER_VALIDATION_REQUIRED"
+      },
+      {
+        "fields": [
+          "interviews.interviewer_ids"
+        ],
+        "classification": "JSON_ARRAY_OF_USER_ACTOR_IDS",
+        "evidence": "Recruitment service serializes interviewerIds as JSON and reference manifest records active same-company user validation; JSON collection cannot be represented by an ordinary FK.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_POLICY_GUARD_REQUIRED"
+      },
+      {
+        "fields": [
+          "interview_feedback.interviewer_id"
+        ],
+        "classification": "SAME_COMPANY_ASSIGNED_USER_ACTOR",
+        "evidence": "Recruitment service filters feedback actors to active same-company users and the reference contract requires assignment in the parent interview interviewer_ids list.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_POLICY_GUARD_REQUIRED"
+      },
+      {
+        "fields": [
+          "announcements.audience_ids"
+        ],
+        "classification": "JSON_ARRAY_OF_USER_AUDIENCE_IDS",
+        "evidence": "Notification service validates specific recipients against active same-company users and stores JSON.stringify(userIds); this is a row-level audience contract, not an ordinary FK.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_POLICY_GUARD_REQUIRED"
+      },
+      {
+        "fields": [
+          "surveys.audience_ids"
+        ],
+        "classification": "DORMANT_OPAQUE_JSON_COLLECTION",
+        "evidence": "Reference manifest records no active survey writer/reader contract and retains the audience field as deferred.",
+        "status": "DORMANT__KEEP_TENANT_RUNTIME_GATED"
+      },
+      {
+        "fields": [
+          "employees.central_kyc_id"
+        ],
+        "classification": "CROSS_DATABASE_ID_CANDIDATE",
+        "evidence": "The field is an Operational scalar associated with Central KYC linkage; no same-database Prisma parent relation is declared. Do not add an Operational FK or infer target ownership without the Central link/unlink writer contract.",
+        "status": "CROSS_DATABASE_LINK_FLOW_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "notification_config.sms_sender_id",
+          "notification_config.wa_phone_id"
+        ],
+        "classification": "EXTERNAL_PROVIDER_IDENTIFIER_CANDIDATES",
+        "evidence": "Provider-specific sender/phone identifiers are scalar configuration fields; no Operational parent relation is declared. Keep opaque until provider ownership and lifecycle are traced.",
+        "status": "NO_DATABASE_FK_INFERRED"
+      },
+      {
+        "fields": [
+          "backup_config.gdrive_folder_id",
+          "backup_config.onedrive_tenant_id"
+        ],
+        "classification": "EXTERNAL_PROVIDER_IDENTIFIER_CANDIDATES",
+        "evidence": "Google Drive folder and OneDrive tenant identifiers are external-provider identifiers, not evidence of Operational table parents.",
+        "status": "NO_DATABASE_FK_INFERRED"
+      },
+      {
+        "fields": [
+          "sync_conflict_logs.record_id"
+        ],
+        "classification": "POLYMORPHIC_SHARED_RECORD_IDENTIFIER",
+        "evidence": "Retained shared table has no company/entity ownership key and remains platform-only; do not expose it through tenant runtime RLS.",
+        "status": "PLATFORM_ONLY__NO_TENANT_POLICY"
+      },
+      {
+        "fields": [
+          "temp_auth_tokens.user_id"
+        ],
+        "classification": "DORMANT_LOGICAL_USER_PARENT",
+        "evidence": "Reference manifest identifies user ownership, but inventory/source audit found no active Operational auth consumer; no Prisma relation or verified PostgreSQL FK is declared.",
+        "status": "DORMANT__KEEP_POLICY_GATED"
+      },
+      {
+        "fields": [
+          "compoff_records.employee_id"
+        ],
+        "classification": "DORMANT_LOGICAL_EMPLOYEE_PARENT",
+        "evidence": "Reference manifest identifies employee ownership, but no mounted Comp-Off route/service was found; no Prisma relation or verified PostgreSQL FK is declared.",
+        "status": "DORMANT__KEEP_POLICY_GATED"
+      }
+    ],
+    "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
+    "policy_generation_allowed": false
   }
 }
