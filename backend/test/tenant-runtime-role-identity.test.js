@@ -53,7 +53,7 @@ test('runtime identity bind serializes by role and preserves an already-active m
       return { rowCount: 1, rows: [{ tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true, binding_version: '812345' }] };
     }
     if (/INSERT INTO hrms_security/.test(sql)) {
-      return { rowCount: 1, rows: [{ role_name: identity.roleName, tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true }] };
+      return { rowCount: 1, rows: [{ role_name: identity.roleName, tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true, binding_version: '812345' }] };
     }
     return { rowCount: 0, rows: [] };
   } };
