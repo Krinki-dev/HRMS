@@ -160,8 +160,8 @@ test('Batch 247 scalar source traces preserve unresolved candidates and non-rela
   const trace = inventory.scalar_reference_trace_batch_247;
   assert.equal(trace.policy_generation_allowed, false);
   assert.equal(trace.status, 'PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED');
-  assert.equal(trace.traced_group_count, 33);
-  assert.equal(trace.traced.length, 33);
+  assert.equal(trace.traced_group_count, 38);
+  assert.equal(trace.traced.length, 38);
   const fields = trace.traced.flatMap((item) => item.fields);
   for (const field of [
     'departments.head_id',
@@ -308,4 +308,21 @@ test('Batch 248 actor guards cover shift swaps, notification reads and onboardin
   assert.match(onboarding, /WHERE id = \$\{createdBy\} AND company_id = \$\{companyId\}/);
   assert.match(onboarding, /FOR SHARE/);
   assert.match(onboarding, /if \(!Array\.isArray\(actorRows\) \|\| actorRows\.length !== 1\) throw new Error\('NOT_FOUND'\)/);
+});
+
+test('Batch 248 source-trace records cover Central OTP identity and newly guarded operational actors', () => {
+  const trace = inventory.scalar_reference_trace_batch_247.traced;
+  const fields = trace.flatMap((item) => item.fields);
+  for (const field of [
+    'otp_store.tenant_id',
+    'employee_onboarding_draft.created_by',
+    'shift_swap_requests.approved_by',
+    'announcement_reads.user_id',
+    'job_requisitions.department_id',
+    'job_requisitions.designation_id',
+    'job_requisitions.branch_id',
+  ]) assert.ok(fields.includes(field), field + ' must have an explicit ownership disposition');
+  assert.equal(inventory.scalar_reference_trace_batch_247.traced_group_count, 38);
+  assert.equal(inventory.scalar_reference_trace_batch_248.added_groups, 16);
+  assert.match(trace.find((item) => item.fields.includes('otp_store.tenant_id')).evidence, /Central tenant UUID/);
 });
