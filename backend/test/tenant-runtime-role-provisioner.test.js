@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   deriveRuntimeRoleName,
+  resolveRuntimeSchemaName,
   buildRuntimeConnectionUrl,
   assertOperationalCompanyExists,
   hasUnsafeRuntimeRolePrivileges,
@@ -85,4 +86,36 @@ test('runtime role privilege contract rejects every escalation and accepts only 
     assert.equal(hasUnsafeRuntimeRolePrivileges({ ...safeRole, [flag]: true }), true, flag);
   }
   assert.equal(hasUnsafeRuntimeRolePrivileges({ ...safeRole, rolcanlogin: false }), true);
+});
+
+
+test('runtime-role schema selection supports shared public and immutable dedicated schemas only', () => {
+  const tenantId = '123e4567-e89b-12d3-a456-426614174000';
+  assert.equal(resolveRuntimeSchemaName({ id: tenantId, storage_tier: 'shared', schema_name: 'public' }), 'public');
+  assert.equal(resolveRuntimeSchemaName({
+    id: tenantId,
+    storage_tier: 'dedicated_schema',
+    schema_name: 'tenant_123e4567e89b12d3a456426614174000',
+  }), 'tenant_123e4567e89b12d3a456426614174000');
+  assert.throws(() => resolveRuntimeSchemaName({ id: tenantId, storage_tier: 'shared', schema_name: 'tenant_wrong' }), {
+    code: 'TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH',
+  });
+  assert.throws(() => resolveRuntimeSchemaName({
+    id: tenantId,
+    storage_tier: 'dedicated_schema',
+    schema_name: 'tenant_other',
+  }), { code: 'TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH' });
+});
+
+test('runtime privilege checks allow only the protected tenant identity helper outside the target schema', () => {
+  const provisioner = require('../shared/utils/tenantRuntimeRoleProvisioner');
+  const safeRole = {
+    rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolreplication: false,
+    rolbypassrls: false, rolinherit: false, rolcanlogin: true, has_memberships: false,
+    owns_objects: false, target_schema_create: false, public_schema_create: false,
+    database_create: false, external_schema_create: false, external_routine_execute: false,
+    has_external_object_access: false,
+  };
+  assert.equal(provisioner.hasUnsafeRuntimeRolePrivileges(safeRole), false);
+  assert.equal(provisioner.hasUnsafeRuntimeRolePrivileges({ ...safeRole, external_routine_execute: true }), true);
 });
