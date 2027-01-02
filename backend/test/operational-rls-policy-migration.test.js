@@ -33,7 +33,7 @@ test('every one of the 91 Operational Prisma models receives ENABLE, FORCE and a
   for (const model of actual) {
     assert.ok(migration.includes('ALTER TABLE "' + model + '" ENABLE ROW LEVEL SECURITY'), model + ' must enable RLS');
     assert.ok(migration.includes('ALTER TABLE "' + model + '" FORCE ROW LEVEL SECURITY'), model + ' must force RLS');
-    assert.ok(migration.includes('CREATE POLICY ') && migration.includes(' ON "' + model + '"'), model + ' must have a policy');
+    assert.match(migration, new RegExp('CREATE POLICY [a-z_]+ ON \"' + model + '\"'), model + ' must have a policy');
   }
 });
 
