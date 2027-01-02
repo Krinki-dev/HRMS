@@ -3670,3 +3670,11 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Runtime identity binding now returns the mapping row's PostgreSQL `xmin` transaction-version token. The provisioning worker retains that exact token and supplies it to cleanup. Deactivation now requires the exact `xmin::text` value in addition to the role/tenant/company tuple; if a newer bind has changed the row version, stale cleanup affects zero rows. Deactivation fails closed when the version token is missing.
 - Added unit coverage for version propagation, stale-version no-op behavior and missing-token rejection; added a source-contract assertion for production bind-to-cleanup propagation. Tests were authored but **not run**.
 - No schema migration is required. No database connection/catalog inspection, migration execution, role/grant change, production/customer DB access, build, Prisma or CI action occurred. Operational RLS remains `NOT_ENABLED`, `policy_generation_allowed=false`, and GAP-0002 remains **OPEN / P0**.
+
+
+## GAP-0002 — Batch 259: runtime identity mapping transactional lifecycle
+
+- Scope completed at source-review/regression-contract level: the existing dedicated-schema mapping bind/deactivate path was traced across input validation, transaction boundaries, role-scoped advisory serialization, row locking, tenant/company collision rejection, upsert row-version return, rollback, and exact-version cleanup fencing.
+- Added regression cases for fresh mapping activation and version return, cross-tenant role collision with rollback/no INSERT, mapping-write failure rollback, and missing provisioning-client rejection. Added a source-contract test tying the transactional and row-version guarantees to the implementation.
+- No production/customer database, PostgreSQL catalog, role/grant, migration, build, Prisma or CI action was performed. Tests were authored but not run by owner instruction.
+- This batch closes only the source/test-contract review of the mapping transaction lifecycle; it does not certify live PostgreSQL behavior, actual runtime privileges, RLS activation, or shared-schema runtime-role provisioning. GAP-0002 remains OPEN / P0.
