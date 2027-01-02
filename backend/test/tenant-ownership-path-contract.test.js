@@ -443,3 +443,13 @@ test('Batch 252 documents the database invariant required for company and global
   assert.equal(inventory.policy_generation_allowed, false);
   assert.equal(inventory.rls_status, 'NOT_ENABLED');
 });
+
+test('dedicated runtime roles cannot retain public or database schema-creation privileges', () => {
+  const provisioner = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeRoleProvisioner.js'), 'utf8');
+  assert.match(provisioner, /has_schema_privilege\(r\.rolname, 'public', 'CREATE'\) AS public_schema_create/);
+  assert.match(provisioner, /has_database_privilege\(r\.rolname, current_database\(\), 'CREATE'\) AS database_create/);
+  assert.match(provisioner, /existing\.public_schema_create \|\| existing\.database_create/);
+  assert.match(provisioner, /verified\.rows\[0\]\.public_schema_create \|\| verified\.rows\[0\]\.database_create/);
+  assert.match(provisioner, /r\.rolinherit, r\.rolcanlogin/);
+  assert.match(provisioner, /verified\.rows\[0\]\.rolinherit \|\| !verified\.rows\[0\]\.rolcanlogin/);
+});
