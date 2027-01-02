@@ -117,3 +117,15 @@ test('shared-schema runtime provisioning is tenant-specific and allows only the 
   assert.equal((provisioner.match(/to_regprocedure\('hrms_security\.current_runtime_company_id\(\)'\)/g) || []).length, 2);
   assert.match(provisioner, /companyId:\s*tenant\.operational_company_id/);
 });
+
+
+test('new managed-cloud tenant registration provisions its runtime identity before activation', () => {
+  const service = read('modules/platform/platform.service.js');
+  const storageReady = service.indexOf("SET storage_status = 'ready'");
+  const provisioner = service.indexOf('await provisionDedicatedSchemaRuntimeRole(tenantId)');
+  const activation = service.indexOf("runtime_role_status = 'ready'", provisioner);
+  assert.ok(storageReady >= 0 && provisioner > storageReady, 'storage must be ready before role provisioning claim');
+  assert.ok(activation > provisioner, 'tenant activation must require the provisioned runtime role');
+  assert.match(service, /SET runtime_role_status = 'failed'/);
+  assert.match(service, /storage_status = 'ready',[\s\S]*?runtime_role_status = 'failed'/);
+});
