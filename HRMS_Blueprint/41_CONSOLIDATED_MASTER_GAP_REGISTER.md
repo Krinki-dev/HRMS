@@ -3615,3 +3615,14 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Added a static regression contract for the current Prisma relation, application writer predicates, employee login creation, seed behavior and the required future DB guard. Tests were authored but not run.
 - No database connection, catalog inspection, migration execution, RLS policy, role/grant, build, Prisma or CI action occurred. No production/customer infrastructure was touched.
 - `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 253 — GAP-0002 concrete runtime-role privilege correction (2027-01-02)
+
+- Implemented a concrete least-privilege correction in `backend/shared/utils/tenantRuntimeRoleProvisioner.js`: both the existing-role preflight and the post-provision verification now reject runtime roles with `CREATE` on the PostgreSQL `public` schema or `CREATE` on the current database. These capabilities are unnecessary for tenant DML and could let a tenant role create objects outside its dedicated schema or create additional schemas.
+- The same preflight/postcheck now explicitly verifies `NOINHERIT` and `LOGIN`, alongside the existing superuser, database/role creation, replication, BYPASSRLS, membership, object ownership, target-schema CREATE and cross-schema object-access checks.
+- Added a static regression contract in `backend/test/tenant-ownership-path-contract.test.js` covering the public/database CREATE checks and NOINHERIT/LOGIN verification. The test is authored only and was not run.
+- Recorded the correction and its exact scope in `backend/db-migrations/operational/tenant-ownership-inventory.json`. No migration is required for this provisioner-side guard; no database role was inspected or changed.
+- This is a completed code correction for the existing dedicated-schema role lifecycle. It does **not** provision shared-schema roles, enable Operational RLS or resolve the privileged `users.role` database trigger owner. Those remain genuine security blockers; no speculative trigger or public-schema grant was added.
+- No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, production/customer DB access or infrastructure changes occurred. GAP-0002 remains **OPEN / P0** until shared-schema RLS and the remaining database-enforced isolation evidence are completed.
+
