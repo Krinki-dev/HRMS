@@ -3652,3 +3652,12 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Added unit coverage for the new unsafe privilege flag and a source-contract assertion that the SQL query and centralized predicate remain wired together.
 - Updated the Operational ownership inventory. Tests were authored but **not run** under the current instruction. No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, role/grant change, production/customer DB access or infrastructure action occurred.
 - Scope is dedicated-schema runtime-role privilege hardening only. Shared-schema provisioning and Operational RLS remain blocked until the full policy, catalog/FK and runtime propagation prerequisites are complete. GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 257 — GAP-0002 external routine EXECUTE privilege denial (2027-01-02)
+
+- Extended the centralized dedicated-schema runtime-role privilege predicate to reject executable routines outside the assigned tenant schema. Both the preflight and post-provision catalog queries inspect `pg_proc` joined to `pg_namespace`, excluding the assigned tenant schema and PostgreSQL system schemas, and reject any routine for which `has_function_privilege(role, routine.oid, 'EXECUTE')` is true.
+- Added unit coverage for the new `external_routine_execute` unsafe flag and a source-contract assertion that both catalog query paths feed the same fail-closed predicate.
+- Rationale: table/sequence ACL checks did not cover functions or procedures. An externally owned SECURITY DEFINER routine could expose operations beyond the tenant's dedicated schema even when table and sequence grants were clean.
+- This is a provisioner-side source guard only. It does not remove PUBLIC routine grants or prove deployed ACLs; no role catalog was queried and no role/grant was changed. Shared-schema provisioning and Operational RLS remain blocked. The privileged `users.role` database invariant remains unresolved.
+- Tests were authored but **not run**. No build, Prisma, CI, database connection, migration execution, production/customer DB access or infrastructure action occurred. `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
