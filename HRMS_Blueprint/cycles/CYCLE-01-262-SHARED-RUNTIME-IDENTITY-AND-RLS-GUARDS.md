@@ -56,3 +56,10 @@ The RLS migration remains out of the Operational release manifest. Existing acti
 - Operational RLS remains **NOT ENABLED** and `policy_generation_allowed=false`.
 - GAP-0002 remains **OPEN / P0**.
 - PR #35 remains draft/open/unmerged; no merge was requested or performed.
+
+
+## Follow-up hardening
+- New managed-cloud tenant registration now invokes the tenant runtime-role provisioner after the storage lease is safely completed and before tenant/admin-index activation. Runtime-role failure leaves the tenant inactive and retryable.
+- The pre-stage CLI includes legacy `not_configured` tenants and performs an active-managed-tenant readiness postflight.
+- Runtime credential rotation failure cleanup now captures the exact prior active identity mapping row version before changing the role password. If finalization fails, cleanup deactivates only that exact row version; a successful rebind replaces the cleanup version. This reduces stale cleanup risk but still requires PostgreSQL concurrency and lost-commit ambiguity testing.
+- The internal SECURITY INVOKER role-guard trigger function has PUBLIC execution revoked.
