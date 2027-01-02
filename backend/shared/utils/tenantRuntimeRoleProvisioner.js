@@ -177,6 +177,11 @@ async function assertOperationalCompanyExists(client, schemaName, companyId) {
 
 async function grantTenantRuntimePrivileges(client, { schemaName, roleName, storageTier, schemaOwner }) {
   const schema = assertSchemaName(schemaName);
+  if (!RUNTIME_ROLE_PATTERN.test(String(roleName || '')) || !['shared', 'dedicated_schema'].includes(storageTier)) {
+    const error = new Error('Runtime role grant target does not match the managed tenant role contract.');
+    error.code = 'TENANT_RUNTIME_ROLE_GRANT_TARGET_INVALID';
+    throw error;
+  }
   const role = sqlIdentifier(roleName);
   const quotedSchema = sqlIdentifier(schema);
   if (storageTier === 'shared') {
