@@ -5793,8 +5793,8 @@
       "tests": "backend/test/tenant-ownership-path-contract.test.js asserts the production call passes req/res and both finish/close release listeners exist.",
       "execution": "NOT_RUN_BY_USER_INSTRUCTION"
     }
-  }
-  ,"runtime_role_external_schema_privilege_guard": {
+  },
+  "runtime_role_external_schema_privilege_guard": {
     "batch": 256,
     "status": "SOURCE_IMPLEMENTED__TESTS_AUTHORED_NOT_RUN",
     "source": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
@@ -5806,5 +5806,18 @@
       "execution": "NOT_RUN_BY_USER_INSTRUCTION"
     },
     "scope_note": "Dedicated-schema runtime-role hardening only. No role catalog was queried, no grants or roles were changed, no RLS policy or shared-schema role was implemented, and no database or production operation occurred."
+  },
+  "runtime_role_external_routine_privilege_guard": {
+    "batch": 257,
+    "status": "SOURCE_IMPLEMENTED__TESTS_AUTHORED_NOT_RUN",
+    "source": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
+    "correction": "The shared fail-closed runtime-role privilege predicate rejects EXECUTE on every non-target, non-system PostgreSQL routine. Both existing-role preflight and post-provision verification query pg_proc and has_function_privilege for routines outside the assigned tenant schema.",
+    "rationale": "Table and sequence ACL checks do not cover executable functions/procedures. A routine outside the tenant schema may expose privileged or cross-tenant operations, particularly when owned by a more privileged role; tenant runtime credentials must not retain this external executable surface.",
+    "tests": {
+      "unit": "backend/test/tenant-runtime-role-provisioner.test.js: external_routine_execute is an unsafe privilege flag",
+      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: asserts external routine EXECUTE catalog query and centralized predicate use",
+      "execution": "NOT_RUN_BY_USER_INSTRUCTION"
+    },
+    "scope_note": "Dedicated-schema runtime-role hardening only. This source check does not establish deployed ACL state, remove PUBLIC grants, implement shared-schema provisioning, enable RLS, or resolve the users.role privileged database guard."
   }
 }
