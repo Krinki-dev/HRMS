@@ -23,6 +23,7 @@ function setup({ requestedBy = 'hr-requester', existingSettlement = null } = {})
       },
     },
     employees: { findFirst: async () => ({ id: 'employee-1' }) },
+    users: { findFirst: async ({ where }) => ({ id: where.id, company_id: where.company_id }) },
     employee_exits: { findFirst: async () => existingSettlement ? ({ id: 'exit-1' }) : null },
     fnf_settlements: { findFirst: async ({ where }) => {
       if (existingSettlement) assert.deepEqual(where, { company_id: 'company-1', exit_id: 'exit-1', employee_id: 'employee-1' });
@@ -69,4 +70,28 @@ test('Finance rejection records a rejected status and review note without approv
   assert.equal(state.updated.deduction_status, 'rejected');
   assert.equal(state.updated.deduction_reviewed_by, 'finance-1');
   assert.equal(state.updated.deduction_review_note, 'No supporting damage report');
+});
+
+test('Finance reviewer must be an active user of the same company', async () => {
+  let updateCount = 0;
+  const tx = {
+    assets: { findFirst: async () => ({ id: 'asset-1' }) },
+    asset_allocations: {
+      findFirst: async () => ({ id: 'allocation-1', employee_id: 'employee-1', deduction_requested_by: 'hr-requester' }),
+      updateMany: async () => { updateCount += 1; return { count: 1 }; },
+    },
+    employees: { findFirst: async () => ({ id: 'employee-1' }) },
+    users: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'finance-foreign', company_id: 'company-1', is_active: true, deleted_at: null });
+      return null;
+    } },
+    employee_exits: { findFirst: async () => null },
+    fnf_settlements: { findFirst: async () => null },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    reviewFnFRecovery(db, 'company-1', 'asset-1', 'allocation-1', 'finance-foreign', 'approved'),
+    /NOT_FOUND/
+  );
+  assert.equal(updateCount, 0);
 });
