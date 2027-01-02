@@ -96,7 +96,7 @@ BEGIN
       (NEW.company_id IS NOT NULL)
       OR (NEW.company_id IS NULL AND NEW.is_system IS TRUE)
     ) THEN
-      RAISE EXCEPTION 'Role must be either company-owned and non-system or global and system'
+      RAISE EXCEPTION 'Role must be company-owned (system or custom) or global and system'
         USING ERRCODE = '23514', CONSTRAINT = 'roles_company_system_scope_guard';
     END IF;
     IF NEW.company_id IS NOT NULL THEN
