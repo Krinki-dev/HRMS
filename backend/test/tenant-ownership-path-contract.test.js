@@ -462,6 +462,7 @@ test('dedicated runtime roles cannot retain public or database schema-creation p
   assert.match(provisioner, /has_schema_privilege\(r\.rolname, 'public', 'CREATE'\) AS public_schema_create/);
   assert.match(provisioner, /has_database_privilege\(r\.rolname, current_database\(\), 'CREATE'\) AS database_create/);
   assert.match(provisioner, /has_schema_privilege\(r\.rolname, ns\.oid, 'CREATE'\)\s*\) AS external_schema_create/);
+  assert.match(provisioner, /has_function_privilege\(r\.rolname, routine\.oid, 'EXECUTE'\)\s*\) AS external_routine_execute/);
   assert.match(provisioner, /function hasUnsafeRuntimeRolePrivileges\(role\)/);
   assert.match(provisioner, /hasUnsafeRuntimeRolePrivileges\(existing\)/);
   assert.match(provisioner, /hasUnsafeRuntimeRolePrivileges\(verified\.rows\[0\]\)/);
