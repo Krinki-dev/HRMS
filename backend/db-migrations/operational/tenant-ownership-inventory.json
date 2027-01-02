@@ -138,7 +138,8 @@
     "Batch 247 extends scalar tracing to authenticated actor fields in attendance, leave, payroll, employee-exit/FnF, recruitment and leave-policy workflows. Actor IDs remain scalar audit references until authenticated caller binding and same-company authorization are proven; no FK is inferred.",
     "Batch 248 source tracing adds training, assets, performance and recruitment scalar-reference dispositions. Asset allocation and FnF recovery actor IDs now require active same-company users at the service boundary; test coverage is authored but not executed. Employee lifecycle actors and payroll bonus created_by remain unresolved source-boundary items.",
     "Batch 248 extends the active same-company actor guard to Employee Lifecycle operations: probation confirmation, transfer, exit initiation, FnF settlement and exit checklist updates. The guard validates supplied actor.userId before workflow changes; source-contract coverage is authored but not executed.",
-    "Batch 248 closes the payroll bonus creator caller-boundary gap: the service validates any supplied created_by against an active same-company user, and the controller sources it from req.user.id. Regression contract authored, not executed."
+    "Batch 248 closes the payroll bonus creator caller-boundary gap: the service validates any supplied created_by against an active same-company user, and the controller sources it from req.user.id. Regression contract authored, not executed.",
+    "Batch 248 extends actor scoping to Shift Swap, Notification read receipts and Employee Onboarding draft creation. OTP tenant_id is explicitly classified as a Central tenant identity, not an Operational FK. Recruitment requisition organization references are confirmed to have active same-company service validation."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5399,11 +5400,53 @@
         "classification": "UNTRUSTED_ORIGIN_REQUIRES_CONTROLLER_TRACE",
         "evidence": "Payroll controller supplies req.user.id and Batch 248 adds an active same-company user lookup in addBonus before creating the bonus. The field remains optional for internal calls that do not supply a creator; any supplied creator must be tenant-bound.",
         "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
+      },
+      {
+        "fields": [
+          "otp_store.tenant_id"
+        ],
+        "classification": "CENTRAL_TENANT_IDENTITY_NOT_OPERATIONAL_PARENT",
+        "evidence": "auth.service derives tenant_id from Central tenant context and shared/utils/otpIdentity.js stores it alongside company_id in OTP scope. It is the Central tenant UUID, not an Operational table parent; keep it as a cross-database identity key, not an Operational FK.",
+        "status": "CROSS_DATABASE_IDENTITY__NO_OPERATIONAL_FK"
+      },
+      {
+        "fields": [
+          "employee_onboarding_draft.created_by"
+        ],
+        "classification": "SAME_COMPANY_DRAFT_CREATOR_USER",
+        "evidence": "Onboarding controller supplies authenticated req.user.id. Batch 248 createDraft now locks an active, non-deleted users row by id+company_id FOR SHARE in the same transaction before inserting the draft.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
+      },
+      {
+        "fields": [
+          "shift_swap_requests.approved_by"
+        ],
+        "classification": "SAME_COMPANY_SHIFT_SWAP_APPROVER_USER",
+        "evidence": "Shift-swap service writes actor.userId to approved_by and audit logs. Batch 248 adds active same-company user validation to create, peer response and manager decision before workflow writes.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
+      },
+      {
+        "fields": [
+          "announcement_reads.user_id"
+        ],
+        "classification": "SAME_COMPANY_ANNOUNCEMENT_READER_USER",
+        "evidence": "Notifications service markRead and markAllRead create announcement_reads rows using userId. Batch 248 adds active same-company user validation before either write; specific audience membership remains a separate authorization check.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
+      },
+      {
+        "fields": [
+          "job_requisitions.department_id",
+          "job_requisitions.designation_id",
+          "job_requisitions.branch_id"
+        ],
+        "classification": "SAME_COMPANY_RECRUITMENT_ORGANIZATION_REFERENCES",
+        "evidence": "Recruitment create/update/approval paths call assertRequisitionReferences, which resolves optional department/designation/branch IDs in the current company before writing or approving. Reference manifest retains all three parent edges.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
       }
     ],
     "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
     "policy_generation_allowed": false,
-    "traced_group_count": 33,
+    "traced_group_count": 38,
     "notes": [
       "Actor scalar fields are recorded as audit/authorization identities, not automatically converted to foreign keys. Their caller authentication and same-company authorization must be proven independently; no DB FK is inferred from actorId/userId naming.",
       "Payroll bonus created_by remains unresolved because the service accepts data.created_by in the inspected write path; verify the controller payload contract before treating it as a trusted authenticated actor."
@@ -5411,7 +5454,7 @@
   },
   "scalar_reference_trace_batch_248": {
     "status": "SOURCE_REVIEW_AND_ACTOR_GUARD_BATCH__POLICY_GENERATION_STILL_BLOCKED",
-    "added_groups": 11,
+    "added_groups": 16,
     "service_corrections": [
       {
         "file": "backend/modules/assets/assets.service.js",
@@ -5432,13 +5475,25 @@
       {
         "file": "backend/modules/payroll/payroll.service.js",
         "change": "validate a supplied payroll_bonuses.created_by as an active, non-deleted user in the current company before bonus creation; controller supplies authenticated req.user.id"
+      },
+      {
+        "file": "backend/modules/attendance/shiftSwap.service.js",
+        "change": "validate active same-company actor users before shift-swap create, peer response and manager decision writes"
+      },
+      {
+        "file": "backend/modules/notifications/notifications.service.js",
+        "change": "validate active same-company user before markRead and markAllRead create announcement_reads rows"
+      },
+      {
+        "file": "backend/modules/employees/employees.extended.service.js",
+        "change": "create onboarding drafts in a transaction after locking authenticated creator by id+company_id FOR SHARE"
       }
     ],
     "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
     "remaining_focus": [
-      "remaining scalar candidates and external/dormant identifier classification",
       "users.role database enforcement",
-      "shared-schema runtime-role lifecycle"
+      "shared-schema runtime-role lifecycle",
+      "remaining untraced scalar candidates and external/dormant identifier classification"
     ]
   }
 }
