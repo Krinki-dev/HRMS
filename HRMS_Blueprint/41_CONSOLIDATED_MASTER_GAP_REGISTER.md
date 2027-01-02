@@ -3678,3 +3678,11 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Added regression cases for fresh mapping activation and version return, cross-tenant role collision with rollback/no INSERT, mapping-write failure rollback, and missing provisioning-client rejection. Added a source-contract test tying the transactional and row-version guarantees to the implementation.
 - No production/customer database, PostgreSQL catalog, role/grant, migration, build, Prisma or CI action was performed. Tests were authored but not run by owner instruction.
 - This batch closes only the source/test-contract review of the mapping transaction lifecycle; it does not certify live PostgreSQL behavior, actual runtime privileges, RLS activation, or shared-schema runtime-role provisioning. GAP-0002 remains OPEN / P0.
+
+
+## GAP-0002 — Batch 260: protected runtime identity SQL-object contract
+
+- Reviewed the existing Operational migration and its manifest entry as one SQL-object boundary: mapping-table keys/check/index, deliberate absence of a fixed-schema company FK, session_user-based active mapping lookup, SECURITY DEFINER attributes and fixed search path, and PUBLIC table/function/schema grants.
+- Added regression assertions for the SQL DDL/function/grant contract and manifest ordering. Documented the remaining deployment dependency: actual SECURITY DEFINER function owner, role memberships, effective ACLs and catalog state must be verified in disposable PostgreSQL before Operational RLS can be enabled.
+- No migration SQL was changed or executed. No production/customer database, role/grant, build, Prisma or CI action was performed. Tests were authored but not run under owner instruction.
+- Batch 260 completes source-level review of this SQL-object contract only; live catalog/owner/ACL proof and Operational RLS remain outstanding. GAP-0002 remains OPEN / P0.
