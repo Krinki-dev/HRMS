@@ -354,3 +354,54 @@ test('expense claim approver must be an active user in the authenticated company
   assert.match(expenses, /where: \{ id: approverId, company_id: companyId, is_active: true, deleted_at: null \}/);
   assert.equal((expenses.match(/await assertActiveCompanyApprover\(tx, companyId, approverId\)/g) || []).length, 2);
 });
+
+test('Batch 251 policy design exactly matches all Operational Prisma models and keeps unresolved scopes fail-closed', () => {
+  const prismaModelNames = [...parseModelBlocks(schema).keys()].sort();
+  const policyModelNames = inventory.policy_design.models.map((item) => item.model).sort();
+  assert.equal(prismaModelNames.length, 91);
+  assert.deepEqual(policyModelNames, prismaModelNames);
+
+  const scopes = inventory.policy_design.models.reduce((counts, item) => {
+    counts[item.scope] = (counts[item.scope] || 0) + 1;
+    return counts;
+  }, {});
+  assert.deepEqual(scopes, {
+    tenant_root: 1,
+    direct_company_scoped: 52,
+    direct_company_scoped_with_global_reference_exception: 1,
+    inherited_company_scoped: 30,
+    logical_parent_scoped: 2,
+    global_reference_candidate: 3,
+    retained_shared: 2,
+  });
+
+  for (const model of ['temp_auth_tokens', 'compoff_records']) {
+    const policy = inventory.policy_design.models.find((item) => item.model === model);
+    assert.equal(policy.status, 'BLOCKED_NO_CATALOG_OR_WRITER_PROOF');
+    assert.equal(inventory.logical_parent_integrity.status, 'UNVERIFIED__NO_PRISMA_RELATION');
+    assert.equal(inventory.logical_parent_integrity.models.find((item) => item.model === model).postgres_fk_status, 'UNVERIFIED');
+  }
+
+  for (const model of ['pt_slabs', 'lwf_rules', 'portal_urls']) {
+    const policy = inventory.policy_design.models.find((item) => item.model === model);
+    assert.equal(policy.status, 'BLOCKED_OWNER_AND_WRITER_DISPOSITION');
+    assert.match(policy.select, /^DENY/);
+    assert.equal(policy.writes, 'DENY');
+  }
+
+  for (const model of ['sync_conflict_logs', 'system_logs']) {
+    const policy = inventory.policy_design.models.find((item) => item.model === model);
+    assert.equal(policy.status, 'PLATFORM_ONLY');
+    assert.equal(policy.select, 'DENY tenant runtime access');
+    assert.equal(policy.writes, 'DENY tenant runtime access');
+  }
+
+  const globalRole = inventory.policy_design.models.find((item) => item.model === 'roles');
+  assert.equal(globalRole.status, 'DESIGN_ONLY__GLOBAL_ROLE_EXCEPTION');
+  assert.match(globalRole.select_using, /company_id IS NULL/);
+  assert.match(globalRole.write_check, /current_runtime_company_id/);
+  assert.equal(inventory.direct_company_fk_review.remaining.find((item) => item.relation === 'users.role').status,
+    'WRITER_TRACE_COMPLETE__APPLICATION_GUARDS_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED');
+  assert.equal(inventory.policy_design.policy_generation_allowed, false);
+  assert.equal(inventory.rls_status, 'NOT_ENABLED');
+});
