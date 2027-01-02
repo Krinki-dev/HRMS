@@ -141,7 +141,8 @@
     "Batch 248 closes the payroll bonus creator caller-boundary gap: the service validates any supplied created_by against an active same-company user, and the controller sources it from req.user.id. Regression contract authored, not executed.",
     "Batch 248 extends actor scoping to Shift Swap, Notification read receipts and Employee Onboarding draft creation. OTP tenant_id is explicitly classified as a Central tenant identity, not an Operational FK. Recruitment requisition organization references are confirmed to have active same-company service validation.",
     "Batch 248 completes the source-level classification of all 69 scalar identifier-like fields: 51 trace groups now cover all 69 candidate fields. Several are explicitly dormant, external-provider/Central IDs, actor audit labels, or same-company employee/user references. This is not PostgreSQL catalog proof; no RLS policy generation is authorized.",
-    "Batch 248 deduplicated overlapping Batch 247/248 actor trace groups. The final source-trace ledger contains 51 groups and exactly 69 unique scalar candidate fields."
+    "Batch 248 deduplicated overlapping Batch 247/248 actor trace groups. The final source-trace ledger contains 51 groups and exactly 69 unique scalar candidate fields.",
+    "The 69 scalar identifier-like candidates are now each represented exactly once across 51 source-trace groups. This closes source classification only; it does not certify PostgreSQL FK catalog parity or authorize RLS policy generation."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5109,7 +5110,7 @@
     "fail_closed": "The resolver rejects managed cloud routing when runtime role status or credential is not ready; do not weaken this fallback."
   },
   "scalar_reference_trace_batch_247": {
-    "status": "PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED",
+    "status": "ALL_69_SCALAR_CANDIDATES_CLASSIFIED__SOURCE_ONLY__POSTGRES_CATALOG_UNVERIFIED",
     "source_files": {
       "schema": "backend/prisma/schema.prisma@b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
       "reference_manifest": "backend/modules/platform/tenantMigrationReferenceManifest.js@3f19a1a98783062eaa5255808ac586c394bfb393",
@@ -5548,7 +5549,7 @@
         "status": "DORMANT__NO_ACTIVE_WRITER_CERTIFIED"
       }
     ],
-    "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
+    "remaining_rule": "All 69 identifier-like scalar candidates now have an explicit source/domain disposition. A same-company service check, route identity, manifest entry or dormant/external classification is not proof of a PostgreSQL FK, FORCE RLS coverage, complete writer/worker isolation, or catalog integrity. Dormant and external identifiers remain tenant-runtime gated until their lifecycle is approved and implemented.",
     "policy_generation_allowed": false,
     "traced_group_count": 51,
     "notes": [
