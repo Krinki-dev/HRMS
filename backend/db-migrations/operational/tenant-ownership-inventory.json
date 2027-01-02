@@ -139,7 +139,8 @@
     "Batch 248 source tracing adds training, assets, performance and recruitment scalar-reference dispositions. Asset allocation and FnF recovery actor IDs now require active same-company users at the service boundary; test coverage is authored but not executed. Employee lifecycle actors and payroll bonus created_by remain unresolved source-boundary items.",
     "Batch 248 extends the active same-company actor guard to Employee Lifecycle operations: probation confirmation, transfer, exit initiation, FnF settlement and exit checklist updates. The guard validates supplied actor.userId before workflow changes; source-contract coverage is authored but not executed.",
     "Batch 248 closes the payroll bonus creator caller-boundary gap: the service validates any supplied created_by against an active same-company user, and the controller sources it from req.user.id. Regression contract authored, not executed.",
-    "Batch 248 extends actor scoping to Shift Swap, Notification read receipts and Employee Onboarding draft creation. OTP tenant_id is explicitly classified as a Central tenant identity, not an Operational FK. Recruitment requisition organization references are confirmed to have active same-company service validation."
+    "Batch 248 extends actor scoping to Shift Swap, Notification read receipts and Employee Onboarding draft creation. OTP tenant_id is explicitly classified as a Central tenant identity, not an Operational FK. Recruitment requisition organization references are confirmed to have active same-company service validation.",
+    "Batch 248 completes the source-level classification of all 69 scalar identifier-like fields: 51 trace groups now cover all 69 candidate fields. Several are explicitly dormant, external-provider/Central IDs, actor audit labels, or same-company employee/user references. This is not PostgreSQL catalog proof; no RLS policy generation is authorized."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5442,11 +5443,118 @@
         "classification": "SAME_COMPANY_RECRUITMENT_ORGANIZATION_REFERENCES",
         "evidence": "Recruitment create/update/approval paths call assertRequisitionReferences, which resolves optional department/designation/branch IDs in the current company before writing or approving. Reference manifest retains all three parent edges.",
         "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "compoff_records.granted_by"
+        ],
+        "classification": "DORMANT_COMP_OFF_ACTOR",
+        "evidence": "No mounted Comp-Off route/service writer was found in the inspected Leave, Attendance or Employee module tree. The scalar remains schema-only; no actor or employee ownership semantics are certified.",
+        "status": "DORMANT__NO_ACTIVE_WRITER_CERTIFIED"
+      },
+      {
+        "fields": [
+          "leave_encashments.approved_by"
+        ],
+        "classification": "DORMANT_LEAVE_ENCASHMENT_APPROVER_FIELD",
+        "evidence": "Inspected Leave service and Payroll processing paths do not write approved_by; payroll reads encashment rows and changes status/payslip linkage but does not populate this actor column.",
+        "status": "NO_ACTIVE_APPROVER_WRITER_FOUND__KEEP_GATED"
+      },
+      {
+        "fields": [
+          "compliance_filings.filed_by"
+        ],
+        "classification": "DORMANT_COMPLIANCE_FILER_FIELD",
+        "evidence": "Mounted Compliance service reads and writes company-scoped filings but the inspected implementation does not populate filed_by. Treat as optional unused metadata until a writer is added.",
+        "status": "NO_ACTIVE_FILER_WRITER_FOUND__KEEP_GATED"
+      },
+      {
+        "fields": [
+          "job_postings.external_ids"
+        ],
+        "classification": "EXTERNAL_JOB_BOARD_IDENTIFIER",
+        "evidence": "Field is an external posting identifier collection/string with no active writer in the inspected Recruitment service; no same-database parent is implied.",
+        "status": "EXTERNAL_OPAQUE_ID__NO_OPERATIONAL_FK"
+      },
+      {
+        "fields": [
+          "candidate_stage_history.changed_by"
+        ],
+        "classification": "SAME_COMPANY_RECRUITMENT_ACTOR",
+        "evidence": "Recruitment moveStage checks any supplied changedBy through assertCompanyUser before inserting candidate_stage_history. Initial candidate history entry leaves changed_by null.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "performance_goals.employee_id",
+          "appraisals.employee_id"
+        ],
+        "classification": "SAME_COMPANY_PERFORMANCE_EMPLOYEE",
+        "evidence": "Performance service uses requireCompanyEmployee and company-owned appraisal-cycle lookups for goal/appraisal self-service; team paths filter employee IDs by company. The employee field remains scalar while cycle relation supplies a separate company anchor.",
+        "status": "SERVICE_VALIDATION_PRESENT__COMPOSITE_DB_INTEGRITY_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "training_nominations.employee_id",
+          "training_attendance.employee_id"
+        ],
+        "classification": "SAME_COMPANY_TRAINING_EMPLOYEE",
+        "evidence": "Training nomination and attendance writers resolve all employee IDs with company_id before creating/updating child rows; the training parent is independently company-scoped. Existing focused service tests cover foreign employee rejection.",
+        "status": "SERVICE_VALIDATION_PRESENT__COMPOSITE_DB_INTEGRITY_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "asset_allocations.employee_id"
+        ],
+        "classification": "SAME_COMPANY_ASSET_HOLDER_EMPLOYEE",
+        "evidence": "Asset allocation resolves the employee by id+company_id+active status before insert; return resolves the current allocation employee by id+company_id before update. Asset parent is independently company-scoped.",
+        "status": "SERVICE_VALIDATION_PRESENT__COMPOSITE_DB_INTEGRITY_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "expense_claims.approved_by"
+        ],
+        "classification": "SAME_COMPANY_EXPENSE_APPROVER_USER",
+        "evidence": "Expense controller supplies req.user.id. Batch 248 adds active same-company users validation before both approve and reject writes.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_CONTRACT_AUTHORED_NOT_RUN"
+      },
+      {
+        "fields": [
+          "automation_tasks.triggered_by"
+        ],
+        "classification": "SAME_COMPANY_AUTOMATION_ORIGINATING_USER",
+        "evidence": "Automation route stores req.user.id; the queued worker revalidates the operational user by id+company_id+active state, the Central principal against tenant identity, and task id+company_id+triggered_by before execution.",
+        "status": "ROUTE_AND_WORKER_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "temp_exports.created_by"
+        ],
+        "classification": "DORMANT_EXPORT_CREATOR_FIELD",
+        "evidence": "Prior mounted-route/service audit found no active temp_exports writer, reader or signed URL workflow. Do not enable tenant use until the export lifecycle, owner, object key and cleanup contract exist.",
+        "status": "DORMANT__NO_ACTIVE_WRITER_CERTIFIED"
+      },
+      {
+        "fields": [
+          "announcements.created_by",
+          "surveys.created_by"
+        ],
+        "classification": "UNUSED_OR_DORMANT_COMMUNICATION_CREATOR_FIELDS",
+        "evidence": "Notifications announcement creation does not populate created_by; announcements are system/event-generated in the inspected path. Surveys have no mounted route/service lifecycle.",
+        "status": "ANNOUNCEMENT_CREATOR_NOT_POPULATED__SURVEYS_DORMANT"
+      },
+      {
+        "fields": [
+          "survey_responses.employee_id"
+        ],
+        "classification": "DORMANT_SURVEY_EMPLOYEE_REFERENCE",
+        "evidence": "No survey route/service module is mounted in the standard server; survey_responses remains schema-only and optional employee linkage is not an active write contract.",
+        "status": "DORMANT__NO_ACTIVE_WRITER_CERTIFIED"
       }
     ],
     "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
     "policy_generation_allowed": false,
-    "traced_group_count": 38,
+    "traced_group_count": 51,
     "notes": [
       "Actor scalar fields are recorded as audit/authorization identities, not automatically converted to foreign keys. Their caller authentication and same-company authorization must be proven independently; no DB FK is inferred from actorId/userId naming.",
       "Payroll bonus created_by remains unresolved because the service accepts data.created_by in the inspected write path; verify the controller payload contract before treating it as a trusted authenticated actor."
@@ -5454,7 +5562,7 @@
   },
   "scalar_reference_trace_batch_248": {
     "status": "SOURCE_REVIEW_AND_ACTOR_GUARD_BATCH__POLICY_GENERATION_STILL_BLOCKED",
-    "added_groups": 16,
+    "added_groups": 29,
     "service_corrections": [
       {
         "file": "backend/modules/assets/assets.service.js",
@@ -5487,13 +5595,17 @@
       {
         "file": "backend/modules/employees/employees.extended.service.js",
         "change": "create onboarding drafts in a transaction after locking authenticated creator by id+company_id FOR SHARE"
+      },
+      {
+        "file": "backend/modules/expenses/expenses.service.js",
+        "change": "validate approveClaim and rejectClaim approverId as an active, non-deleted user in the current company before changing expense claim state"
       }
     ],
     "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
     "remaining_focus": [
       "users.role database enforcement",
       "shared-schema runtime-role lifecycle",
-      "remaining untraced scalar candidates and external/dormant identifier classification"
+      "final review of source trace completeness, role/global-role DB enforcement and shared-schema runtime lifecycle"
     ]
   }
 }
