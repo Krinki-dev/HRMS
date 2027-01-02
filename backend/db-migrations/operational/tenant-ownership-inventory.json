@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 254,
+  "batch": 255,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -146,7 +146,8 @@
     "Batch 251 rechecks the explicit 91-model policy design against the current Operational Prisma model set and records source-only dispositions for logical-parent, global-reference, retained-shared and global-role exception scopes. All nonstandard scopes remain fail-closed; no policy generation or runtime access is authorized by this source review.",
     "Batch 252 specifies the users.role database-enforcement contract. Existing application role writers are guarded, but a cross-table database trigger must account for concurrent role-scope changes and FORCE RLS visibility. No trigger migration is authored until the privileged function owner and catalog state are verified; no production or database action is authorized.",
     "Batch 253 hardens the existing dedicated-schema runtime-role provisioner: role preflight and post-provision checks now reject public-schema CREATE and database CREATE privileges and verify NOINHERIT/LOGIN. This closes a concrete least-privilege gap in the application provisioner but does not activate shared-schema access, generate RLS policies or resolve the privileged users.role trigger owner. Static regression coverage was authored, not run; no database or production role was accessed.",
-    "Batch 254 centralizes the dedicated-schema runtime-role least-privilege predicate in hasUnsafeRuntimeRolePrivileges and applies it to both existing-role preflight and post-provision verification. Added unit coverage for the safe role shape, every prohibited privilege/ownership/membership condition and missing role state; updated the source contract to protect both call sites. Tests were authored only and not run. Shared-schema RLS and the users.role database guard remain blocked; no database or production action occurred."
+    "Batch 254 centralizes the dedicated-schema runtime-role least-privilege predicate in hasUnsafeRuntimeRolePrivileges and applies it to both existing-role preflight and post-provision verification. Added unit coverage for the safe role shape, every prohibited privilege/ownership/membership condition and missing role state; updated the source contract to protect both call sites. Tests were authored only and not run. Shared-schema RLS and the users.role database guard remain blocked; no database or production action occurred.",
+    "Batch 255 enforces the deterministic tenant-to-runtime-role binding in the managed-cloud routing resolver. The expected PostgreSQL role is derived from the immutable Central tenant UUID, so a mismatched Central role-name/credential pair fails closed even when the URL username matches the recorded role field. Regression tests are authored only and were not run."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5770,5 +5771,19 @@
       "Post-provision verification separately requires target-schema USAGE."
     ],
     "scope_note": "This is a dedicated-schema role-provisioner hardening/refactor only. It does not create shared-schema roles, enable RLS, prove deployed PostgreSQL role catalog state, or resolve the privileged users.role cross-table trigger owner."
+  },
+  "runtime_role_identity_binding": {
+    "batch": 255,
+    "status": "RESOLVER_ENFORCES_DETERMINISTIC_TENANT_ROLE_BINDING__REGRESSION_COVERED_SOURCE_ONLY",
+    "source": "backend/shared/utils/tenantStorageResolver.js",
+    "correction": "For managed cloud tenant routing, derive the only acceptable runtime role name from the immutable Central tenant UUID and reject a Central runtime_role_name that differs before decrypting or using the runtime credential.",
+    "rationale": "Matching the decrypted PostgreSQL URL username only to the mutable Central runtime_role_name field does not independently prove that the role belongs to the tenant being resolved. The deterministic role convention already used by the provisioner is now enforced at the routing boundary.",
+    "error_code": "TENANT_RUNTIME_ROLE_TENANT_MISMATCH",
+    "tests": {
+      "unit": "backend/test/tenant-storage-resolver.test.js: reject a runtime role and URL username that consistently identify a different tenant",
+      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: assert deterministic tenant UUID role derivation and fail-closed mismatch code",
+      "execution": "NOT_RUN_BY_USER_INSTRUCTION"
+    },
+    "scope_note": "Application-side identity binding only. Does not create shared-schema roles, enable Operational RLS, prove deployed PostgreSQL catalog state, or authorize database/production operations."
   }
 }
