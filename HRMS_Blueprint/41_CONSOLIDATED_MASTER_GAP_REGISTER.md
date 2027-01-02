@@ -3538,12 +3538,13 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 
 ### Batch 247 — GAP-0002 scalar-reference source trace and direct payslip-link reconciliation (2027-01-02)
 
-- Added a source-trace ledger for 15 scalar-reference groups drawn from the 69 identifier-like fields across 47 models. The reviewed groups distinguish:
+- Added a source-trace ledger for 22 scalar-reference groups drawn from the 69 identifier-like fields across 47 models. The reviewed groups distinguish:
   - same-company scalar parent candidates (departments.head_id, compliance_files.filing_id, candidate_onboarding_invites.created_by, audit_logs.user_id);
   - JSON actor/audience collections (interviews.interviewer_ids, interview_feedback.interviewer_id, announcements.audience_ids, surveys.audience_ids);
   - polymorphic audit/shared-record identifiers (audit_logs.record_id, sync_conflict_logs.record_id);
   - cross-database/provider identifiers (employees.central_kyc_id, notification provider IDs, backup provider IDs); and
-  - dormant logical-parent references (temp_auth_tokens.user_id, compoff_records.employee_id).
+  - dormant logical-parent references (temp_auth_tokens.user_id, compoff_records.employee_id); and
+  - authenticated workflow actor scalars in photo consent, attendance regularization, leave approval/policy versioning, payroll processing, employee exit/FnF and recruitment approval.
 - The trace records the source contract and required next control for each group. A service-side same-company check or manifest entry is not treated as a database FK; JSON arrays and polymorphic IDs are not assigned naive FKs; dormant records remain gated. All unlisted scalar candidates remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE.
 - Reconciled the four payslip-related items from Batch 246's direct-to-direct review against current schema and migration source:
   - leave_encashments.payslip_id is paired with employee_id and references payslips(id, employee_id);
@@ -3552,6 +3553,6 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
   - payroll_publication_deliveries binds (company_id, payroll_run_id) to the same-company Payroll Run and (payroll_run_id, payslip_id) to the Payslip from that exact run.
 - These composite mappings are retained in their exact ordered column pairs. They are source-level guarantees only until the deployed PostgreSQL catalog, constraint validation and migration execution are verified. The three employee-mediated links and delivery ledger do not need duplicate single-column constraints.
 - users.role is now the sole remaining item in this direct-to-direct review. The application role catalogue/assignment boundary permits company-owned roles and explicitly global system roles (company_id IS NULL AND is_system = true), but the Prisma relation is still users.role_id -> roles.id only. A naive composite FK would reject legitimate global roles. A database design must enforce both membership and role-scope changes transactionally; this remains unresolved.
-- Added regression contracts for the scalar source-trace dispositions and exact composite payslip column mappings. Tests were authored but NOT executed. No tests/builds/Prisma commands/manual CI were run.
+- Added regression contracts for the 22 scalar source-trace groups, retained unresolved candidates and exact composite payslip column mappings. Tests were authored but NOT executed. No tests/builds/Prisma commands/manual CI were run.
 - Shared-schema Free/Trial runtime-role provisioning remains unevidenced. No shared-schema runtime role, Operational RLS policies, grants, database roles or migrations were created or activated in this batch. policy_generation_allowed=false; Operational RLS remains NOT_ENABLED.
 - No database connection, migration execution, production/customer DB access, role/grant operation, deployment or infrastructure change was performed. GAP-0002 remains OPEN / P0; PR #35 remains draft/open/unmerged.
