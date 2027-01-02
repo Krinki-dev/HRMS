@@ -492,8 +492,9 @@ const registerTenant = async (req, res) => {
           : 'RUNTIME_ROLE_PROVISIONING_FAILED';
         await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
           UPDATE tenants
-          SET storage_status = 'failed',
-              storage_error_code = 'RUNTIME_ROLE_PROVISIONING_FAILED',
+          SET storage_status = 'ready',
+              storage_error_code = NULL,
+              runtime_role_status = 'failed',
               runtime_role_error_code = ${safeCode},
               updated_at = NOW()
           WHERE id = ${tenantId}::uuid
