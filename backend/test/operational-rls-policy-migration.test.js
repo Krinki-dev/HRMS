@@ -109,3 +109,13 @@ test('company-owned system roles remain valid while global roles require the sys
   assert.match(migration, /NEW\.company_id IS NOT NULL/);
   assert.doesNotMatch(migration, /role_company_id = NEW\.company_id AND role_is_system IS FALSE/);
 });
+
+
+test('RLS migration performs an atomic postflight over every table and both role-guard triggers', () => {
+  assert.match(migration, /DO \$postflight\$/);
+  assert.match(migration, /relrowsecurity IS NOT TRUE/);
+  assert.match(migration, /relforcerowsecurity IS NOT TRUE/);
+  assert.match(migration, /GAP-0002 RLS postflight incomplete tables/);
+  assert.match(migration, /runtime_guard_count <> 2/);
+  assert.match(migration, /function_is_definer IS NOT TRUE/);
+});
