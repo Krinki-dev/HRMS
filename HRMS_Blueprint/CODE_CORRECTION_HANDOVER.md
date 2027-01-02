@@ -429,3 +429,29 @@ Continue GAP-0002 only. The next bounded architecture-neutral correction should 
 - The binding result now reports whether this attempt changed an inactive/missing mapping to active. Provisioner cleanup deactivates only when that flag is true; an already-active mapping from a prior valid runtime generation is preserved if later Central credential persistence or lease finalization fails.
 - Added source-contract coverage for advisory-lock/transaction ordering and preservation of an already-active mapping. The change does not add shared-schema provisioning, RLS policies, PostgreSQL role revocation, or complete pool/worker isolation.
 - No tests/builds/Prisma commands/manual CI were run; no database connection, migration, role/grant execution, production/customer DB or infrastructure action was performed.
+
+## Recovered live-branch handover — 2027-01-02
+
+The previous handover text ended at Batch 243 and was stale. The live PR #35 branch and Master GAP Register were refreshed before resuming. The current branch is `audit/platform-admin-and-deployment-readiness-2026-12-31`; PR #35 remains draft/open/unmerged. The branch had advanced through Batch 255 before this continuation. Do not reset it to the older Batch 244 checkpoint.
+
+### Batches 244–255 recovered from the Master GAP Register
+
+- Batch 244 corrected the protected runtime identity migration so it does not assume all tenant companies live in `public.companies`; the provisioner now checks the company in the resolved dedicated schema before role mutation/binding.
+- Batch 245 reconciled all 30 inherited models to explicit company-rooted parent paths. This is source graph evidence, not PostgreSQL FK/catalog proof; policy generation remained gated.
+- Batch 246 inventoried all 91 owning-side Prisma relation edges and 69 scalar identifier-like candidates, corrected seven company-qualified organization/employee relationships, and added Operational migration 29. Direct-to-direct global-role exception and other catalog/writer proof remain blockers.
+- Batches 247–249 traced scalar references and application writer paths, reconciled payslip links, and isolated the `users.role` global-system-role database invariant as unresolved.
+- Batch 250 kept shared-schema provisioning fail-closed until complete RLS exists; Batch 251 reconciled the 91-model policy design; Batch 252 documented the unresolved privileged database guard for `users.role` without adding a speculative trigger.
+- Batches 253–254 hardened and centralized dedicated runtime-role privilege checks. Batch 255 enforced deterministic tenant-to-role binding in the resolver and connected production request/response leases to bounded tenant DB pool eviction.
+- At the Batch 255 checkpoint, the 91-model inventory had zero unclassified models, but global-reference, retained-shared, logical-parent, catalog/FK, role-scope and complete RLS gates remained. Operational RLS was still NOT_ENABLED and policy_generation_allowed=false.
+
+### Batch 256 — GAP-0002 external-schema CREATE privilege denial (2027-01-02)
+
+- Updated `tenantRuntimeRoleProvisioner.js` so the centralized unsafe-role predicate also rejects CREATE on any non-target, non-system schema. This covers custom schemas beyond `public` and the current database.
+- Applied the check to both existing-role preflight and post-provision verification; added a unit unsafe-flag case and a static source-contract assertion. Updated the ownership inventory and Master GAP Register.
+- Tests/builds/Prisma/CI were not run. No DB connection/catalog inspection, migration, role/grant operation, production/customer DB or infrastructure action occurred.
+
+### Next work — GAP-0002 only
+
+Continue with the existing blockers in this order: resolve the `users.role` database invariant without weakening the global-system-role exception; complete the remaining PostgreSQL FK/catalog and validation/action reconciliation; then implement the complete all-table Operational RLS policy set and shared-schema runtime-role lifecycle only when every parent path, global/reference/retained scope, privileged function owner, worker/raw-SQL path and pool identity contract is proven. Never enable a partial policy set. Do not switch GAPs or merge PR #35.
+
+**Latest source head before documentation refresh:** `6e5c49624b5a4f6891e6146ea12e91f8bd551909`. Refresh PR #35 HEAD and each file blob SHA before the next write to protect concurrent work.
