@@ -131,13 +131,15 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
 
       const roleState = await client.query(`
         SELECT r.oid, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolreplication,
-               r.rolbypassrls,
+               r.rolbypassrls, r.rolinherit, r.rolcanlogin,
                shobj_description(r.oid, 'pg_authid') AS role_marker,
                EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid) AS has_memberships,
                EXISTS (SELECT 1 FROM pg_shdepend d
                        WHERE d.refclassid = 'pg_authid'::regclass
                          AND d.refobjid = r.oid AND d.deptype = 'o') AS owns_objects,
                has_schema_privilege(r.rolname, $2, 'CREATE') AS target_schema_create,
+               has_schema_privilege(r.rolname, 'public', 'CREATE') AS public_schema_create,
+               has_database_privilege(r.rolname, current_database(), 'CREATE') AS database_create,
                EXISTS (
                  SELECT 1 FROM pg_class c
                  JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -166,7 +168,8 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         const existing = roleState.rows[0];
         if (existing.role_marker !== marker || existing.rolsuper || existing.rolcreatedb ||
             existing.rolcreaterole || existing.rolreplication || existing.rolbypassrls ||
-            existing.has_memberships || existing.owns_objects || existing.target_schema_create ||
+            existing.rolinherit || !existing.rolcanlogin || existing.has_memberships || existing.owns_objects ||
+            existing.target_schema_create || existing.public_schema_create || existing.database_create ||
             existing.has_external_object_access) {
           const error = new Error('Existing runtime role does not match the safe HRMS role contract.');
           error.code = 'TENANT_RUNTIME_ROLE_COLLISION';
@@ -207,12 +210,15 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
 
       const verified = await client.query(`
         SELECT r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolreplication, r.rolbypassrls,
+               r.rolinherit, r.rolcanlogin,
                EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.roleid = r.oid OR m.member = r.oid) AS has_memberships,
                EXISTS (SELECT 1 FROM pg_shdepend d
                        WHERE d.refclassid = 'pg_authid'::regclass
                          AND d.refobjid = r.oid AND d.deptype = 'o') AS owns_objects,
                has_schema_privilege(r.rolname, $2, 'USAGE') AS schema_usage,
                has_schema_privilege(r.rolname, $2, 'CREATE') AS schema_create,
+               has_schema_privilege(r.rolname, 'public', 'CREATE') AS public_schema_create,
+               has_database_privilege(r.rolname, current_database(), 'CREATE') AS database_create,
                EXISTS (
                  SELECT 1 FROM pg_class c
                  JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -237,8 +243,10 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
       `, [roleName, schemaName]);
       if (verified.rowCount !== 1 || verified.rows[0].rolsuper || verified.rows[0].rolcreatedb ||
           verified.rows[0].rolcreaterole || verified.rows[0].rolreplication || verified.rows[0].rolbypassrls ||
+          verified.rows[0].rolinherit || !verified.rows[0].rolcanlogin ||
           verified.rows[0].has_memberships || verified.rows[0].owns_objects || !verified.rows[0].schema_usage ||
-          verified.rows[0].schema_create || verified.rows[0].has_external_object_access) {
+          verified.rows[0].schema_create || verified.rows[0].public_schema_create || verified.rows[0].database_create ||
+          verified.rows[0].has_external_object_access) {
         const error = new Error('Provisioned runtime role failed post-provision privilege checks.');
         error.code = 'TENANT_RUNTIME_ROLE_POSTCHECK_FAILED';
         throw error;
