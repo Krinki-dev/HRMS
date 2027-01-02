@@ -148,7 +148,8 @@
     "Batch 253 hardens the existing dedicated-schema runtime-role provisioner: role preflight and post-provision checks now reject public-schema CREATE and database CREATE privileges and verify NOINHERIT/LOGIN. This closes a concrete least-privilege gap in the application provisioner but does not activate shared-schema access, generate RLS policies or resolve the privileged users.role trigger owner. Static regression coverage was authored, not run; no database or production role was accessed.",
     "Batch 254 centralizes the dedicated-schema runtime-role least-privilege predicate in hasUnsafeRuntimeRolePrivileges and applies it to both existing-role preflight and post-provision verification. Added unit coverage for the safe role shape, every prohibited privilege/ownership/membership condition and missing role state; updated the source contract to protect both call sites. Tests were authored only and not run. Shared-schema RLS and the users.role database guard remain blocked; no database or production action occurred.",
     "Batch 255 enforces the deterministic tenant-to-runtime-role binding in the managed-cloud routing resolver. The expected PostgreSQL role is derived from the immutable Central tenant UUID, so a mismatched Central role-name/credential pair fails closed even when the URL username matches the recorded role field. Regression tests are authored only and were not run.",
-    "Batch 255 also corrects production tenant middleware to pass req/res into the tenant DB resolver. This activates the existing per-request pool lease accounting in production, preventing active Prisma clients from being selected as idle eviction candidates when the bounded pool reaches capacity. Source contract authored only, not executed."
+    "Batch 255 also corrects production tenant middleware to pass req/res into the tenant DB resolver. This activates the existing per-request pool lease accounting in production, preventing active Prisma clients from being selected as idle eviction candidates when the bounded pool reaches capacity. Source contract authored only, not executed.",
+    "Batch 261 authors and registers an Operational RLS migration covering all 91 Prisma models: 1 tenant root, 52 direct company-scoped, 1 global-role exception, 30 inherited, 2 logical-parent and 5 default-deny global/platform-only tables. Every table receives ENABLE and FORCE RLS; inherited predicates require all recorded parent paths; global system roles are read-only; unclassified/global/platform-only tables are denied. This is source-authored only: no migration, database, catalog query, test, CI or production action was executed. `rls_status` remains NOT_ENABLED and policy_generation_allowed remains false pending disposable PostgreSQL catalog/ACL proof, users.role database guard, shared-schema runtime role lifecycle and adversarial two-company verification."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -3414,7 +3415,7 @@
     ]
   },
   "policy_design": {
-    "status": "EXPLICIT_DESIGN_ONLY__NOT_EXECUTABLE",
+    "status": "POLICY_SOURCE_AUTHORED__NOT_EXECUTED__CATALOG_AND_RUNTIME_ROLE_GATES_REMAIN",
     "model_count": 91,
     "models": [
       {
@@ -5894,5 +5895,41 @@
     "live_catalog_verified": false,
     "rls_status": "NOT_ENABLED",
     "scope_note": "Source-level SQL object contract review only; deployed migration owner, ACLs, role memberships, catalog state and RLS behavior are not certified."
+  },
+  "rls_policy_migration_batch_261": {
+    "status": "SOURCE_AUTHORED__NOT_EXECUTED__CATALOG_AND_RUNTIME_ROLE_VERIFICATION_REQUIRED",
+    "migration": "20270101140000_operational_tenant_rls_policies.sql",
+    "manifest_registered": true,
+    "source_schema_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
+    "model_count": 91,
+    "policy_count_by_scope": {
+      "tenant_root": 1,
+      "direct_company_scoped": 52,
+      "global_role_exception": 1,
+      "inherited_company_scoped": 30,
+      "logical_parent_scoped": 2,
+      "default_deny_global_or_platform_only": 5
+    },
+    "guarantees": [
+      "Every Operational Prisma model receives ENABLE ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY.",
+      "Tenant root companies rows are scoped by the protected session_user mapping.",
+      "Direct company rows require company_id to equal the protected mapped company for reads and writes.",
+      "All inherited parent guards are AND-composed and terminate at a direct company-scoped parent.",
+      "temp_auth_tokens and compoff_records use explicit user/employee parent predicates; orphan rows fail closed.",
+      "Global system roles are selectable but cannot be inserted, updated or deleted through the global exception.",
+      "Unclassified global-reference candidates and retained platform-only logs receive explicit USING FALSE and WITH CHECK FALSE policies.",
+      "Migration preflights all 91 expected tables and the protected runtime identity function before applying policy DDL."
+    ],
+    "unresolved": [
+      "PostgreSQL catalog parity for every parent FK/column and the actual policy catalog remains unverified.",
+      "users.role cross-company consistency still needs the separately designed privileged database guard.",
+      "Actual SECURITY DEFINER owner, role memberships, effective grants and BYPASSRLS status must be verified in a disposable PostgreSQL environment.",
+      "Shared-schema runtime role provisioning and request routing are not implemented; without a protected session_user mapping, tenant policies deny access.",
+      "Adversarial two-company PostgreSQL integration and all-table catalog assertions have not been executed."
+    ],
+    "test_file": "backend/test/operational-rls-policy-migration.test.js",
+    "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
+    "live_database_touched": false,
+    "production_or_customer_database_touched": false
   }
 }
