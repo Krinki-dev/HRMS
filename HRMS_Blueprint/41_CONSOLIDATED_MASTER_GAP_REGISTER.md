@@ -3635,4 +3635,11 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Updated the ownership inventory with Batch 254 implementation and test status. No migration is needed for this application-side predicate refactor.
 - This closes a concrete maintainability/security-contract gap in the existing dedicated-schema provisioner. It does not implement shared-schema provisioning or RLS, and it does not claim to resolve the privileged `users.role` trigger-owner issue. Those remain explicit blockers rather than reasons to grant unsafe privileges.
 - No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, role/grant change, production/customer DB access or infrastructure changes occurred. GAP-0002 remains **OPEN / P0**.
+### Batch 255 — GAP-0002 deterministic runtime-role tenant binding (2027-01-02)
 
+- Hardened managed-cloud tenant routing so the accepted PostgreSQL runtime role name is derived from the immutable Central tenant UUID using the same deterministic naming convention as the privileged provisioner.
+- Previously, the resolver checked only that the decrypted URL username matched the Central row's runtime_role_name. A consistently misbound pair of Central role-name and encrypted URL could therefore pass that comparison even when the role name belonged to a different tenant UUID.
+- The resolver now rejects a role-name/tenant-UUID mismatch with TENANT_RUNTIME_ROLE_TENANT_MISMATCH before decrypting or using the runtime credential. The existing URL-username-to-recorded-role comparison remains in place as a second identity check.
+- Added regression coverage for a URL username and Central role-name that agree with each other but both belong to another tenant. Added a static source-contract assertion and recorded the correction in the Operational ownership inventory.
+- Tests were authored but not run. No database connection/catalog inspection, migration, role/grant change, production/customer DB access, build, Prisma or CI action occurred.
+- This is a concrete application-side tenant credential binding correction. GAP-0002 remains **OPEN / P0** because shared-schema RLS and its full database-enforced ownership prerequisites remain incomplete.
