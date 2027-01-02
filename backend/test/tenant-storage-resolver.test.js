@@ -125,6 +125,26 @@ test('refuses to route while provisioning or failed',()=>{
     assert.throws(()=>resolveTenantStorageTarget(tenant({storage_status:status}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_STORAGE_NOT_READY'});
   }
 });
+test('Free and Trial shared-schema routing also requires its own ready runtime role identity', () => {
+  const shared = tenant({
+    plan: 'free',
+    storage_tier: STORAGE_TIERS.SHARED,
+    schema_name: 'public',
+  });
+  assert.throws(() => resolveTenantStorageTarget({
+    ...shared,
+    runtime_role_status: 'pending',
+  }, { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_NOT_READY' });
+  assert.throws(() => resolveTenantStorageTarget({
+    ...shared,
+    runtime_db_url_enc: null,
+  }, { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_CREDENTIAL_MISSING' });
+  assert.throws(() => resolveTenantStorageTarget({
+    ...shared,
+    runtime_role_name: 'hrms_rt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  }, { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH' });
+});
+
 test('does not fall back to a shared platform credential when the runtime role credential is missing',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({runtime_db_url_enc:null}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_CREDENTIAL_MISSING'});
 });
