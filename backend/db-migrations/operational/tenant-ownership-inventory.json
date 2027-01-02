@@ -135,7 +135,8 @@
     "Batch 246 source trace found the shared-schema runtime-role lifecycle is not evidenced by the inspected provisioner: resolver requires a ready runtime role for managed cloud routing, while the provisioner claim is dedicated_schema-only. Keep Free/Trial managed shared-schema access blocked until a distinct RLS-bound runtime role lifecycle is implemented.",
     "Batch 247 source tracing classifies selected scalar candidates by actual source contract: JSON actor/audience collections, polymorphic audit targets, cross-database/external provider identifiers, dormant logical parents and same-company scalar references. Unlisted candidates remain gated; no FK or RLS eligibility is inferred from naming.",
     "Batch 247 rechecks the four payslip-related direct-to-direct references against current Prisma and migration source. Leave encashment, FnF and expense-claim payslip links use same-employee composite references; payroll publication delivery uses company-to-run plus run-to-payslip composite references. These are source declarations only; deployed PostgreSQL catalog, validation and migration execution remain unverified. users.role remains the sole unresolved global-role company-binding exception in this review.",
-    "Batch 247 extends scalar tracing to authenticated actor fields in attendance, leave, payroll, employee-exit/FnF, recruitment and leave-policy workflows. Actor IDs remain scalar audit references until authenticated caller binding and same-company authorization are proven; no FK is inferred."
+    "Batch 247 extends scalar tracing to authenticated actor fields in attendance, leave, payroll, employee-exit/FnF, recruitment and leave-policy workflows. Actor IDs remain scalar audit references until authenticated caller binding and same-company authorization are proven; no FK is inferred.",
+    "Batch 248 source tracing adds training, assets, performance and recruitment scalar-reference dispositions. Asset allocation and FnF recovery actor IDs now require active same-company users at the service boundary; test coverage is authored but not executed. Employee lifecycle actors and payroll bonus created_by remain unresolved source-boundary items."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5298,14 +5299,137 @@
         "classification": "LEAVE_POLICY_ACTOR_SCALAR",
         "evidence": "Leave service writes actor.userId when creating policy-version snapshots inside company-scoped leave-type operations. The actor column has no Prisma FK.",
         "status": "AUTH_CONTEXT_AND_DB_ACTOR_SCOPE_REVIEW_REQUIRED"
+      },
+      {
+        "fields": [
+          "trainings.trainer_employee_id",
+          "trainings.target_dept_id"
+        ],
+        "classification": "SAME_COMPANY_EMPLOYEE_AND_DEPARTMENT_REFERENCES",
+        "evidence": "Training service validates trainer as an active same-company employee and target department as active same-company department before create. The reference manifest records both parent edges; no Prisma FK or deployed catalog proof.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "training_nominations.nominated_by"
+        ],
+        "classification": "SAME_COMPANY_USER_ACTOR",
+        "evidence": "Training nomination service resolves nominatedBy as an active same-company user before writing nominations.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "training_attendance.marked_by"
+        ],
+        "classification": "DORMANT_ACTOR_FIELD",
+        "evidence": "Mounted markAttendance service does not populate marked_by; it records marked_at only. No authenticated actor writer was found in the inspected path.",
+        "status": "DORMANT__NO_ACTOR_WRITER_CERTIFIED"
+      },
+      {
+        "fields": [
+          "training_feedback.employee_id",
+          "training_certificates.employee_id"
+        ],
+        "classification": "TRAINING_ATTENDEE_EMPLOYEE_REFERENCES",
+        "evidence": "Training feedback service verifies training and employee both belong to the company and requires nomination plus attendance. Certificate model has no active issue/list/download lifecycle in the inspected route/service tree.",
+        "status": "FEEDBACK_SERVICE_VALIDATED__CERTIFICATE_DORMANT"
+      },
+      {
+        "fields": [
+          "assets.branch_id"
+        ],
+        "classification": "SAME_COMPANY_BRANCH_REFERENCE",
+        "evidence": "Assets service resolves optional branch_id against active, non-deleted branches with matching company_id before create; a two-company service test exists. Reference manifest records this edge.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "asset_allocations.allocated_by",
+          "asset_allocations.deduction_requested_by",
+          "asset_allocations.deduction_reviewed_by"
+        ],
+        "classification": "SAME_COMPANY_ASSET_WORKFLOW_ACTORS",
+        "evidence": "Batch 248 adds active same-company users checks before allocation actor persistence, FnF recovery requester persistence and Finance reviewer persistence. Controller passes req.user.id for all three paths.",
+        "status": "SERVICE_GUARD_ADDED__REGRESSION_TESTS_AUTHORED_NOT_RUN"
+      },
+      {
+        "fields": [
+          "asset_allocations.deduction_fnf_settlement_id"
+        ],
+        "classification": "DORMANT_OPTIONAL_FNF_LINK",
+        "evidence": "The scalar exists in Prisma schema but no writer or reader was found in the inspected Assets/FnF service path; the active recovery workflow resolves settlement through employee/company/exit instead.",
+        "status": "DORMANT__NO_FK_OR_RUNTIME_USE_INFERRED"
+      },
+      {
+        "fields": [
+          "performance_goals.approved_by",
+          "appraisals.submitted_by"
+        ],
+        "classification": "APPROVER_USER_AND_SELF_SUBMITTER_EMPLOYEE",
+        "evidence": "Performance service verifies approver as active same-company user before setting approved_by. Self-appraisal sets submitted_by to the same employeeId already anchored by appraisals.employee_id; it is not a user ID.",
+        "status": "APPROVER_SERVICE_VALIDATED__SUBMITTED_BY_IS_EMPLOYEE_ID"
+      },
+      {
+        "fields": [
+          "job_requisitions.created_by",
+          "job_requisitions.approved_by",
+          "offers.created_by"
+        ],
+        "classification": "SAME_COMPANY_RECRUITMENT_USER_ACTORS",
+        "evidence": "Recruitment service uses assertCompanyUser for actor IDs on requisition approval/creation paths and offer creation; requisition organization references are separately validated against the same company.",
+        "status": "SERVICE_VALIDATION_PRESENT__DATABASE_FK_UNVERIFIED"
+      },
+      {
+        "fields": [
+          "employee_transfers.created_by",
+          "employee_exits.created_by",
+          "exit_checklist_items.completed_by"
+        ],
+        "classification": "EMPLOYEE_LIFECYCLE_AUDIT_ACTORS",
+        "evidence": "Employee lifecycle service writes actor.userId into transfer, exit and checklist rows, while employee/exit targets are company-scoped. The inspected service does not independently resolve actor.userId to an active same-company user before writes.",
+        "status": "AUTH_CONTEXT_ASSUMED__SAME_COMPANY_DB_CHECK_MISSING"
+      },
+      {
+        "fields": [
+          "payroll_bonuses.created_by"
+        ],
+        "classification": "UNTRUSTED_ORIGIN_REQUIRES_CONTROLLER_TRACE",
+        "evidence": "Payroll service maps data.created_by from the input object directly into the bonus row. The inspected write does not independently bind this scalar to the authenticated company user.",
+        "status": "CALLER_CONTRACT_AND_WRITER_GUARD_REQUIRED"
       }
     ],
     "remaining_rule": "All scalar candidates not explicitly listed above remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE. A source contract or application check is not proof of a PostgreSQL FK, FORCE RLS coverage, or effective runtime-role isolation.",
     "policy_generation_allowed": false,
-    "traced_group_count": 22,
+    "traced_group_count": 33,
     "notes": [
       "Actor scalar fields are recorded as audit/authorization identities, not automatically converted to foreign keys. Their caller authentication and same-company authorization must be proven independently; no DB FK is inferred from actorId/userId naming.",
       "Payroll bonus created_by remains unresolved because the service accepts data.created_by in the inspected write path; verify the controller payload contract before treating it as a trusted authenticated actor."
+    ]
+  },
+  "scalar_reference_trace_batch_248": {
+    "status": "SOURCE_REVIEW_AND_ACTOR_GUARD_BATCH__POLICY_GENERATION_STILL_BLOCKED",
+    "added_groups": 11,
+    "service_corrections": [
+      {
+        "file": "backend/modules/assets/assets.service.js",
+        "change": "validate allocated_by, deduction_requested_by and deduction_reviewed_by against active users in the current company before writing"
+      },
+      {
+        "file": "backend/test/assets-tenant-ownership.test.js",
+        "change": "add foreign allocator, same-company allocator and foreign FnF requester tests"
+      },
+      {
+        "file": "backend/test/asset-fnf-recovery.test.js",
+        "change": "add foreign-company Finance reviewer rejection test"
+      }
+    ],
+    "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
+    "remaining_focus": [
+      "employee lifecycle actor validation",
+      "payroll bonus created_by caller contract",
+      "remaining scalar candidates and external/dormant identifier classification",
+      "users.role database enforcement",
+      "shared-schema runtime-role lifecycle"
     ]
   }
 }
