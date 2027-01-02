@@ -5794,4 +5794,17 @@
       "execution": "NOT_RUN_BY_USER_INSTRUCTION"
     }
   }
+  ,"runtime_role_external_schema_privilege_guard": {
+    "batch": 256,
+    "status": "SOURCE_IMPLEMENTED__TESTS_AUTHORED_NOT_RUN",
+    "source": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
+    "correction": "The shared fail-closed runtime-role privilege predicate rejects CREATE privilege on every non-target, non-system PostgreSQL schema, in addition to target-schema CREATE, public-schema CREATE and database CREATE. Both existing-role preflight and post-provision verification query the external-schema condition.",
+    "rationale": "Checking only public and the current database misses custom schemas created by extensions or platform operators. A runtime role must not be able to create objects outside its assigned dedicated tenant schema.",
+    "tests": {
+      "unit": "backend/test/tenant-runtime-role-provisioner.test.js: external_schema_create is an unsafe privilege flag",
+      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: asserts the non-target schema privilege query and shared predicate use",
+      "execution": "NOT_RUN_BY_USER_INSTRUCTION"
+    },
+    "scope_note": "Dedicated-schema runtime-role hardening only. No role catalog was queried, no grants or roles were changed, no RLS policy or shared-schema role was implemented, and no database or production operation occurred."
+  }
 }
