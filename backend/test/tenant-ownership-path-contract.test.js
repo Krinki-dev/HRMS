@@ -296,3 +296,16 @@ test('payroll bonus creator is checked against the active company user set', () 
   assert.match(payroll, /where: \{ id: data\.created_by, company_id: companyId, is_active: true, deleted_at: null \}/);
   assert.match(payroll, /if \(!creator\) throw new Error\('NOT_FOUND'\)/);
 });
+
+test('Batch 248 actor guards cover shift swaps, notification reads and onboarding draft creation', () => {
+  const shiftSwap = fs.readFileSync(path.join(root, 'modules/attendance/shiftSwap.service.js'), 'utf8');
+  const notifications = fs.readFileSync(path.join(root, 'modules/notifications/notifications.service.js'), 'utf8');
+  const onboarding = fs.readFileSync(path.join(root, 'modules/employees/employees.extended.service.js'), 'utf8');
+  assert.match(shiftSwap, /async function assertCompanyActor\(tx, companyId, actor\)/);
+  assert.equal((shiftSwap.match(/await assertCompanyActor\(tx, companyId, actor\)/g) || []).length, 3);
+  assert.match(notifications, /where: \{ id: userId, company_id: companyId, is_active: true, deleted_at: null \}/);
+  assert.equal((notifications.match(/await assertActiveCompanyUser\(db, companyId, userId\)/g) || []).length, 2);
+  assert.match(onboarding, /WHERE id = \$\{createdBy\} AND company_id = \$\{companyId\}/);
+  assert.match(onboarding, /FOR SHARE/);
+  assert.match(onboarding, /if \(!Array\.isArray\(actorRows\) \|\| actorRows\.length !== 1\) throw new Error\('NOT_FOUND'\)/);
+});
