@@ -33,7 +33,11 @@ test('Employee nested bank and document operations cannot cross company boundari
   const designationA = await db.designations.create({ data: { company_id: companyA.id, name: 'Company A Designation' } });
   const designationB = await db.designations.create({ data: { company_id: companyB.id, name: 'Company B Designation' } });
   const importedEmployeeIds = [];
+  const roleA = await db.roles.create({ data: { company_id: companyA.id, name: 'Company A HR', permissions: '{}' } });
   const roleB = await db.roles.create({ data: { company_id: companyB.id, name: 'Company B HR', permissions: '{}' } });
+  const creatorA = await db.users.create({
+    data: { company_id: companyA.id, role_id: roleA.id, name: 'Company A Creator', email: `creator-a-${Date.now()}@example.test`, password_hash: 'test-hash' },
+  });
   const salaryStructureA = await db.salary_structures.create({
     data: { company_id: companyA.id, name: 'Company A Structure', components: '[]' },
   });
@@ -61,7 +65,7 @@ test('Employee nested bank and document operations cannot cross company boundari
       net_monthly: 38000, effective_from: new Date('2026-01-01T00:00:00.000Z'),
     },
   });
-  const onboardingDraftA = await extended.draftService.createDraft(db, companyA.id, 'tenant-test-actor');
+  const onboardingDraftA = await extended.draftService.createDraft(db, companyA.id, creatorA.id);
   const foreignLogin = await db.users.create({
     data: {
       company_id: companyB.id, employee_id: employeeA.id, role_id: roleB.id,
