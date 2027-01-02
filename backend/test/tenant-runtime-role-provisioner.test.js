@@ -148,3 +148,17 @@ test('shared runtime grants are limited to the complete inventoried Operational 
   assert.deepEqual(calls[1].values, ['public', SHARED_RUNTIME_TABLES]);
   assert.match(calls[2].sql, /GRANT USAGE, SELECT, UPDATE ON SEQUENCE "public"\."employees_id_seq"/);
 });
+
+
+test('runtime role grant helper rejects untrusted role names and unsupported storage tiers', async () => {
+  const { grantTenantRuntimePrivileges } = require('../shared/utils/tenantRuntimeRoleProvisioner');
+  const client = { query: async () => { throw new Error('query must not run'); } };
+  await assert.rejects(
+    grantTenantRuntimePrivileges(client, { schemaName: 'public', roleName: 'other_role', storageTier: 'shared' }),
+    { code: 'TENANT_RUNTIME_ROLE_GRANT_TARGET_INVALID' }
+  );
+  await assert.rejects(
+    grantTenantRuntimePrivileges(client, { schemaName: 'public', roleName: 'hrms_rt_123e4567e89b12d3a456426614174000', storageTier: 'dedicated_database' }),
+    { code: 'TENANT_RUNTIME_ROLE_GRANT_TARGET_INVALID' }
+  );
+});
