@@ -288,3 +288,11 @@ test('employee lifecycle actor writes are bound to active same-company users', (
     assert.ok(lifecycle.includes(field), field + ' must remain tied to the validated lifecycle actor');
   }
 });
+
+test('payroll bonus creator is checked against the active company user set', () => {
+  const payroll = fs.readFileSync(path.join(root, 'modules/payroll/payroll.service.js'), 'utf8');
+  const controller = fs.readFileSync(path.join(root, 'modules/payroll/payroll.controller.js'), 'utf8');
+  assert.match(controller, /created_by: req\.user\.id/);
+  assert.match(payroll, /where: \{ id: data\.created_by, company_id: companyId, is_active: true, deleted_at: null \}/);
+  assert.match(payroll, /if \(!creator\) throw new Error\('NOT_FOUND'\)/);
+});
