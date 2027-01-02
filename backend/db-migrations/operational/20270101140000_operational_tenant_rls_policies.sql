@@ -139,6 +139,8 @@ BEGIN
 END
 $role_triggers$;
 
+REVOKE ALL ON FUNCTION hrms_security.enforce_runtime_user_role_scope() FROM PUBLIC;
+
 
 ALTER TABLE "companies" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "companies" FORCE ROW LEVEL SECURITY;
