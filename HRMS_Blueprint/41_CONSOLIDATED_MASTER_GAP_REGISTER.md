@@ -3644,3 +3644,11 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Corrected the production tenant middleware to pass req/res into resolveTenantDB. This enables the existing bounded Prisma pool's active-request lease tracking in production; previously, an in-flight production client could remain marked idle and become eligible for eviction under pool pressure. Added a source-contract assertion for the production call and finish/close release hooks.
 - Tests were authored but not run. No database connection/catalog inspection, migration, role/grant change, production/customer DB access, build, Prisma or CI action occurred.
 - This is a concrete application-side tenant credential binding correction. GAP-0002 remains **OPEN / P0** because shared-schema RLS and its full database-enforced ownership prerequisites remain incomplete.
+
+### Batch 256 — GAP-0002 external-schema CREATE privilege denial (2027-01-02)
+
+- Extended `hasUnsafeRuntimeRolePrivileges(role)` to reject CREATE privilege on every non-target, non-system PostgreSQL schema, not only the target schema, `public`, and the current database.
+- Both existing-role preflight and post-provision verification now query the same `external_schema_create` condition using `has_schema_privilege(role, schema_oid, 'CREATE')`. This closes the gap where a runtime role could retain CREATE on a custom platform/extension schema outside its assigned tenant schema.
+- Added unit coverage for the new unsafe privilege flag and a source-contract assertion that the SQL query and centralized predicate remain wired together.
+- Updated the Operational ownership inventory. Tests were authored but **not run** under the current instruction. No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, role/grant change, production/customer DB access or infrastructure action occurred.
+- Scope is dedicated-schema runtime-role privilege hardening only. Shared-schema provisioning and Operational RLS remain blocked until the full policy, catalog/FK and runtime propagation prerequisites are complete. GAP-0002 remains **OPEN / P0**.
