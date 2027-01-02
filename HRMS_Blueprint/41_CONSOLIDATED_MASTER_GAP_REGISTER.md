@@ -3600,3 +3600,18 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Added Batch 251 evidence to `backend/db-migrations/operational/tenant-ownership-inventory.json` and expanded `backend/test/tenant-ownership-path-contract.test.js` to assert exact 91-model/schema parity, all seven scope counts, blocked logical/global scopes, platform-only exclusions and the unresolved global-role exception.
 - These are source and static-contract changes only. No deployed PostgreSQL catalog/FK proof, RLS policy, role/grant, migration execution, database connection or production action was performed. Tests were authored but not run; no build, Prisma or CI was run.
 - `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+### Batch 252 — GAP-0002 database guard contract for the global system-role exception (2027-01-02)
+
+- Rechecked the current `users` and `roles` Prisma models. `users.company_id` and `users.role_id` are both required, but the declared role relation is only `role_id → roles.id`. `roles.company_id` is nullable and `is_system` defaults false; this nullable company scope is intentional for approved global system roles.
+- Reconciled active source writers:
+  - `roles.service.assignRole` locks a destination role only when it is company-owned by the target company or is explicitly global with `company_id IS NULL AND is_system = true`; it locks the target user under the same company and updates `role_id` in one transaction.
+  - Employee login creation selects a company-owned, non-deleted system Employee/Staff role and creates the user with that role.
+  - The development seed creates company-owned role templates; its role upsert updates permissions only, and the admin-user upsert updates password only.
+  - The application source guards do not cover direct SQL, external DB clients or future unreviewed writers. No active additional application role_id writer was evidenced in the source paths searched.
+- Specified the required database invariant in the inventory: a user may reference only a role owned by the same company, or a global role whose company_id is NULL and is_system is true. New assignments must reject missing/deleted/foreign/non-system-global roles. Role scope/system/deletion changes must be rejected if they invalidate existing user assignments. Assignment and role-scope mutation must serialize against concurrent direct SQL.
+- Documented why a naive composite FK is unsafe: global system roles have NULL company_id, and PostgreSQL composite FK NULL semantics can bypass a simple company-pair check unless a separate invariant is enforced. A NOT NULL roles.company_id change would also violate the approved global-role exception.
+- **No trigger migration was created.** The trigger needs a privileged execution model that can safely inspect all existing user assignments even after ENABLE/FORCE RLS. The actual migration/function owner, BYPASSRLS/row-security behavior, table ownership, catalog state and effective privileges have not been verified. Guessing these could create a bypass or a false sense of database enforcement.
+- Added a static regression contract for the current Prisma relation, application writer predicates, employee login creation, seed behavior and the required future DB guard. Tests were authored but not run.
+- No database connection, catalog inspection, migration execution, RLS policy, role/grant, build, Prisma or CI action occurred. No production/customer infrastructure was touched.
+- `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
