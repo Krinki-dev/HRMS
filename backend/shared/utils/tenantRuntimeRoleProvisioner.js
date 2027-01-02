@@ -47,7 +47,7 @@ function hasUnsafeRuntimeRolePrivileges(role) {
     role.rolbypassrls || role.rolinherit || !role.rolcanlogin ||
     role.has_memberships || role.owns_objects || role.target_schema_create ||
     role.public_schema_create || role.database_create || role.external_schema_create ||
-    role.has_external_object_access
+    role.external_routine_execute || role.has_external_object_access
   );
 }
 
@@ -158,6 +158,14 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                    AND has_schema_privilege(r.rolname, ns.oid, 'CREATE')
                ) AS external_schema_create,
                EXISTS (
+                 SELECT 1
+                 FROM pg_proc routine
+                 JOIN pg_namespace routine_schema ON routine_schema.oid = routine.pronamespace
+                 WHERE routine_schema.nspname <> $2
+                   AND routine_schema.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND has_function_privilege(r.rolname, routine.oid, 'EXECUTE')
+               ) AS external_routine_execute,
+               EXISTS (
                  SELECT 1 FROM pg_class c
                  JOIN pg_namespace n ON n.oid = c.relnamespace
                  WHERE n.nspname <> $2
@@ -238,6 +246,14 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                    AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
                    AND has_schema_privilege(r.rolname, ns.oid, 'CREATE')
                ) AS external_schema_create,
+               EXISTS (
+                 SELECT 1
+                 FROM pg_proc routine
+                 JOIN pg_namespace routine_schema ON routine_schema.oid = routine.pronamespace
+                 WHERE routine_schema.nspname <> $2
+                   AND routine_schema.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND has_function_privilege(r.rolname, routine.oid, 'EXECUTE')
+               ) AS external_routine_execute,
                EXISTS (
                  SELECT 1 FROM pg_class c
                  JOIN pg_namespace n ON n.oid = c.relnamespace
