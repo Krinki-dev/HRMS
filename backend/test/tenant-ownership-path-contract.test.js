@@ -495,3 +495,19 @@ test('GAP-0002 runtime identity bind lifecycle has transaction, serialization, c
   assert.match(identity, /xmin::text = \$4/);
   assert.match(identity, /TENANT_RUNTIME_IDENTITY_BINDING_VERSION_REQUIRED/);
 });
+
+
+test('protected runtime identity SQL object is ordered in the Operational migration manifest', () => {
+  const name = '20270101120000_protected_runtime_role_identity.sql';
+  const index = migrationManifest.migrations.findIndex((item) => item.name === name && item.file === name);
+  assert.ok(index >= 0, 'protected runtime identity migration must be registered');
+  assert.ok(index < migrationManifest.migrations.length - 1, 'a later migration must follow the identity foundation');
+  assert.equal(migrationManifest.migrations[index + 1].name, '20270101130000_company_organization_reference_integrity.sql');
+});
+
+test('protected runtime identity SQL keeps the definer owner as an explicit deployment/catalog verification dependency', () => {
+  assert.match(identityMigration, /SECURITY DEFINER/);
+  assert.doesNotMatch(identityMigration, /ALTER FUNCTION hrms_security\.current_runtime_company_id\(\) OWNER TO/i);
+  assert.match(inventory.runtime_role_identity_sql_object_contract_batch_260.deployment_dependencies[0], /function owner/i);
+  assert.equal(inventory.runtime_role_identity_sql_object_contract_batch_260.live_catalog_verified, false);
+});
