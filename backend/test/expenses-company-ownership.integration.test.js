@@ -21,6 +21,10 @@ test('expenses service enforces company ownership on claims and claim items', {
   const employeeB = await db.employees.create({
     data: { company_id: companyB.id, employee_code: 'EXP-B-001', first_name: 'Bilal', last_name: 'Khan', status: 'active' },
   });
+  const roleA = await db.roles.create({ data: { company_id: companyA.id, name: 'Expense Approver A', permissions: '{}' } });
+  const roleB = await db.roles.create({ data: { company_id: companyB.id, name: 'Expense Approver B', permissions: '{}' } });
+  const expenseApproverA = await db.users.create({ data: { company_id: companyA.id, role_id: roleA.id, name: 'Expense Approver A', email: `expense-a-${Date.now()}@example.test`, password_hash: 'test-hash' } });
+  const expenseApproverB = await db.users.create({ data: { company_id: companyB.id, role_id: roleB.id, name: 'Expense Approver B', email: `expense-b-${Date.now()}@example.test`, password_hash: 'test-hash' } });
 
   const item = (category) => ({
     category,
@@ -54,6 +58,8 @@ test('expenses service enforces company ownership on claims and claim items', {
 
   t.after(async () => {
     await db.expense_items.deleteMany({ where: { claim_id: { in: [claimA.id, claimB.id] } } });
+    await db.users.deleteMany({ where: { id: { in: [expenseApproverA.id, expenseApproverB.id] } } });
+    await db.roles.deleteMany({ where: { id: { in: [roleA.id, roleB.id] } } });
     await db.expense_claims.deleteMany({ where: { id: { in: [claimA.id, claimB.id] } } });
     await db.payslips.deleteMany({ where: { id: payslipB.id } });
     await db.payroll_runs.deleteMany({ where: { id: payrollRunB.id } });
@@ -140,11 +146,21 @@ test('expenses service enforces company ownership on claims and claim items', {
     assert.equal(await db.expense_claims.count({ where: { id: claimB.id } }), 1);
   });
 
+  await t.test('foreign-company approver cannot approve a company claim', async () => {
+    await assert.rejects(
+      () => expenses.approveClaim(db, companyA.id, claimA.id, expenseApproverB.id, {}),
+      { message: 'NOT_FOUND' },
+    );
+    const unchanged = await db.expense_claims.findUnique({ where: { id: claimA.id }, select: { status: true, approved_by: true } });
+    assert.equal(unchanged.status, 'pending');
+    assert.equal(unchanged.approved_by, null);
+  });
+
   await t.test('approver cannot approve negative, fractional or above-requested amounts', async () => {
     const ownItem = claimA.items[0];
     for (const approvedAmount of [-1, 12500.5, '12.5', '', '12500oops']) {
       await assert.rejects(
-        () => expenses.approveClaim(db, companyA.id, claimA.id, 'expense-approver-a', {
+        () => expenses.approveClaim(db, companyA.id, claimA.id, expenseApproverA.id, {
           approveItems: [{ itemId: ownItem.id, approved: true, approvedAmount }],
         }),
         { message: 'INVALID_APPROVED_AMOUNT' },
