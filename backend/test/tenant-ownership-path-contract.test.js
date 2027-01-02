@@ -446,7 +446,7 @@ test('Batch 252 documents the database invariant required for company and global
 
 test('managed runtime routing binds the recorded role to the immutable tenant UUID', () => {
   const resolver = fs.readFileSync(path.join(root, 'shared/utils/tenantStorageResolver.js'), 'utf8');
-  assert.match(resolver, /hrms_rt_\\$\\{deriveTenantSchemaName\\(tenant\\.id\\)\\.slice\\('tenant_'\\.length\\)\\}/);
+  assert.ok(resolver.includes("const expectedRuntimeRoleName = `hrms_rt_${deriveTenantSchemaName(tenant.id).slice('tenant_'.length)}`;"));
   assert.match(resolver, /TENANT_RUNTIME_ROLE_TENANT_MISMATCH/);
 });
 
