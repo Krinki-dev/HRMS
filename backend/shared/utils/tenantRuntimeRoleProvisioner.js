@@ -77,7 +77,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         updated_at = NOW()
     WHERE id = ${tenantId}::uuid
       AND db_mode = 'cloud'
-      AND storage_tier = 'dedicated_schema'
+      AND storage_tier IN ('shared', 'dedicated_schema')
       AND storage_status = 'ready'
       AND operational_company_id IS NOT NULL
       AND runtime_role_attempts < ${MAX_ATTEMPTS}
@@ -85,7 +85,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         runtime_role_status IN ('pending', 'failed')
         OR (runtime_role_status = 'provisioning' AND runtime_role_lease_expires_at < NOW())
       )
-    RETURNING id, operational_company_id, schema_name, runtime_role_generation, runtime_role_attempts
+    RETURNING id, operational_company_id, schema_name, storage_tier, runtime_role_generation, runtime_role_attempts
   `);
 
   if (claimed.length !== 1) {
@@ -99,7 +99,15 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
   let identityBound = false;
   let identityBindingVersion = null;
   try {
-    const schemaName = assertSchemaName(tenant.schema_name);
+    const schemaName = tenant.storage_tier === 'shared'
+      ? 'public'
+      : assertSchemaName(tenant.schema_name);
+    if ((tenant.storage_tier === 'shared' && tenant.schema_name !== 'public') ||
+        (tenant.storage_tier === 'dedicated_schema' && tenant.schema_name !== `tenant_${String(tenant.id).replace(/-/g, '').toLowerCase()}`)) {
+      const error = new Error('Runtime-role provisioning schema does not match the immutable storage allocation.');
+      error.code = 'TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH';
+      throw error;
+    }
     const roleName = deriveRuntimeRoleName(tenant.id);
     const adminUrl = resolveManagedTenantProvisioningUrl({ schemaName });
     const password = crypto.randomBytes(48).toString('base64url');
@@ -164,6 +172,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                  JOIN pg_namespace routine_schema ON routine_schema.oid = routine.pronamespace
                  WHERE routine_schema.nspname <> $2
                    AND routine_schema.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND routine.oid <> COALESCE(to_regprocedure('hrms_security.current_runtime_company_id()')::oid, 0::oid)
                    AND has_function_privilege(r.rolname, routine.oid, 'EXECUTE')
                ) AS external_routine_execute,
                EXISTS (
