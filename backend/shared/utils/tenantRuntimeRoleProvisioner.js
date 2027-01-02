@@ -13,6 +13,100 @@ const MAX_ATTEMPTS = 5;
 const LEASE_SECONDS = 300;
 const ROLE_PREFIX = 'hrms_rt_';
 
+const SHARED_RUNTIME_TABLES = Object.freeze([
+  'companies',
+  'branches',
+  'departments',
+  'designations',
+  'employees',
+  'employee_photo_consents',
+  'employee_leave_locks',
+  'users',
+  'roles',
+  'otp_store',
+  'shifts',
+  'employee_shifts',
+  'holidays',
+  'regularization_requests',
+  'leave_types',
+  'leave_balances',
+  'leave_applications',
+  'leave_encashments',
+  'salary_structures',
+  'employee_salaries',
+  'payroll_runs',
+  'payslips',
+  'payroll_publication_deliveries',
+  'payroll_bonuses',
+  'fnf_settlements',
+  'tds_declarations',
+  'compliance_filings',
+  'compliance_files',
+  'job_requisitions',
+  'job_postings',
+  'candidates',
+  'candidate_onboarding_invites',
+  'candidate_onboarding_consents',
+  'candidate_documents',
+  'appraisal_cycles',
+  'trainings',
+  'assets',
+  'expense_claims',
+  'expense_policies',
+  'automation_tasks',
+  'automation_credentials',
+  'automation_schedules',
+  'notification_config',
+  'accounting_integrations',
+  'backup_config',
+  'tenant_db_config',
+  'tenant_branding',
+  'audit_logs',
+  'temp_exports',
+  'announcements',
+  'surveys',
+  'employee_onboarding_draft',
+  'shift_swap_requests',
+  'employee_shift_overrides',
+  'employee_documents',
+  'employee_bank_accounts',
+  'password_resets',
+  'token_blacklist',
+  'attendance',
+  'employee_transfers',
+  'employee_exits',
+  'exit_checklist_items',
+  'candidate_stage_history',
+  'interviews',
+  'interview_feedback',
+  'offers',
+  'performance_goals',
+  'appraisals',
+  'training_nominations',
+  'training_attendance',
+  'training_feedback',
+  'training_certificates',
+  'asset_allocations',
+  'expense_items',
+  'automation_logs',
+  'automation_screenshots',
+  'announcement_reads',
+  'survey_questions',
+  'survey_responses',
+  'employee_addresses',
+  'employee_education',
+  'employee_family',
+  'employee_prev_employment',
+  'leave_policy_versions',
+  'temp_auth_tokens',
+  'compoff_records',
+  'pt_slabs',
+  'lwf_rules',
+  'portal_urls',
+  'sync_conflict_logs',
+  'system_logs'
+]);
+
 function deriveRuntimeRoleName(tenantId) {
   const normalized = String(tenantId || '').replace(/-/g, '').toLowerCase();
   if (!/^[0-9a-f]{32}$/.test(normalized)) {
@@ -79,6 +173,63 @@ async function assertOperationalCompanyExists(client, schemaName, companyId) {
     throw error;
   }
   return true;
+}
+
+async function grantTenantRuntimePrivileges(client, { schemaName, roleName, storageTier, schemaOwner }) {
+  const schema = assertSchemaName(schemaName);
+  const role = sqlIdentifier(roleName);
+  const quotedSchema = sqlIdentifier(schema);
+  if (storageTier === 'shared') {
+    // Shared-schema roles receive privileges only on the inventoried Operational
+    // tables. They never receive grants on migration ledgers or SQL-only objects.
+    const tables = SHARED_RUNTIME_TABLES.map(sqlIdentifier).join(', ');
+    await client.query(
+      `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${tables} IN SCHEMA ${quotedSchema} TO ${role}`
+    ).catch(async (error) => {
+      // PostgreSQL's GRANT ON TABLE syntax has no "IN SCHEMA" suffix; retry with
+      // fully-qualified identifiers while preserving the original error if it fails.
+      if (!/syntax error|IN SCHEMA/i.test(error.message || '')) throw error;
+      await client.query(
+        `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${SHARED_RUNTIME_TABLES.map((name) => quotedSchema + '.' + sqlIdentifier(name)).join(', ')} TO ${role}`
+      );
+    });
+    const sequences = await client.query(`
+      SELECT DISTINCT sequence.relname AS sequence_name
+      FROM pg_class AS sequence
+      JOIN pg_namespace AS sequence_schema ON sequence_schema.oid = sequence.relnamespace
+      JOIN pg_depend AS dependency
+        ON dependency.classid = 'pg_class'::regclass
+       AND dependency.objid = sequence.oid
+       AND dependency.refclassid = 'pg_class'::regclass
+       AND dependency.deptype IN ('a', 'i')
+      JOIN pg_class AS parent_table ON parent_table.oid = dependency.refobjid
+      JOIN pg_namespace AS parent_schema ON parent_schema.oid = parent_table.relnamespace
+      WHERE sequence.relkind = 'S'
+        AND parent_schema.nspname = $1
+        AND parent_table.relname = ANY($2::text[])
+      ORDER BY sequence.relname
+    `, [schema, SHARED_RUNTIME_TABLES]);
+    for (const row of sequences.rows) {
+      await client.query(
+        `GRANT USAGE, SELECT, UPDATE ON SEQUENCE ${quotedSchema}.${sqlIdentifier(row.sequence_name)} TO ${role}`
+      );
+    }
+    return { tableCount: SHARED_RUNTIME_TABLES.length, sequenceCount: sequences.rowCount, defaultPrivileges: false };
+  }
+
+  await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${quotedSchema} TO ${role}`);
+  await client.query(`GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${quotedSchema} TO ${role}`);
+  const tableDefaults = await client.query(
+    'SELECT format($1, $2, $3, $4) AS ddl',
+    ['ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', schemaOwner, schema, roleName]
+  );
+  await client.query(tableDefaults.rows[0].ddl);
+  const sequenceDefaults = await client.query(
+    'SELECT format($1, $2, $3, $4) AS ddl',
+    ['ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I', schemaOwner, schema, roleName]
+  );
+  await client.query(sequenceDefaults.rows[0].ddl);
+  return { tableCount: null, sequenceCount: null, defaultPrivileges: true };
 }
 
 async function provisionDedicatedSchemaRuntimeRole(tenantId) {
@@ -236,16 +387,12 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
       // roles are intentionally not handled here: they require complete RLS first.
       await client.query(`GRANT CONNECT ON DATABASE ${sqlIdentifier(context.rows[0].database_name)} TO ${sqlIdentifier(roleName)}`);
       await client.query(`GRANT USAGE ON SCHEMA ${sqlIdentifier(schemaName)} TO ${sqlIdentifier(roleName)}`);
-      await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${sqlIdentifier(schemaName)} TO ${sqlIdentifier(roleName)}`);
-      await client.query(`GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA ${sqlIdentifier(schemaName)} TO ${sqlIdentifier(roleName)}`);
-      await client.query(
-        'SELECT format($1, $2, $3, $4) AS ddl',
-        ['ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I', context.rows[0].schema_owner, schemaName, roleName]
-      ).then(async result => { await client.query(result.rows[0].ddl); });
-      await client.query(
-        'SELECT format($1, $2, $3, $4) AS ddl',
-        ['ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I', context.rows[0].schema_owner, schemaName, roleName]
-      ).then(async result => { await client.query(result.rows[0].ddl); });
+      await grantTenantRuntimePrivileges(client, {
+        schemaName,
+        roleName,
+        storageTier: tenant.storage_tier,
+        schemaOwner: context.rows[0].schema_owner,
+      });
 
       const verified = await client.query(`
         SELECT r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolreplication, r.rolbypassrls,
@@ -385,6 +532,8 @@ module.exports = {
   resolveRuntimeSchemaName,
   buildRuntimeConnectionUrl,
   assertOperationalCompanyExists,
+  grantTenantRuntimePrivileges,
+  SHARED_RUNTIME_TABLES,
   hasUnsafeRuntimeRolePrivileges,
   provisionDedicatedSchemaRuntimeRole,
 };
