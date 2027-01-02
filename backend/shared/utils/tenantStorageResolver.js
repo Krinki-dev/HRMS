@@ -223,6 +223,16 @@ function resolveTenantStorageTarget(tenant, {
           error.code = 'TENANT_RUNTIME_ROLE_NAME_INVALID';
           throw error;
         }
+        // The role identity is deterministic from the immutable Central tenant UUID.
+        // Matching only the URL username to a mutable Central role-name field is
+        // insufficient: a misbound pair could otherwise route one tenant through
+        // another tenant's PostgreSQL login.
+        const expectedRuntimeRoleName = `hrms_rt_${deriveTenantSchemaName(tenant.id).slice('tenant_'.length)}`;
+        if (tenant.runtime_role_name !== expectedRuntimeRoleName) {
+          const error = new Error('Managed tenant runtime role does not belong to the immutable tenant identity.');
+          error.code = 'TENANT_RUNTIME_ROLE_TENANT_MISMATCH';
+          throw error;
+        }
         rawUrl = decryptConfiguredValue(tenant.runtime_db_url_enc, decryptValue);
         managedRuntimeCredential = true;
       }
