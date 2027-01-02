@@ -119,3 +119,32 @@ test('runtime privilege checks allow only the protected tenant identity helper o
   assert.equal(provisioner.hasUnsafeRuntimeRolePrivileges(safeRole), false);
   assert.equal(provisioner.hasUnsafeRuntimeRolePrivileges({ ...safeRole, external_routine_execute: true }), true);
 });
+
+
+test('shared runtime grants are limited to the complete inventoried Operational model set', async () => {
+  const { grantTenantRuntimePrivileges, SHARED_RUNTIME_TABLES } = require('../shared/utils/tenantRuntimeRoleProvisioner');
+  const calls = [];
+  const client = { query: async (sql, values) => {
+    calls.push({ sql, values });
+    if (/SELECT DISTINCT sequence\.relname/.test(sql)) {
+      return { rowCount: 1, rows: [{ sequence_name: 'employees_id_seq' }] };
+    }
+    return { rowCount: 0, rows: [] };
+  } };
+  const result = await grantTenantRuntimePrivileges(client, {
+    schemaName: 'public',
+    roleName: 'hrms_rt_123e4567e89b12d3a456426614174000',
+    storageTier: 'shared',
+    schemaOwner: 'migration_owner',
+  });
+  assert.equal(SHARED_RUNTIME_TABLES.length, 91);
+  assert.equal(result.tableCount, 91);
+  assert.equal(result.sequenceCount, 1);
+  assert.equal(result.defaultPrivileges, false);
+  assert.match(calls[0].sql, /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE/);
+  assert.match(calls[0].sql, /"public"\."companies"/);
+  assert.doesNotMatch(calls[0].sql, /ALL TABLES|hrms_operational_schema_migrations|hrms_operational_schema_baselines/);
+  assert.match(calls[1].sql, /pg_depend/);
+  assert.deepEqual(calls[1].values, ['public', SHARED_RUNTIME_TABLES]);
+  assert.match(calls[2].sql, /GRANT USAGE, SELECT, UPDATE ON SEQUENCE "public"\."employees_id_seq"/);
+});
