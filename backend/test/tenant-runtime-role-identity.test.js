@@ -50,7 +50,7 @@ test('runtime identity bind serializes by role and preserves an already-active m
   const client = { query: async (sql, values) => {
     calls.push({ sql, values });
     if (/SELECT tenant_id, company_id, is_active/.test(sql)) {
-      return { rowCount: 1, rows: [{ tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true }] };
+      return { rowCount: 1, rows: [{ tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true, binding_version: '812345' }] };
     }
     if (/INSERT INTO hrms_security/.test(sql)) {
       return { rowCount: 1, rows: [{ role_name: identity.roleName, tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true }] };
@@ -59,6 +59,7 @@ test('runtime identity bind serializes by role and preserves an already-active m
   } };
   const binding = await require('../shared/utils/tenantRuntimeIdentity').bindTenantRuntimeRole(client, identity);
   assert.equal(binding.shouldDeactivateOnFailure, false);
+  assert.equal(binding.bindingVersion, '812345');
   assert.equal(calls[0].sql, 'BEGIN');
   assert.match(calls[1].sql, /pg_advisory_xact_lock/);
   assert.match(calls[2].sql, /FOR UPDATE/);
@@ -68,10 +69,25 @@ test('runtime identity bind serializes by role and preserves an already-active m
 test('runtime identity deactivation is scoped to the exact role, tenant and company tuple', async () => {
   const calls = [];
   const client = { query: async (sql, values) => { calls.push({ sql, values }); return { rowCount: 1, rows: [{ role_name: identity.roleName }] }; } };
-  assert.equal(await deactivateTenantRuntimeRole(client, identity), true);
+  assert.equal(await deactivateTenantRuntimeRole(client, { ...identity, bindingVersion: '812345' }), true);
   assert.match(calls[0].sql, /SET is_active = FALSE/);
   assert.match(calls[0].sql, /WHERE role_name = \$1/);
   assert.match(calls[0].sql, /tenant_id = \$2::uuid/);
   assert.match(calls[0].sql, /company_id = \$3/);
-  assert.deepEqual(calls[0].values, [identity.roleName, identity.tenantId, identity.companyId]);
+  assert.match(calls[0].sql, /xmin::text = \\$4/);
+  assert.deepEqual(calls[0].values, [identity.roleName, identity.tenantId, identity.companyId, '812345']);
+});
+
+
+test('stale provisioning cleanup cannot deactivate a newer runtime identity binding', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => { calls.push({ sql, values }); return { rowCount: 0, rows: [] }; } };
+  assert.equal(await deactivateTenantRuntimeRole(client, { ...identity, bindingVersion: '812345' }), false);
+  assert.match(calls[0].sql, /xmin::text = \\$4/);
+  assert.deepEqual(calls[0].values, [identity.roleName, identity.tenantId, identity.companyId, '812345']);
+});
+
+test('runtime identity deactivation refuses to run without the exact binding version', async () => {
+  const client = { query: async () => { throw new Error('query must not run'); } };
+  await assert.rejects(deactivateTenantRuntimeRole(client, identity), { code: 'TENANT_RUNTIME_IDENTITY_BINDING_VERSION_REQUIRED' });
 });
