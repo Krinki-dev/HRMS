@@ -5819,5 +5819,19 @@
       "execution": "NOT_RUN_BY_USER_INSTRUCTION"
     },
     "scope_note": "Dedicated-schema runtime-role hardening only. This source check does not establish deployed ACL state, remove PUBLIC grants, implement shared-schema provisioning, enable RLS, or resolve the users.role privileged database guard."
+  },
+  "runtime_role_identity_cleanup_fencing": {
+    "batch": 258,
+    "status": "SOURCE_IMPLEMENTED__TESTS_AUTHORED_NOT_RUN",
+    "source": "backend/shared/utils/tenantRuntimeIdentity.js",
+    "correction": "Runtime identity bind returns the PostgreSQL mapping row xmin transaction-version token. Provisioning failure cleanup must supply that exact token; deactivation includes xmin::text equality in its UPDATE predicate. A stale worker therefore cannot deactivate a mapping row that a newer worker has rebound or updated.",
+    "rationale": "The Central provisioning lease may expire while an earlier worker is still active. A later worker can bind the same deterministic role and successfully persist credentials. Without a row-version fence, the earlier worker's delayed cleanup could deactivate the newer worker's active session mapping, causing a ready tenant's runtime identity to fail closed.",
+    "tests": {
+      "unit": "backend/test/tenant-runtime-role-identity.test.js: bind returns the row version; stale-version cleanup affects zero rows; missing version is rejected",
+      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: asserts bind-version propagation and xmin-fenced deactivation",
+      "execution": "NOT_RUN_BY_USER_INSTRUCTION"
+    },
+    "migration": "NO SCHEMA MIGRATION REQUIRED; uses PostgreSQL's existing xmin row-version system column.",
+    "scope_note": "This fences provisioning-failure cleanup only. It does not replace the Central lease token, prove deployed database behavior, implement shared-schema provisioning, enable RLS, or resolve the users.role database invariant."
   }
 }
