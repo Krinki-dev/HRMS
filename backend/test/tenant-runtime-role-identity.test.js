@@ -74,7 +74,7 @@ test('runtime identity deactivation is scoped to the exact role, tenant and comp
   assert.match(calls[0].sql, /WHERE role_name = \$1/);
   assert.match(calls[0].sql, /tenant_id = \$2::uuid/);
   assert.match(calls[0].sql, /company_id = \$3/);
-  assert.match(calls[0].sql, /xmin::text = \\$4/);
+  assert.ok(calls[0].sql.includes('xmin::text = $4'));
   assert.deepEqual(calls[0].values, [identity.roleName, identity.tenantId, identity.companyId, '812345']);
 });
 
@@ -83,7 +83,7 @@ test('stale provisioning cleanup cannot deactivate a newer runtime identity bind
   const calls = [];
   const client = { query: async (sql, values) => { calls.push({ sql, values }); return { rowCount: 0, rows: [] }; } };
   assert.equal(await deactivateTenantRuntimeRole(client, { ...identity, bindingVersion: '812345' }), false);
-  assert.match(calls[0].sql, /xmin::text = \\$4/);
+  assert.ok(calls[0].sql.includes('xmin::text = $4'));
   assert.deepEqual(calls[0].values, [identity.roleName, identity.tenantId, identity.companyId, '812345']);
 });
 
