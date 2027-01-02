@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 250,
+  "batch": 251,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -142,7 +142,8 @@
     "Batch 248 extends actor scoping to Shift Swap, Notification read receipts and Employee Onboarding draft creation. OTP tenant_id is explicitly classified as a Central tenant identity, not an Operational FK. Recruitment requisition organization references are confirmed to have active same-company service validation.",
     "Batch 248 completes the source-level classification of all 69 scalar identifier-like fields: 51 trace groups now cover all 69 candidate fields. Several are explicitly dormant, external-provider/Central IDs, actor audit labels, or same-company employee/user references. This is not PostgreSQL catalog proof; no RLS policy generation is authorized.",
     "Batch 248 deduplicated overlapping Batch 247/248 actor trace groups. The final source-trace ledger contains 51 groups and exactly 69 unique scalar candidate fields.",
-    "The 69 scalar identifier-like candidates are now each represented exactly once across 51 source-trace groups. This closes source classification only; it does not certify PostgreSQL FK catalog parity or authorize RLS policy generation."
+    "The 69 scalar identifier-like candidates are now each represented exactly once across 51 source-trace groups. This closes source classification only; it does not certify PostgreSQL FK catalog parity or authorize RLS policy generation.",
+    "Batch 251 rechecks the explicit 91-model policy design against the current Operational Prisma model set and records source-only dispositions for logical-parent, global-reference, retained-shared and global-role exception scopes. All nonstandard scopes remain fail-closed; no policy generation or runtime access is authorized by this source review."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5090,7 +5091,58 @@
       "RLS must be ENABLED and FORCED on every tenant-visible Operational table; table owners/platform maintenance access must be designed separately.",
       "Adversarial two-company PostgreSQL tests must prove SELECT/INSERT/UPDATE/DELETE denial, cross-company FK rejection, transaction/pool isolation and worker/export isolation."
     ],
-    "policy_generation_allowed": false
+    "policy_generation_allowed": false,
+    "batch_251_source_recheck": {
+      "status": "ALL_91_POLICY_DESIGNS_COVERED__NONSTANDARD_SCOPES_REMAIN_FAIL_CLOSED__SOURCE_ONLY",
+      "source_model_parity": "The policy design contains exactly one entry for each of the 91 current Operational Prisma models; no missing or duplicate model names were found by static source comparison.",
+      "scope_counts": {
+        "tenant_root": 1,
+        "direct_company_scoped": 52,
+        "direct_company_scoped_with_global_reference_exception": 1,
+        "inherited_company_scoped": 30,
+        "logical_parent_scoped": 2,
+        "global_reference_candidate": 3,
+        "retained_shared": 2
+      },
+      "logical_parent_review": {
+        "temp_auth_tokens": {
+          "parent": "users",
+          "child_field": "user_id",
+          "source_disposition": "Dormant/legacy; no active Operational auth consumer evidenced in the current model manifest. Active reset/blacklist/OTP flows use other models.",
+          "policy": "Deny tenant runtime access until user FK/catalog integrity and any retained token lifecycle are proven."
+        },
+        "compoff_records": {
+          "parent": "employees",
+          "child_field": "employee_id",
+          "source_disposition": "No mounted Comp-Off route/service evidenced in the current model manifest; current overtime comp-off accrual updates company-owned leave_balances instead.",
+          "policy": "Deny tenant runtime access until employee FK/catalog integrity and dormant-row retention/lifecycle are proven."
+        },
+        "common_gate": "Neither model has a Prisma relation or verified deployed PostgreSQL FK. Do not add a speculative FK, company_id column, or executable RLS policy."
+      },
+      "global_reference_review": {
+        "pt_slabs": {
+          "source": "Compliance service exposes a read-only lookup through the GET /pt/slabs route; the service reads by state/order and contains no mutation in the inspected lookup path.",
+          "policy": "Keep SELECT denied to tenant runtime until the owner/domain confirms shared statutory reference semantics; deny all tenant writes."
+        },
+        "lwf_rules": {
+          "source": "Compliance service exposes a read-only lookup through the GET /lwf/rules route; the service reads by state/order and contains no mutation in the inspected lookup path.",
+          "policy": "Keep SELECT denied to tenant runtime until the owner/domain confirms shared statutory reference semantics; deny all tenant writes."
+        },
+        "portal_urls": {
+          "source": "No active backend module consumer is recorded in the current tenant model manifest; automation-flow references are blueprint-only in the inspected evidence.",
+          "policy": "Deny tenant runtime SELECT and writes until a concrete consumer and ownership/mutation boundary are established."
+        }
+      },
+      "retained_shared_review": {
+        "sync_conflict_logs": "No active backend consumer recorded; polymorphic table_name/record_id has no tenant/company key. Retain outside tenant runtime; deny tenant SELECT and writes.",
+        "system_logs": "No active Operational model consumer recorded; no structured tenant/company key. Retain outside tenant runtime; deny tenant SELECT and writes."
+      },
+      "role_exception": "roles remains company-scoped with a read-only global system-role candidate. users.role_id still has only the scalar role-id FK; the database invariant preventing cross-company assignment while preserving global system roles is unresolved.",
+      "verification_boundary": "Source/model-manifest and route/service evidence only. No deployed PostgreSQL catalog, FK validation, privilege, role, RLS, runtime worker or adversarial database proof is claimed.",
+      "rls_status": "NOT_ENABLED",
+      "policy_generation_allowed": false,
+      "tests": "Static regression assertions authored in Batch 251; not executed under the user's no-test/build/CI instruction."
+    }
   },
   "runtime_role_lifecycle_review": {
     "status": "SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED",
