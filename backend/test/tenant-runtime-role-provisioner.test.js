@@ -6,6 +6,7 @@ const {
   deriveRuntimeRoleName,
   buildRuntimeConnectionUrl,
   assertOperationalCompanyExists,
+  hasUnsafeRuntimeRolePrivileges,
 } = require('../shared/utils/tenantRuntimeRoleProvisioner');
 
 test('runtime role names are deterministic, tenant-scoped and identifier-safe', () => {
@@ -54,4 +55,32 @@ test('runtime identity provisioning fails closed when the company is absent from
     assertOperationalCompanyExists(client, 'tenant_123e4567e89b12d3a456426614174000', '223e4567-e89b-42d3-a456-426614174000'),
     { code: 'TENANT_RUNTIME_ROLE_COMPANY_NOT_FOUND' }
   );
+});
+
+test('runtime role privilege contract rejects every escalation and accepts only a least-privilege login', () => {
+  const safeRole = {
+    rolsuper: false,
+    rolcreatedb: false,
+    rolcreaterole: false,
+    rolreplication: false,
+    rolbypassrls: false,
+    rolinherit: false,
+    rolcanlogin: true,
+    has_memberships: false,
+    owns_objects: false,
+    target_schema_create: false,
+    public_schema_create: false,
+    database_create: false,
+    has_external_object_access: false,
+  };
+  assert.equal(hasUnsafeRuntimeRolePrivileges(safeRole), false);
+  assert.equal(hasUnsafeRuntimeRolePrivileges(null), true);
+  for (const flag of [
+    'rolsuper', 'rolcreatedb', 'rolcreaterole', 'rolreplication', 'rolbypassrls',
+    'rolinherit', 'has_memberships', 'owns_objects', 'target_schema_create',
+    'public_schema_create', 'database_create', 'has_external_object_access',
+  ]) {
+    assert.equal(hasUnsafeRuntimeRolePrivileges({ ...safeRole, [flag]: true }), true, flag);
+  }
+  assert.equal(hasUnsafeRuntimeRolePrivileges({ ...safeRole, rolcanlogin: false }), true);
 });
