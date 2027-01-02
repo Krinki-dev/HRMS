@@ -5864,5 +5864,35 @@
       "The protected mapping lifecycle is not evidence that Operational RLS is enabled.",
       "Shared-schema runtime role provisioning remains blocked until complete RLS coverage is proven."
     ]
+  },
+  "runtime_role_identity_sql_object_contract_batch_260": {
+    "batch": 260,
+    "status": "SOURCE_SQL_CONTRACT_REVIEWED__REGRESSION_ASSERTIONS_AUTHORED_NOT_RUN",
+    "migration": "backend/db-migrations/operational/20270101120000_protected_runtime_role_identity.sql",
+    "manifest": "backend/db-migrations/operational/manifest.json",
+    "reviewed_contract": [
+      "Mapping role_name is the primary key and is constrained to deterministic hrms_rt_ plus 32 lowercase hexadecimal convention.",
+      "One runtime role maps to one tenant through tenant_id UNIQUE; company_id is required and length-bounded.",
+      "The partial company lookup index covers active mappings only.",
+      "The SECURITY DEFINER SQL helper is STABLE, uses fixed pg_catalog/hrms_security search_path, and resolves only the active mapping whose role_name equals session_user.",
+      "The function does not consume a caller-controlled tenant GUC or dynamic SQL.",
+      "PUBLIC receives schema USAGE and function EXECUTE for intended RLS predicate invocation, but no mapping table privileges.",
+      "The identity migration is registered before the company-organization integrity migration."
+    ],
+    "deployment_dependencies": [
+      "The migration executor becomes the initial owner of the mapping table and SECURITY DEFINER function unless ownership is changed by a separately authorized deployment design; verify actual function owner and ensure tenant runtime roles are not owners, members, or able to replace the function.",
+      "Actual ACLs, default privileges, role memberships, function owner, and SECURITY DEFINER behavior must be verified in a disposable PostgreSQL integration environment before enabling Operational RLS."
+    ],
+    "regression_coverage": [
+      "DDL primary/unique keys, role/company checks, active partial index and intentional absence of fixed-schema company FK.",
+      "Function language, STABLE and SECURITY DEFINER attributes, fixed search_path, session_user identity and active-row predicate.",
+      "No caller-controlled current_setting or dynamic SQL.",
+      "PUBLIC table revokes and intentional schema/function grants.",
+      "Migration manifest ordering and explicit owner-verification dependency."
+    ],
+    "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
+    "live_catalog_verified": false,
+    "rls_status": "NOT_ENABLED",
+    "scope_note": "Source-level SQL object contract review only; deployed migration owner, ACLs, role memberships, catalog state and RLS behavior are not certified."
   }
 }
