@@ -184,15 +184,8 @@ async function grantTenantRuntimePrivileges(client, { schemaName, roleName, stor
     // tables. They never receive grants on migration ledgers or SQL-only objects.
     const tables = SHARED_RUNTIME_TABLES.map(sqlIdentifier).join(', ');
     await client.query(
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${tables} IN SCHEMA ${quotedSchema} TO ${role}`
-    ).catch(async (error) => {
-      // PostgreSQL's GRANT ON TABLE syntax has no "IN SCHEMA" suffix; retry with
-      // fully-qualified identifiers while preserving the original error if it fails.
-      if (!/syntax error|IN SCHEMA/i.test(error.message || '')) throw error;
-      await client.query(
-        `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${SHARED_RUNTIME_TABLES.map((name) => quotedSchema + '.' + sqlIdentifier(name)).join(', ')} TO ${role}`
-      );
-    });
+      `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${SHARED_RUNTIME_TABLES.map((name) => quotedSchema + '.' + sqlIdentifier(name)).join(', ')} TO ${role}`
+    );
     const sequences = await client.query(`
       SELECT DISTINCT sequence.relname AS sequence_name
       FROM pg_class AS sequence
