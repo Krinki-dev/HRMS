@@ -71,6 +71,7 @@ test('runtime role privilege contract rejects every escalation and accepts only 
     target_schema_create: false,
     public_schema_create: false,
     database_create: false,
+    external_schema_create: false,
     has_external_object_access: false,
   };
   assert.equal(hasUnsafeRuntimeRolePrivileges(safeRole), false);
@@ -78,7 +79,7 @@ test('runtime role privilege contract rejects every escalation and accepts only 
   for (const flag of [
     'rolsuper', 'rolcreatedb', 'rolcreaterole', 'rolreplication', 'rolbypassrls',
     'rolinherit', 'has_memberships', 'owns_objects', 'target_schema_create',
-    'public_schema_create', 'database_create', 'has_external_object_access',
+    'public_schema_create', 'database_create', 'external_schema_create', 'has_external_object_access',
   ]) {
     assert.equal(hasUnsafeRuntimeRolePrivileges({ ...safeRole, [flag]: true }), true, flag);
   }
