@@ -159,9 +159,9 @@ test('global role exception remains an explicit review item rather than an unsaf
 test('Batch 247 scalar source traces preserve unresolved candidates and non-relational identifier classes', () => {
   const trace = inventory.scalar_reference_trace_batch_247;
   assert.equal(trace.policy_generation_allowed, false);
-  assert.equal(trace.status, 'PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED');
-  assert.equal(trace.traced_group_count, 38);
-  assert.equal(trace.traced.length, 38);
+  assert.equal(trace.status, 'ALL_69_SCALAR_CANDIDATES_CLASSIFIED__SOURCE_ONLY__POSTGRES_CATALOG_UNVERIFIED');
+  assert.equal(trace.traced_group_count, 51);
+  assert.equal(trace.traced.length, 51);
   const fields = trace.traced.flatMap((item) => item.fields);
   for (const field of [
     'departments.head_id',
@@ -322,8 +322,10 @@ test('Batch 248 source-trace records cover Central OTP identity and newly guarde
     'job_requisitions.designation_id',
     'job_requisitions.branch_id',
   ]) assert.ok(fields.includes(field), field + ' must have an explicit ownership disposition');
-  assert.equal(inventory.scalar_reference_trace_batch_247.traced_group_count, 38);
-  assert.equal(inventory.scalar_reference_trace_batch_248.added_groups, 16);
+  assert.equal(inventory.scalar_reference_trace_batch_247.traced_group_count, 51);
+  assert.equal(inventory.scalar_reference_trace_batch_247.traced_field_count, 69);
+  assert.equal(new Set(fields).size, 69);
+  assert.equal(inventory.scalar_reference_trace_batch_248.added_groups, 29);
   assert.match(trace.find((item) => item.fields.includes('otp_store.tenant_id')).evidence, /Central tenant UUID/);
 });
 
