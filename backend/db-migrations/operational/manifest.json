@@ -116,6 +116,10 @@
     {
       "name": "20270101130000_company_organization_reference_integrity.sql",
       "file": "20270101130000_company_organization_reference_integrity.sql"
+    },
+    {
+      "name": "20270101140000_operational_tenant_rls_policies.sql",
+      "file": "20270101140000_operational_tenant_rls_policies.sql"
     }
   ]
 }
