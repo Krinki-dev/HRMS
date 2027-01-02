@@ -91,3 +91,67 @@ test('runtime identity deactivation refuses to run without the exact binding ver
   const client = { query: async () => { throw new Error('query must not run'); } };
   await assert.rejects(deactivateTenantRuntimeRole(client, identity), { code: 'TENANT_RUNTIME_IDENTITY_BINDING_VERSION_REQUIRED' });
 });
+
+
+test('runtime identity bind activates a new mapping and returns its exact row version', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => {
+    calls.push({ sql, values });
+    if (/SELECT tenant_id, company_id, is_active/.test(sql)) return { rowCount: 0, rows: [] };
+    if (/INSERT INTO hrms_security/.test(sql)) {
+      return { rowCount: 1, rows: [{ role_name: identity.roleName, tenant_id: identity.tenantId, company_id: identity.companyId, is_active: true, binding_version: '912345' }] };
+    }
+    return { rowCount: 0, rows: [] };
+  } };
+  const binding = await require('../shared/utils/tenantRuntimeIdentity').bindTenantRuntimeRole(client, identity);
+  assert.equal(binding.shouldDeactivateOnFailure, true);
+  assert.equal(binding.bindingVersion, '912345');
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.match(calls[1].sql, /pg_advisory_xact_lock/);
+  assert.match(calls[2].sql, /FOR UPDATE/);
+  assert.match(calls[3].sql, /ON CONFLICT \(role_name\) DO UPDATE/);
+  assert.equal(calls.at(-1).sql, 'COMMIT');
+});
+
+test('runtime identity bind rejects a role already bound to another tenant and rolls back', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => {
+    calls.push({ sql, values });
+    if (/SELECT tenant_id, company_id, is_active/.test(sql)) {
+      return { rowCount: 1, rows: [{ tenant_id: '323e4567-e89b-42d3-a456-426614174000', company_id: identity.companyId, is_active: false }] };
+    }
+    return { rowCount: 0, rows: [] };
+  } };
+  await assert.rejects(
+    require('../shared/utils/tenantRuntimeIdentity').bindTenantRuntimeRole(client, identity),
+    { code: 'TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT' }
+  );
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.match(calls[1].sql, /pg_advisory_xact_lock/);
+  assert.match(calls[2].sql, /FOR UPDATE/);
+  assert.equal(calls.at(-1).sql, 'ROLLBACK');
+  assert.equal(calls.some((call) => /INSERT INTO hrms_security/.test(call.sql)), false);
+});
+
+test('runtime identity bind rolls back when the mapping write fails', async () => {
+  const calls = [];
+  const client = { query: async (sql, values) => {
+    calls.push({ sql, values });
+    if (/SELECT tenant_id, company_id, is_active/.test(sql)) return { rowCount: 0, rows: [] };
+    if (/INSERT INTO hrms_security/.test(sql)) throw Object.assign(new Error('simulated mapping write failure'), { code: 'XX000' });
+    return { rowCount: 0, rows: [] };
+  } };
+  await assert.rejects(
+    require('../shared/utils/tenantRuntimeIdentity').bindTenantRuntimeRole(client, identity),
+    { code: 'XX000' }
+  );
+  assert.equal(calls[0].sql, 'BEGIN');
+  assert.equal(calls.at(-1).sql, 'ROLLBACK');
+});
+
+test('runtime identity bind rejects missing provisioning clients before opening a transaction', async () => {
+  await assert.rejects(
+    require('../shared/utils/tenantRuntimeIdentity').bindTenantRuntimeRole(null, identity),
+    { code: 'TENANT_RUNTIME_IDENTITY_PROVISIONER_REQUIRED' }
+  );
+});
