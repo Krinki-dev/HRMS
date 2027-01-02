@@ -53,6 +53,15 @@ async function getActiveEmployee(tx, companyId, employeeId) {
   return employee;
 }
 
+async function validateCompanyActor(tx, companyId, userId) {
+  if (!userId) return;
+  const actor = await tx.users.findFirst({
+    where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!actor) throw new Error('NOT_FOUND');
+}
+
 async function validateReference(tx, model, id, companyId, label) {
   if (!id) return;
   const row = await tx[model].findFirst({
@@ -65,6 +74,7 @@ async function validateReference(tx, model, id, companyId, label) {
 const lifecycleService = {
   async confirmProbation(db, companyId, employeeId, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       const employee = await getActiveEmployee(tx, companyId, employeeId);
       if (employee.status !== 'probation') throw new Error('EMPLOYEE_NOT_ON_PROBATION');
       const confirmedAt = actor.confirmationDate ? validDate(actor.confirmationDate, 'confirmation_date') : new Date();
@@ -90,6 +100,7 @@ const lifecycleService = {
 
   async transferEmployee(db, companyId, employeeId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       const employee = await getActiveEmployee(tx, companyId, employeeId);
       if (!['active', 'probation'].includes(employee.status)) throw new Error('EMPLOYEE_NOT_ELIGIBLE_FOR_TRANSFER');
       const type = String(input.type || '').toLowerCase();
@@ -267,6 +278,7 @@ const lifecycleService = {
 
   async initiateExit(db, companyId, employeeId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       const employee = await getActiveEmployee(tx, companyId, employeeId);
       if (!['active', 'probation', 'notice'].includes(employee.status)) throw new Error('EMPLOYEE_NOT_ELIGIBLE_FOR_EXIT');
       const separationType = String(input.separationType || '').toLowerCase();
@@ -315,6 +327,7 @@ const lifecycleService = {
 
   async recordFnFSettlement(db, companyId, employeeId, exitId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       await getActiveEmployee(tx, companyId, employeeId);
       const exit = await tx.employee_exits.findFirst({
         where: { id: exitId, employee_id: employeeId, status: { not: 'completed' } },
@@ -380,6 +393,7 @@ const lifecycleService = {
 
   async updateExitChecklistItem(db, companyId, employeeId, exitId, itemId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       await getActiveEmployee(tx, companyId, employeeId);
       const exit = await tx.employee_exits.findFirst({
         where: { id: exitId, employee_id: employeeId, status: { not: 'completed' } },
