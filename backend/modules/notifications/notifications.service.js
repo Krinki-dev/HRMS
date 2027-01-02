@@ -1,5 +1,14 @@
 'use strict';
 
+async function assertActiveCompanyUser(db, companyId, userId) {
+  if (!companyId || !userId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  const user = await db.users.findFirst({
+    where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!user) throw new Error('NOT_FOUND');
+}
+
 const clients = new Map();
 const socketIdentity = new WeakMap();
 
@@ -191,6 +200,7 @@ const unreadCount = async (db, companyId, userId) => {
 
 const markRead = async (db, notificationId, userId, companyId) => {
   if (!companyId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  await assertActiveCompanyUser(db, companyId, userId);
   const announcement = await db.announcements.findFirst({
     where: { id: notificationId, company_id: companyId, notify_inapp: true, deleted_at: null },
     select: { id: true, audience_type: true, audience_ids: true },
@@ -223,6 +233,7 @@ const markRead = async (db, notificationId, userId, companyId) => {
 
 const markAllRead = async (db, companyId, userId) => {
   if (!companyId || !userId) throw new Error('COMPANY_CONTEXT_REQUIRED');
+  await assertActiveCompanyUser(db, companyId, userId);
   const unread = await db.$queryRaw`
     SELECT a.id
     FROM announcements a
