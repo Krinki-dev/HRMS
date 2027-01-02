@@ -3,6 +3,15 @@
 const { validateExpenseReceiptObjectKey } = require('./expenseReceiptValidation');
 const { resolveEmployeeDataScope } = require('../../shared/utils/employeeDataScope');
 
+async function assertActiveCompanyApprover(tx, companyId, approverId) {
+  if (!approverId) throw new Error('NOT_FOUND');
+  const approver = await tx.users.findFirst({
+    where: { id: approverId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!approver) throw new Error('NOT_FOUND');
+}
+
 async function findCompanyExpenseClaim(db, claimId, companyId) {
   // Resolve and verify the direct company/employee ownership pair before loading
   // the claim and its potentially sensitive items.
@@ -124,6 +133,7 @@ const expensesService = {
 
   approveClaim: async (db, companyId, claimId, approverId, { approveItems, notes } = {}) => {
     return db.$transaction(async (tx) => {
+      await assertActiveCompanyApprover(tx, companyId, approverId);
       const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
       if (!ownership) throw new Error('NOT_FOUND');
       const claim = await tx.expense_claims.findFirst({
@@ -207,6 +217,7 @@ const expensesService = {
 
   rejectClaim: async (db, companyId, claimId, approverId, { reason } = {}) => {
     return db.$transaction(async (tx) => {
+      await assertActiveCompanyApprover(tx, companyId, approverId);
       const ownership = await findCompanyExpenseClaim(tx, claimId, companyId);
       if (!ownership) throw new Error('NOT_FOUND');
       const claim = await tx.expense_claims.findFirst({
