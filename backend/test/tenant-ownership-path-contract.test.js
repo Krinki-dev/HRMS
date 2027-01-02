@@ -444,6 +444,12 @@ test('Batch 252 documents the database invariant required for company and global
   assert.equal(inventory.rls_status, 'NOT_ENABLED');
 });
 
+test('managed runtime routing binds the recorded role to the immutable tenant UUID', () => {
+  const resolver = fs.readFileSync(path.join(root, 'shared/utils/tenantStorageResolver.js'), 'utf8');
+  assert.match(resolver, /hrms_rt_\\$\\{deriveTenantSchemaName\\(tenant\\.id\\)\\.slice\\('tenant_'\\.length\\)\\}/);
+  assert.match(resolver, /TENANT_RUNTIME_ROLE_TENANT_MISMATCH/);
+});
+
 test('dedicated runtime roles cannot retain public or database schema-creation privileges', () => {
   const provisioner = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeRoleProvisioner.js'), 'utf8');
   assert.match(provisioner, /has_schema_privilege\(r\.rolname, 'public', 'CREATE'\) AS public_schema_create/);
