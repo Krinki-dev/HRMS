@@ -480,3 +480,18 @@ test('runtime identity cleanup is fenced to the exact mapping row version return
   assert.match(provisioner, /identityBindingVersion = binding.bindingVersion/);
   assert.match(provisioner, /bindingVersion: identityBindingVersion/);
 });
+
+
+test('GAP-0002 runtime identity bind lifecycle has transaction, serialization, conflict and rollback contracts', () => {
+  const identity = fs.readFileSync(path.join(root, 'shared/utils/tenantRuntimeIdentity.js'), 'utf8');
+  assert.match(identity, /await client\.query\('BEGIN'\)/);
+  assert.match(identity, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)/);
+  assert.match(identity, /SELECT tenant_id, company_id, is_active[\s\S]*?FOR UPDATE/);
+  assert.match(identity, /TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT/);
+  assert.match(identity, /RETURNING[\s\S]*?xmin::text AS binding_version/);
+  assert.match(identity, /await client\.query\('COMMIT'\)/);
+  assert.match(identity, /await client\.query\('ROLLBACK'\)/);
+  assert.match(identity, /bindingVersion: result\.rows\[0\]\.binding_version/);
+  assert.match(identity, /xmin::text = \$4/);
+  assert.match(identity, /TENANT_RUNTIME_IDENTITY_BINDING_VERSION_REQUIRED/);
+});
