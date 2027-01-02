@@ -601,4 +601,50 @@ ALTER TABLE "system_logs" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS hrms_tenant_isolation ON "system_logs";
 CREATE POLICY hrms_tenant_isolation ON "system_logs" FOR ALL USING (FALSE) WITH CHECK (FALSE);
 
+DO $postflight$
+DECLARE
+  target_schema TEXT := current_schema();
+  incomplete_tables TEXT[] := ARRAY[]::TEXT[];
+  runtime_guard_count INTEGER := 0;
+  function_is_definer BOOLEAN := FALSE;
+  function_owner TEXT;
+BEGIN
+  SELECT array_agg(expected.table_name ORDER BY expected.table_name)
+    INTO incomplete_tables
+  FROM unnest(ARRAY['companies', 'branches', 'departments', 'designations', 'employees', 'employee_photo_consents', 'employee_leave_locks', 'users', 'roles', 'otp_store', 'shifts', 'employee_shifts', 'holidays', 'regularization_requests', 'leave_types', 'leave_balances', 'leave_applications', 'leave_encashments', 'salary_structures', 'employee_salaries', 'payroll_runs', 'payslips', 'payroll_publication_deliveries', 'payroll_bonuses', 'fnf_settlements', 'tds_declarations', 'compliance_filings', 'compliance_files', 'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites', 'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings', 'assets', 'expense_claims', 'expense_policies', 'automation_tasks', 'automation_credentials', 'automation_schedules', 'notification_config', 'accounting_integrations', 'backup_config', 'tenant_db_config', 'tenant_branding', 'audit_logs', 'temp_exports', 'announcements', 'surveys', 'employee_onboarding_draft', 'shift_swap_requests', 'employee_shift_overrides', 'employee_documents', 'employee_bank_accounts', 'password_resets', 'token_blacklist', 'attendance', 'employee_transfers', 'employee_exits', 'exit_checklist_items', 'candidate_stage_history', 'interviews', 'interview_feedback', 'offers', 'performance_goals', 'appraisals', 'training_nominations', 'training_attendance', 'training_feedback', 'training_certificates', 'asset_allocations', 'expense_items', 'automation_logs', 'automation_screenshots', 'announcement_reads', 'survey_questions', 'survey_responses', 'employee_addresses', 'employee_education', 'employee_family', 'employee_prev_employment', 'leave_policy_versions', 'temp_auth_tokens', 'compoff_records', 'pt_slabs', 'lwf_rules', 'portal_urls', 'sync_conflict_logs', 'system_logs']) AS expected(table_name)
+  LEFT JOIN pg_class AS table_catalog
+    ON table_catalog.oid = to_regclass(format('%I.%I', target_schema, expected.table_name))
+  WHERE table_catalog.oid IS NULL
+     OR table_catalog.relrowsecurity IS NOT TRUE
+     OR table_catalog.relforcerowsecurity IS NOT TRUE
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_policy AS policy_catalog
+       WHERE policy_catalog.polrelid = table_catalog.oid
+     );
+  IF cardinality(incomplete_tables) > 0 THEN
+    RAISE EXCEPTION 'GAP-0002 RLS postflight incomplete tables: %', array_to_string(incomplete_tables, ', ');
+  END IF;
+
+  SELECT COUNT(*) INTO runtime_guard_count
+  FROM pg_trigger AS trigger_catalog
+  JOIN pg_class AS table_catalog ON table_catalog.oid = trigger_catalog.tgrelid
+  JOIN pg_namespace AS namespace_catalog ON namespace_catalog.oid = table_catalog.relnamespace
+  WHERE namespace_catalog.nspname = target_schema
+    AND NOT trigger_catalog.tgisinternal
+    AND trigger_catalog.tgname IN ('users_runtime_role_scope_guard', 'roles_runtime_user_scope_guard');
+  IF runtime_guard_count <> 2 THEN
+    RAISE EXCEPTION 'GAP-0002 users.role database guard triggers are incomplete';
+  END IF;
+
+  SELECT procedure.prosecdef, pg_get_userbyid(procedure.proowner)
+    INTO function_is_definer, function_owner
+  FROM pg_proc AS procedure
+  WHERE procedure.oid = to_regprocedure('hrms_security.current_runtime_company_id()');
+  IF function_is_definer IS NOT TRUE OR function_owner LIKE 'hrms_rt_%' THEN
+    RAISE EXCEPTION 'GAP-0002 protected runtime identity function owner/security contract is invalid';
+  END IF;
+END
+$postflight$;
+
+
 COMMIT;
