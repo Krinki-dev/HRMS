@@ -182,7 +182,6 @@ async function grantTenantRuntimePrivileges(client, { schemaName, roleName, stor
   if (storageTier === 'shared') {
     // Shared-schema roles receive privileges only on the inventoried Operational
     // tables. They never receive grants on migration ledgers or SQL-only objects.
-    const tables = SHARED_RUNTIME_TABLES.map(sqlIdentifier).join(', ');
     await client.query(
       `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${SHARED_RUNTIME_TABLES.map((name) => quotedSchema + '.' + sqlIdentifier(name)).join(', ')} TO ${role}`
     );
