@@ -46,7 +46,8 @@ function hasUnsafeRuntimeRolePrivileges(role) {
     role.rolsuper || role.rolcreatedb || role.rolcreaterole || role.rolreplication ||
     role.rolbypassrls || role.rolinherit || !role.rolcanlogin ||
     role.has_memberships || role.owns_objects || role.target_schema_create ||
-    role.public_schema_create || role.database_create || role.has_external_object_access
+    role.public_schema_create || role.database_create || role.external_schema_create ||
+    role.has_external_object_access
   );
 }
 
@@ -151,6 +152,12 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                has_schema_privilege(r.rolname, 'public', 'CREATE') AS public_schema_create,
                has_database_privilege(r.rolname, current_database(), 'CREATE') AS database_create,
                EXISTS (
+                 SELECT 1 FROM pg_namespace ns
+                 WHERE ns.nspname <> $2
+                   AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND has_schema_privilege(r.rolname, ns.oid, 'CREATE')
+               ) AS external_schema_create,
+               EXISTS (
                  SELECT 1 FROM pg_class c
                  JOIN pg_namespace n ON n.oid = c.relnamespace
                  WHERE n.nspname <> $2
@@ -225,6 +232,12 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                has_schema_privilege(r.rolname, $2, 'CREATE') AS schema_create,
                has_schema_privilege(r.rolname, 'public', 'CREATE') AS public_schema_create,
                has_database_privilege(r.rolname, current_database(), 'CREATE') AS database_create,
+               EXISTS (
+                 SELECT 1 FROM pg_namespace ns
+                 WHERE ns.nspname <> $2
+                   AND ns.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND has_schema_privilege(r.rolname, ns.oid, 'CREATE')
+               ) AS external_schema_create,
                EXISTS (
                  SELECT 1 FROM pg_class c
                  JOIN pg_namespace n ON n.oid = c.relnamespace
