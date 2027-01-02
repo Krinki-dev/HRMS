@@ -97,6 +97,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
   const tenant = claimed[0];
   let pool;
   let identityBound = false;
+  let identityBindingVersion = null;
   try {
     const schemaName = assertSchemaName(tenant.schema_name);
     const roleName = deriveRuntimeRoleName(tenant.id);
@@ -291,6 +292,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
         roleName,
       });
       identityBound = binding.shouldDeactivateOnFailure === true;
+      identityBindingVersion = binding.bindingVersion || null;
     } finally {
       client.release();
     }
@@ -330,6 +332,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
           tenantId: tenant.id,
           companyId: tenant.operational_company_id,
           roleName: deriveRuntimeRoleName(tenant.id),
+          bindingVersion: identityBindingVersion,
         });
       } catch (cleanupError) {
         error.runtimeRoleCleanupCode = /^[A-Z0-9_]{1,80}$/.test(cleanupError.code || '')
