@@ -150,7 +150,8 @@
     "Batch 255 enforces the deterministic tenant-to-runtime-role binding in the managed-cloud routing resolver. The expected PostgreSQL role is derived from the immutable Central tenant UUID, so a mismatched Central role-name/credential pair fails closed even when the URL username matches the recorded role field. Regression tests are authored only and were not run.",
     "Batch 255 also corrects production tenant middleware to pass req/res into the tenant DB resolver. This activates the existing per-request pool lease accounting in production, preventing active Prisma clients from being selected as idle eviction candidates when the bounded pool reaches capacity. Source contract authored only, not executed.",
     "Batch 261 authors and registers an Operational RLS migration covering all 91 Prisma models: 1 tenant root, 52 direct company-scoped, 1 global-role exception, 30 inherited, 2 logical-parent and 5 default-deny global/platform-only tables. Every table receives ENABLE and FORCE RLS; inherited predicates require all recorded parent paths; global system roles are read-only; unclassified/global/platform-only tables are denied. This is source-authored only: no migration, database, catalog query, test, CI or production action was executed. `rls_status` remains NOT_ENABLED and policy_generation_allowed remains false pending disposable PostgreSQL catalog/ACL proof, users.role database guard, shared-schema runtime role lifecycle and adversarial two-company verification.",
-    "Batch 261 RLS policy SQL is deliberately held out of the Operational release manifest. Enabling FORCE RLS in the shared schema before each shared tenant has a distinct mapped PostgreSQL login would make the current generic shared runtime login resolve no company and deny all tenant data. The migration and source-contract tests are authored, but registration/activation is gated on the complete shared runtime-role provisioning, encrypted Central credential persistence, request routing and cleanup lifecycle. No release can apply this RLS migration yet."
+    "Batch 261 RLS policy SQL is deliberately held out of the Operational release manifest. Enabling FORCE RLS in the shared schema before each shared tenant has a distinct mapped PostgreSQL login would make the current generic shared runtime login resolve no company and deny all tenant data. The migration and source-contract tests are authored, but registration/activation is gated on the complete shared runtime-role provisioning, encrypted Central credential persistence, request routing and cleanup lifecycle. No release can apply this RLS migration yet.",
+    "Batch 262 adds source support for tenant-specific runtime login roles in both shared/public and dedicated-schema allocations. Shared roles are granted DML only on the 91 inventoried Operational tables and their owned sequences; no default privileges or migration ledger grants are given. The provisioner permits the single protected hrms_security.current_runtime_company_id() routine while continuing to reject other external routine execution. The RLS migration now adds a preflight and SECURITY INVOKER advisory-lock trigger guard for users.role company consistency, preserving global system-role assignment. These source changes are not executed or certified; RLS remains unregistered and NOT_ENABLED."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5200,12 +5201,12 @@
     }
   },
   "runtime_role_lifecycle_review": {
-    "status": "SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED",
+    "status": "SHARED_SCHEMA_ROLE_SOURCE_PATH_AUTHORED__ROLLOUT_AND_CATALOG_PROOF_PENDING",
     "source_contract": {
       "resolver_path": "backend/shared/utils/tenantStorageResolver.js",
       "resolver_rule": "Managed cloud routing requires runtime_role_status=ready and a matching runtime credential before routing; the check is applied in the cloud db_mode branch for shared and dedicated-schema storage.",
       "provisioner_path": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
-      "provisioner_rule": "The inspected provisioning claim accepts only db_mode=cloud and storage_tier=dedicated_schema; it provisions a schema-limited role and grants all tables in that dedicated schema."
+      "provisioner_rule": "The source provisioner now claims both shared and dedicated_schema cloud tenants. Shared tenants are pinned to public and dedicated tenants to the immutable tenant_<UUID> schema. The same immutable tenant/company session_user mapping is bound before Central credential activation. Shared grants are restricted to the exact 91 inventoried Operational Prisma tables and their owned sequences; no shared-schema default privileges or migration-ledger grants are created. Dedicated-schema roles retain schema-local grant-all/default-privilege behavior."
     },
     "implication": "The inspected provisioner does not provision a shared-schema Free/Trial runtime role. Shared-schema runtime access must remain blocked until a distinct least-privilege role path and complete Operational RLS are implemented and verified. Do not reuse the dedicated-schema grant-all provisioner for public/shared schema.",
     "required_completion": [
@@ -5247,6 +5248,23 @@
       "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
       "rls_status": "NOT_ENABLED",
       "policy_generation_allowed": false
+    },
+    "shared_schema_source": {
+      "status": "SOURCE_AUTHORED__NOT_EXECUTED",
+      "provisioner": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
+      "runtime_role_name": "Deterministic hrms_rt_<tenant UUID hex>",
+      "schema_binding": "shared => public; dedicated_schema => immutable tenant_<UUID>",
+      "central_credential": "Existing encrypted runtime_db_url_enc and runtime_role_status lifecycle; resolver already refuses generic privileged fallback.",
+      "protected_identity": "hrms_security.tenant_runtime_role_map binds session_user to one tenant UUID and one Operational company UUID.",
+      "shared_privilege_scope": "Explicit DML grants on the 91 inventoried Operational model tables only; owned sequences discovered through pg_depend; no shared default privileges and no migration ledger grants.",
+      "approved_external_routine": "Only hrms_security.current_runtime_company_id() is exempted from the external-routine privilege denial check.",
+      "remaining": [
+        "No worker/scheduler invocation path was found for the provisioner; automated rollout/queue orchestration is not implemented.",
+        "No shared tenant population inventory or mass pre-provision run has been executed.",
+        "RLS is not registered or active; the role source must be deployed and used in a controlled all-shared-tenant pre-stage before RLS activation.",
+        "Password rotation still requires a safe cross-database finalization/recovery design and disposable PostgreSQL proof.",
+        "Catalog verification of role flags, effective ACLs, role memberships, ownership and default privileges remains pending."
+      ]
     }
   },
   "scalar_reference_trace_batch_247": {
@@ -5898,7 +5916,7 @@
     "scope_note": "Source-level SQL object contract review only; deployed migration owner, ACLs, role memberships, catalog state and RLS behavior are not certified."
   },
   "rls_policy_migration_batch_261": {
-    "status": "SOURCE_AUTHORED__HELD_OUT_OF_RELEASE__RUNTIME_ROLE_LIFECYCLE_REQUIRED",
+    "status": "SOURCE_AUTHORED__HELD_OUT_OF_RELEASE__SHARED_RUNTIME_ROLE_ROLLOUT_AND_CATALOG_PROOF_REQUIRED",
     "migration": "20270101140000_operational_tenant_rls_policies.sql",
     "manifest_registered": false,
     "source_schema_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -5932,6 +5950,33 @@
     "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
     "live_database_touched": false,
     "production_or_customer_database_touched": false,
-    "activation_gate": "Do not register in the release manifest until shared-schema per-tenant PostgreSQL login roles, encrypted credentials, Central persistence, request routing and cleanup are implemented and verified. Otherwise existing shared tenants using the generic DB login would receive no session_user mapping and be locked out by FORCE RLS."
+    "activation_gate": "Do not register in the release manifest until shared-schema per-tenant PostgreSQL login roles, encrypted credentials, Central persistence, request routing and cleanup are implemented and verified. Otherwise existing shared tenants using the generic DB login would receive no session_user mapping and be locked out by FORCE RLS.",
+    "users_role_guard": {
+      "status": "SOURCE_AUTHORED__NOT_EXECUTED",
+      "migration": "20270101140000_operational_tenant_rls_policies.sql",
+      "preflight": "Rejects missing role rows, cross-company role assignments, and invalid global/company role classification before adding RLS.",
+      "enforcement": "SECURITY INVOKER trigger function serializes users role assignment and roles classification mutation using the same per-role advisory transaction lock.",
+      "allowed_assignment": [
+        "Company-owned non-system role whose company_id equals users.company_id",
+        "Global system role with company_id IS NULL and is_system TRUE"
+      ],
+      "rejected": [
+        "Cross-company company-role assignment",
+        "Global non-system role",
+        "Company-owned system role"
+      ],
+      "trigger_events": [
+        "users BEFORE INSERT OR UPDATE OF company_id, role_id",
+        "roles BEFORE INSERT OR UPDATE OF company_id, is_system"
+      ],
+      "note": "The trigger intentionally remains SECURITY INVOKER so the caller's RLS visibility applies; global system roles are SELECT-visible while writes remain tenant-company scoped."
+    },
+    "shared_runtime_role_grants": {
+      "status": "SOURCE_AUTHORED__NOT_EXECUTED",
+      "table_count": 91,
+      "sequence_scope": "Only sequences owned by columns of the 91 inventoried tables are granted.",
+      "default_privileges": false,
+      "migration_ledger_access": false
+    }
   }
 }
