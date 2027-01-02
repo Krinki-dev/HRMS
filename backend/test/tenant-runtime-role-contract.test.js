@@ -142,3 +142,12 @@ test('controlled pre-stage CLI is dry-run by default and requires explicit apply
   assert.match(script, /activeTenantsStillWithoutRuntimeRole/);
   assert.match(script, /if \(results\.some\(\(item\) => item\.status === 'failed'\) \|\| activeNotReady\.length > 0\)/);
 });
+
+
+test('runtime credential rotation failure fences the exact prior active identity mapping', () => {
+  const provisioner = read('shared/utils/tenantRuntimeRoleProvisioner.js');
+  assert.match(provisioner, /SELECT tenant_id, company_id, is_active, xmin::text AS binding_version/);
+  assert.match(provisioner, /identityCleanupRequired = priorBinding\.rowCount === 1 && priorBinding\.rows\[0\]\.is_active === true/);
+  assert.match(provisioner, /identityCleanupRequired && identityBindingVersion && pool/);
+  assert.match(provisioner, /bindingVersion: identityBindingVersion/);
+});
