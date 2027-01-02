@@ -15,13 +15,14 @@ function modelNames(source) {
   return [...source.matchAll(/^model\s+(\w+)\s*\{/gm)].map((match) => match[1]);
 }
 
-test('Operational RLS migration is registered after protected identity and company-integrity foundations', () => {
+test('Operational RLS policy source is held out of release execution until shared runtime roles exist', () => {
   const names = manifest.migrations.map((item) => item.name);
   const identity = names.indexOf('20270101120000_protected_runtime_role_identity.sql');
   const integrity = names.indexOf('20270101130000_company_organization_reference_integrity.sql');
   const rls = names.indexOf('20270101140000_operational_tenant_rls_policies.sql');
-  assert.ok(identity >= 0 && integrity > identity && rls > integrity);
-  assert.equal(manifest.migrations[rls].file, '20270101140000_operational_tenant_rls_policies.sql');
+  assert.ok(identity >= 0 && integrity > identity);
+  assert.equal(rls, -1, 'RLS must not auto-run before shared-schema per-tenant runtime identities are provisioned');
+  assert.equal(inventory.runtime_role_lifecycle_review.status, 'SHARED_SCHEMA_PROVISIONING_NOT_EVIDENCED');
 });
 
 test('every one of the 91 Operational Prisma models receives ENABLE, FORCE and a policy', () => {
