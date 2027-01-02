@@ -10,6 +10,7 @@ const schema = fs.readFileSync(path.join(root, 'prisma/schema.prisma'), 'utf8');
 const inventory = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/operational/tenant-ownership-inventory.json'), 'utf8'));
 const migration = fs.readFileSync(path.join(root, 'db-migrations/operational/20270101140000_operational_tenant_rls_policies.sql'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'db-migrations/operational/manifest.json'), 'utf8'));
+const { SHARED_RUNTIME_TABLES } = require('../shared/utils/tenantRuntimeRoleProvisioner');
 
 function modelNames(source) {
   return [...source.matchAll(/^model\s+(\w+)\s*\{/gm)].map((match) => match[1]);
@@ -30,6 +31,7 @@ test('every one of the 91 Operational Prisma models receives ENABLE, FORCE and a
   const designed = inventory.policy_design.models.map((item) => item.model).sort();
   assert.equal(actual.length, 91);
   assert.deepEqual(designed, actual);
+  assert.deepEqual([...SHARED_RUNTIME_TABLES].sort(), actual, 'shared runtime grants must match the complete RLS model inventory');
   for (const model of actual) {
     assert.ok(migration.includes('ALTER TABLE "' + model + '" ENABLE ROW LEVEL SECURITY'), model + ' must enable RLS');
     assert.ok(migration.includes('ALTER TABLE "' + model + '" FORCE ROW LEVEL SECURITY'), model + ' must force RLS');
@@ -94,6 +96,7 @@ test('users.role is preflighted and enforced by serialized database triggers', (
   assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(NEW\.role_id, 0\)\)/);
   assert.match(migration, /users_runtime_role_scope_guard/);
   assert.match(migration, /roles_runtime_user_scope_guard/);
+  assert.match(migration, /BEFORE INSERT OR UPDATE OF company_id, is_system ON %I\.roles/);
   assert.match(migration, /company_id IS NULL AND role_is_system IS TRUE/);
   assert.match(migration, /users_role_company_scope_guard/);
   assert.match(migration, /roles_assigned_user_company_guard/);
