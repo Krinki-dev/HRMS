@@ -61,14 +61,27 @@ async function main() {
       });
     }
   }
+  const activeNotReady = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$queryRaw`
+    SELECT id, storage_tier, runtime_role_status
+    FROM public.tenants
+    WHERE deleted_at IS NULL
+      AND is_active = true
+      AND db_mode = 'cloud'
+      AND storage_tier IN ('shared', 'dedicated_schema')
+      AND storage_status = 'ready'
+      AND runtime_role_status <> 'ready'
+    ORDER BY storage_tier, id
+  `);
   process.stdout.write(JSON.stringify({
     mode: 'apply',
     attempted: results.length,
     ready: results.filter((item) => item.status === 'ready').length,
     failed: results.filter((item) => item.status === 'failed').length,
+    activeTenantsStillWithoutRuntimeRole: activeNotReady.length,
+    activeTenantBlockers: activeNotReady.map((row) => ({ tenantId: row.id, storageTier: row.storage_tier, status: row.runtime_role_status })),
     results,
   }, null, 2) + '\n');
-  if (results.some((item) => item.status === 'failed')) process.exitCode = 1;
+  if (results.some((item) => item.status === 'failed') || activeNotReady.length > 0) process.exitCode = 1;
 }
 
 main()
