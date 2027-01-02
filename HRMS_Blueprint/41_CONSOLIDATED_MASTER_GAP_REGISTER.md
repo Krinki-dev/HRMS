@@ -3661,3 +3661,12 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - Rationale: table/sequence ACL checks did not cover functions or procedures. An externally owned SECURITY DEFINER routine could expose operations beyond the tenant's dedicated schema even when table and sequence grants were clean.
 - This is a provisioner-side source guard only. It does not remove PUBLIC routine grants or prove deployed ACLs; no role catalog was queried and no role/grant was changed. Shared-schema provisioning and Operational RLS remain blocked. The privileged `users.role` database invariant remains unresolved.
 - Tests were authored but **not run**. No build, Prisma, CI, database connection, migration execution, production/customer DB access or infrastructure action occurred. `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 258 — GAP-0002 runtime identity cleanup row-version fencing (2027-01-02)
+
+- Corrected a concurrency hazard in the existing dedicated-schema runtime-role lifecycle. A provisioning lease can expire while the earlier worker is still active; a newer worker may rebind the same deterministic role and persist fresh credentials before the older worker reaches its failure cleanup.
+- Previously, cleanup deactivated the mapping using only role name, tenant UUID and company UUID. Those values are intentionally stable across retries, so stale cleanup could deactivate the newer worker's mapping.
+- Runtime identity binding now returns the mapping row's PostgreSQL `xmin` transaction-version token. The provisioning worker retains that exact token and supplies it to cleanup. Deactivation now requires the exact `xmin::text` value in addition to the role/tenant/company tuple; if a newer bind has changed the row version, stale cleanup affects zero rows. Deactivation fails closed when the version token is missing.
+- Added unit coverage for version propagation, stale-version no-op behavior and missing-token rejection; added a source-contract assertion for production bind-to-cleanup propagation. Tests were authored but **not run**.
+- No schema migration is required. No database connection/catalog inspection, migration execution, role/grant change, production/customer DB access, build, Prisma or CI action occurred. Operational RLS remains `NOT_ENABLED`, `policy_generation_allowed=false`, and GAP-0002 remains **OPEN / P0**.
