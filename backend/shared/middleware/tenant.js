@@ -369,7 +369,7 @@ const tenantMiddleware = async (req, res, next) => {
     console.log(`[Tenant] ✓ Resolved — subdomain="${tenant.subdomain}" dbMode="${tenant.db_mode}"`);
 
     // Resolve the tenant's database connection string and create a Prisma client.
-    req.db = await resolveTenantDB(tenant);
+    req.db = await resolveTenantDB(tenant, req, res);
     req.tenant = {
       id:             tenant.id,
       name:           tenant.name,
