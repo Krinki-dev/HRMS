@@ -84,3 +84,17 @@ test('migration preflights the complete model set and protected runtime identity
   assert.equal(inventory.rls_status, 'NOT_ENABLED');
   assert.equal(inventory.policy_generation_allowed, false);
 });
+
+
+test('users.role is preflighted and enforced by serialized database triggers', () => {
+  assert.match(migration, /GAP-0002 users\.role preflight found missing or cross-company role assignments/);
+  assert.match(migration, /GAP-0002 roles preflight found invalid company\/global role classification/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION hrms_security\.enforce_runtime_user_role_scope\(\)/);
+  assert.match(migration, /SECURITY INVOKER is intentional/);
+  assert.match(migration, /pg_advisory_xact_lock\(hashtextextended\(NEW\.role_id, 0\)\)/);
+  assert.match(migration, /users_runtime_role_scope_guard/);
+  assert.match(migration, /roles_runtime_user_scope_guard/);
+  assert.match(migration, /company_id IS NULL AND role_is_system IS TRUE/);
+  assert.match(migration, /users_role_company_scope_guard/);
+  assert.match(migration, /roles_assigned_user_company_guard/);
+});
