@@ -139,4 +139,6 @@ test('controlled pre-stage CLI is dry-run by default and requires explicit apply
   assert.match(script, /storage_tier IN \('shared', 'dedicated_schema'\)/);
   assert.match(script, /provisionTenantRuntimeRole\(candidate\.id\)/);
   assert.match(script, /mode: 'dry_run'/);
+  assert.match(script, /activeTenantsStillWithoutRuntimeRole/);
+  assert.match(script, /if \(results\.some\(\(item\) => item\.status === 'failed'\) \|\| activeNotReady\.length > 0\)/);
 });
