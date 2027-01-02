@@ -465,18 +465,10 @@ const registerTenant = async (req, res) => {
             storage_error_code = NULL,
             updated_at = NOW()
         WHERE id = ${tenantId}::uuid
+          AND storage_status = 'provisioning'
+          AND storage_lease_token = ${storageLeaseToken}::uuid
+          AND storage_lease_expires_at > NOW()
           AND is_active = false
-          AND (
-            (${selectedDbMode === 'cloud'} = true
-              AND storage_status = 'ready'
-              AND storage_lease_token IS NULL
-              AND runtime_role_status = 'ready')
-            OR
-            (${selectedDbMode !== 'cloud'} = true
-              AND storage_status = 'provisioning'
-              AND storage_lease_token = ${storageLeaseToken}::uuid
-              AND storage_lease_expires_at > NOW())
-          )
       `);
       if (storageReady !== 1) {
         return sendError(res, ERROR_CODES.CONFLICT,
@@ -485,7 +477,7 @@ const registerTenant = async (req, res) => {
       }
 
       try {
-        await provisionDedicatedSchemaRuntimeRole(tenantId);
+        await provisionTenantRuntimeRole(tenantId);
       } catch (runtimeRoleError) {
         const safeCode = /^[A-Z0-9_]{1,80}$/.test(runtimeRoleError.code || '')
           ? runtimeRoleError.code
@@ -528,10 +520,18 @@ const registerTenant = async (req, res) => {
             is_setup_complete = true,
             updated_at = NOW()
         WHERE id = ${tenantId}::uuid
-          AND storage_status = 'provisioning'
-          AND storage_lease_token = ${storageLeaseToken}::uuid
-          AND storage_lease_expires_at > NOW()
           AND is_active = false
+          AND (
+            (${selectedDbMode === 'cloud'} = true
+              AND storage_status = 'ready'
+              AND storage_lease_token IS NULL
+              AND runtime_role_status = 'ready')
+            OR
+            (${selectedDbMode !== 'cloud'} = true
+              AND storage_status = 'provisioning'
+              AND storage_lease_token = ${storageLeaseToken}::uuid
+              AND storage_lease_expires_at > NOW())
+          )
         RETURNING id
       `;
       if (activated.length !== 1) {
