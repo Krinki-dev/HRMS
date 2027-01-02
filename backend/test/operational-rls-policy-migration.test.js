@@ -106,6 +106,6 @@ test('users.role is preflighted and enforced by serialized database triggers', (
 test('company-owned system roles remain valid while global roles require the system marker', () => {
   assert.match(migration, /assigned_role\.company_id = assigned_user\.company_id AND assigned_role\.company_id IS NOT NULL/);
   assert.match(migration, /assigned_role\.company_id IS NULL AND assigned_role\.is_system IS TRUE/);
-  assert.match(migration, /NEW\.company_id = NEW\.company_id/);
+  assert.match(migration, /NEW\.company_id IS NOT NULL/);
   assert.doesNotMatch(migration, /role_company_id = NEW\.company_id AND role_is_system IS FALSE/);
 });
