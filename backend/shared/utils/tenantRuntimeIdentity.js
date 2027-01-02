@@ -57,7 +57,7 @@ async function bindTenantRuntimeRole(client, identity) {
             updated_at = NOW()
         WHERE hrms_security.tenant_runtime_role_map.tenant_id = EXCLUDED.tenant_id
           AND hrms_security.tenant_runtime_role_map.company_id = EXCLUDED.company_id
-      RETURNING role_name, tenant_id, company_id, is_active
+      RETURNING role_name, tenant_id, company_id, is_active, xmin::text AS binding_version
     `, [roleName, tenantId, companyId]);
     if (result.rowCount !== 1) {
       const error = new Error('The runtime role is already bound to a different tenant or company.');
@@ -66,7 +66,7 @@ async function bindTenantRuntimeRole(client, identity) {
     }
     await client.query('COMMIT');
     transactionOpen = false;
-    return { ...result.rows[0], shouldDeactivateOnFailure: !wasActive };
+    return { ...result.rows[0], bindingVersion: result.rows[0].binding_version, shouldDeactivateOnFailure: !wasActive };
   } catch (error) {
     if (transactionOpen) {
       try {
@@ -88,6 +88,12 @@ async function deactivateTenantRuntimeRole(client, identity) {
     throw error;
   }
   const { tenantId, companyId, roleName } = assertRuntimeIdentity(identity);
+  const bindingVersion = String(identity.bindingVersion || '');
+  if (!/^[0-9]+$/.test(bindingVersion)) {
+    const error = new Error('The exact runtime identity binding version is required for safe deactivation.');
+    error.code = 'TENANT_RUNTIME_IDENTITY_BINDING_VERSION_REQUIRED';
+    throw error;
+  }
   const result = await client.query(`
     UPDATE hrms_security.tenant_runtime_role_map
     SET is_active = FALSE, updated_at = NOW()
@@ -95,8 +101,9 @@ async function deactivateTenantRuntimeRole(client, identity) {
       AND tenant_id = $2::uuid
       AND company_id = $3
       AND is_active = TRUE
+      AND xmin::text = $4
     RETURNING role_name
-  `, [roleName, tenantId, companyId]);
+  `, [roleName, tenantId, companyId, bindingVersion]);
   return result.rowCount === 1;
 }
 
