@@ -3710,3 +3710,5 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 
 
 - Batch 262 follow-up: runtime-role provisioning is now wired into new managed-cloud tenant registration before activation; legacy `not_configured` tenants are included in the dry-run/apply pre-stage. Rotation/finalization failure cleanup captures and fences the exact prior active identity mapping version before changing a role password. The internal SECURITY INVOKER role-guard trigger function has PUBLIC EXECUTE revoked. These remain source-only corrections; concurrency, lost-commit and live PostgreSQL behavior are unverified.
+
+- Runtime-role privilege postchecks additionally reject executable SECURITY DEFINER routines in the target tenant schema; only the exact protected company lookup helper is allowlisted outside the tenant schema. Shared grant helper validates role-name/storage-tier inputs before emitting explicit table/sequence grants.
