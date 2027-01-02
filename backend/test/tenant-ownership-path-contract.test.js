@@ -160,6 +160,8 @@ test('Batch 247 scalar source traces preserve unresolved candidates and non-rela
   const trace = inventory.scalar_reference_trace_batch_247;
   assert.equal(trace.policy_generation_allowed, false);
   assert.equal(trace.status, 'PARTIAL_SOURCE_TRACE__REMAINING_CANDIDATES_GATED');
+  assert.equal(trace.traced_group_count, 22);
+  assert.equal(trace.traced.length, 22);
   const fields = trace.traced.flatMap((item) => item.fields);
   for (const field of [
     'departments.head_id',
