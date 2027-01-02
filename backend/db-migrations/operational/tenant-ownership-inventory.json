@@ -149,7 +149,8 @@
     "Batch 254 centralizes the dedicated-schema runtime-role least-privilege predicate in hasUnsafeRuntimeRolePrivileges and applies it to both existing-role preflight and post-provision verification. Added unit coverage for the safe role shape, every prohibited privilege/ownership/membership condition and missing role state; updated the source contract to protect both call sites. Tests were authored only and not run. Shared-schema RLS and the users.role database guard remain blocked; no database or production action occurred.",
     "Batch 255 enforces the deterministic tenant-to-runtime-role binding in the managed-cloud routing resolver. The expected PostgreSQL role is derived from the immutable Central tenant UUID, so a mismatched Central role-name/credential pair fails closed even when the URL username matches the recorded role field. Regression tests are authored only and were not run.",
     "Batch 255 also corrects production tenant middleware to pass req/res into the tenant DB resolver. This activates the existing per-request pool lease accounting in production, preventing active Prisma clients from being selected as idle eviction candidates when the bounded pool reaches capacity. Source contract authored only, not executed.",
-    "Batch 261 authors and registers an Operational RLS migration covering all 91 Prisma models: 1 tenant root, 52 direct company-scoped, 1 global-role exception, 30 inherited, 2 logical-parent and 5 default-deny global/platform-only tables. Every table receives ENABLE and FORCE RLS; inherited predicates require all recorded parent paths; global system roles are read-only; unclassified/global/platform-only tables are denied. This is source-authored only: no migration, database, catalog query, test, CI or production action was executed. `rls_status` remains NOT_ENABLED and policy_generation_allowed remains false pending disposable PostgreSQL catalog/ACL proof, users.role database guard, shared-schema runtime role lifecycle and adversarial two-company verification."
+    "Batch 261 authors and registers an Operational RLS migration covering all 91 Prisma models: 1 tenant root, 52 direct company-scoped, 1 global-role exception, 30 inherited, 2 logical-parent and 5 default-deny global/platform-only tables. Every table receives ENABLE and FORCE RLS; inherited predicates require all recorded parent paths; global system roles are read-only; unclassified/global/platform-only tables are denied. This is source-authored only: no migration, database, catalog query, test, CI or production action was executed. `rls_status` remains NOT_ENABLED and policy_generation_allowed remains false pending disposable PostgreSQL catalog/ACL proof, users.role database guard, shared-schema runtime role lifecycle and adversarial two-company verification.",
+    "Batch 261 RLS policy SQL is deliberately held out of the Operational release manifest. Enabling FORCE RLS in the shared schema before each shared tenant has a distinct mapped PostgreSQL login would make the current generic shared runtime login resolve no company and deny all tenant data. The migration and source-contract tests are authored, but registration/activation is gated on the complete shared runtime-role provisioning, encrypted Central credential persistence, request routing and cleanup lifecycle. No release can apply this RLS migration yet."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5897,9 +5898,9 @@
     "scope_note": "Source-level SQL object contract review only; deployed migration owner, ACLs, role memberships, catalog state and RLS behavior are not certified."
   },
   "rls_policy_migration_batch_261": {
-    "status": "SOURCE_AUTHORED__NOT_EXECUTED__CATALOG_AND_RUNTIME_ROLE_VERIFICATION_REQUIRED",
+    "status": "SOURCE_AUTHORED__HELD_OUT_OF_RELEASE__RUNTIME_ROLE_LIFECYCLE_REQUIRED",
     "migration": "20270101140000_operational_tenant_rls_policies.sql",
-    "manifest_registered": true,
+    "manifest_registered": false,
     "source_schema_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
     "model_count": 91,
     "policy_count_by_scope": {
@@ -5930,6 +5931,7 @@
     "test_file": "backend/test/operational-rls-policy-migration.test.js",
     "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
     "live_database_touched": false,
-    "production_or_customer_database_touched": false
+    "production_or_customer_database_touched": false,
+    "activation_gate": "Do not register in the release manifest until shared-schema per-tenant PostgreSQL login roles, encrypted credentials, Central persistence, request routing and cleanup are implemented and verified. Otherwise existing shared tenants using the generic DB login would receive no session_user mapping and be locked out by FORCE RLS."
   }
 }
