@@ -5833,5 +5833,36 @@
     },
     "migration": "NO SCHEMA MIGRATION REQUIRED; uses PostgreSQL's existing xmin row-version system column.",
     "scope_note": "This fences provisioning-failure cleanup only. It does not replace the Central lease token, prove deployed database behavior, implement shared-schema provisioning, enable RLS, or resolve the users.role database invariant."
+  },
+  "runtime_role_identity_transactional_lifecycle_batch_259": {
+    "batch": 259,
+    "status": "SOURCE_REVIEW_AND_REGRESSION_CONTRACT_AUTHORED__NOT_RUN",
+    "scope": "Dedicated-schema runtime identity mapping bind/deactivate lifecycle only.",
+    "reviewed_contract": [
+      "Identity input requires valid tenant UUID, Operational company UUID and deterministic HRMS runtime role name.",
+      "Bind is enclosed in a transaction and serialized by a role-scoped transaction advisory lock.",
+      "Existing mapping is row-locked and a role-to-different-tenant/company collision fails closed before the upsert.",
+      "Successful bind returns the mapping row xmin version as a short-lived cleanup fence.",
+      "Failure before commit attempts rollback; an existing active mapping is not marked for failure cleanup by shouldDeactivateOnFailure.",
+      "Deactivation requires the exact role/tenant/company tuple and binding version; stale versions affect zero rows."
+    ],
+    "added_regression_cases": [
+      "New mapping activation returns exact binding version and commits.",
+      "Cross-tenant role collision rejects and rolls back without issuing mapping INSERT.",
+      "Mapping write failure triggers rollback and preserves original error code.",
+      "Missing provisioning client is rejected before transaction."
+    ],
+    "files": [
+      "backend/shared/utils/tenantRuntimeIdentity.js",
+      "backend/test/tenant-runtime-role-identity.test.js",
+      "backend/test/tenant-ownership-path-contract.test.js"
+    ],
+    "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
+    "database_migration": "NONE",
+    "limitations": [
+      "Source and mocked-query contracts do not prove PostgreSQL transaction behavior or deployed catalog/ACL state.",
+      "The protected mapping lifecycle is not evidence that Operational RLS is enabled.",
+      "Shared-schema runtime role provisioning remains blocked until complete RLS coverage is proven."
+    ]
   }
 }
