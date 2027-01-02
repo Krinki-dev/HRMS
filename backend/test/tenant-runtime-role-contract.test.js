@@ -115,6 +115,8 @@ test('shared-schema runtime provisioning is tenant-specific and allows only the 
   assert.match(provisioner, /tenant\.storage_tier === \'shared\'/);
   assert.match(provisioner, /TENANT_RUNTIME_ROLE_SCHEMA_MISMATCH/);
   assert.equal((provisioner.match(/to_regprocedure\('hrms_security\.current_runtime_company_id\(\)'\)/g) || []).length, 2);
+  assert.match(provisioner, /routine\.prosecdef = TRUE/);
+  assert.match(provisioner, /has_target_definer_routine_execute/);
   assert.match(provisioner, /companyId:\s*tenant\.operational_company_id/);
 });
 
