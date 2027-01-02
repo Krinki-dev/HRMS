@@ -262,6 +262,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
                  JOIN pg_namespace routine_schema ON routine_schema.oid = routine.pronamespace
                  WHERE routine_schema.nspname <> $2
                    AND routine_schema.nspname NOT IN ('pg_catalog', 'information_schema')
+                   AND routine.oid <> COALESCE(to_regprocedure('hrms_security.current_runtime_company_id()')::oid, 0::oid)
                    AND has_function_privilege(r.rolname, routine.oid, 'EXECUTE')
                ) AS external_routine_execute,
                EXISTS (
