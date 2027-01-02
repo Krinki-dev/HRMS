@@ -155,3 +155,44 @@ test('runtime identity bind rejects missing provisioning clients before opening 
     { code: 'TENANT_RUNTIME_IDENTITY_PROVISIONER_REQUIRED' }
   );
 });
+
+
+test('protected runtime identity SQL object contract constrains mapping identity and company binding', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const sql = fs.readFileSync(path.resolve(__dirname, '../db-migrations/operational/20270101120000_protected_runtime_role_identity.sql'), 'utf8');
+  assert.match(sql, /role_name TEXT PRIMARY KEY/);
+  assert.match(sql, /tenant_id UUID NOT NULL UNIQUE/);
+  assert.match(sql, /company_id TEXT NOT NULL/);
+  assert.match(sql, /is_active BOOLEAN NOT NULL DEFAULT TRUE/);
+  assert.match(sql, /role_name ~ '\^hrms_rt_\[a-f0-9\]\{32\}\$'/);
+  assert.match(sql, /length\(company_id\) BETWEEN 1 AND 128/);
+  assert.match(sql, /WHERE is_active = TRUE/);
+  assert.doesNotMatch(sql, /REFERENCES\s+[^;]+companies/i);
+  assert.match(sql, /Operational companies\.id bound to this tenant runtime login/);
+});
+
+test('protected runtime identity SQL function has a constrained definer execution contract', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const sql = fs.readFileSync(path.resolve(__dirname, '../db-migrations/operational/20270101120000_protected_runtime_role_identity.sql'), 'utf8');
+  assert.match(sql, /RETURNS TEXT[\s\S]*?LANGUAGE SQL[\s\S]*?STABLE[\s\S]*?SECURITY DEFINER/);
+  assert.match(sql, /SET search_path = pg_catalog, hrms_security/);
+  assert.match(sql, /FROM hrms_security\.tenant_runtime_role_map AS mapping/);
+  assert.match(sql, /mapping\.role_name = session_user/);
+  assert.match(sql, /mapping\.is_active = TRUE/);
+  assert.doesNotMatch(sql, /current_setting\s*\(/i);
+  assert.doesNotMatch(sql, /EXECUTE\s+format|EXECUTE\s+\$/i);
+});
+
+test('protected runtime identity SQL grants function-only public access and withholds mapping-table access', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const sql = fs.readFileSync(path.resolve(__dirname, '../db-migrations/operational/20270101120000_protected_runtime_role_identity.sql'), 'utf8');
+  assert.match(sql, /REVOKE ALL ON SCHEMA hrms_security FROM PUBLIC/);
+  assert.match(sql, /REVOKE ALL ON TABLE hrms_security\.tenant_runtime_role_map FROM PUBLIC/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION hrms_security\.current_runtime_company_id\(\) FROM PUBLIC/);
+  assert.match(sql, /GRANT USAGE ON SCHEMA hrms_security TO PUBLIC/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION hrms_security\.current_runtime_company_id\(\) TO PUBLIC/);
+  assert.doesNotMatch(sql, /GRANT\s+(SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE\s+hrms_security\.tenant_runtime_role_map/i);
+});
