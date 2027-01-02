@@ -161,6 +161,14 @@ test('managed runtime credential must match the recorded PostgreSQL role identit
   }),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH'});
 });
 
+test('managed runtime role must be deterministically bound to the immutable Central tenant UUID', () => {
+  const otherRole = 'hrms_rt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  assert.throws(() => resolveTenantStorageTarget(tenant({
+    runtime_role_name: otherRole,
+    runtime_db_url_enc: 'enc:postgresql://' + otherRole + ':runtime-secret@db.example.test:5432/hrms',
+  }), { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_TENANT_MISMATCH' });
+});
+
 test('managed runtime role names must be safe PostgreSQL identifiers',()=>{
   assert.throws(()=>resolveTenantStorageTarget(tenant({runtime_role_name:'bad-role'}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_NAME_INVALID'});
 });
