@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 247,
+  "batch": 250,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -5107,7 +5107,40 @@
       "Verify actual role flags, memberships, object ownership, schema/table/sequence privileges and pool/worker use.",
       "Prove adversarial two-company isolation under real PostgreSQL using the exact tenant runtime login."
     ],
-    "fail_closed": "The resolver rejects managed cloud routing when runtime role status or credential is not ready; do not weaken this fallback."
+    "fail_closed": "The resolver rejects managed cloud routing when runtime role status or credential is not ready; do not weaken this fallback.",
+    "batch_250_source_recheck": {
+      "status": "SHARED_SCHEMA_ROLE_STILL_BLOCKED__FAIL_CLOSED_TEST_CONTRACT_EXPANDED",
+      "resolver": {
+        "source": "backend/shared/utils/tenantStorageResolver.js",
+        "finding": "The managed cloud branch requires runtime_role_status=ready, an encrypted runtime URL, a recorded role name, and an exact username-to-role-name match before the schema tier is applied. This gate applies to shared public and dedicated-schema tenants alike.",
+        "regression_test": "backend/test/tenant-storage-resolver.test.js now explicitly asserts that a Free/shared/public tenant is rejected for pending role status, missing runtime credential, and mismatched role identity. Authored only; not executed."
+      },
+      "provisioner": {
+        "source": "backend/shared/utils/tenantRuntimeRoleProvisioner.js",
+        "finding": "The only exported provisioning entry point claims db_mode=cloud and storage_tier=dedicated_schema, then grants all tables and sequences in the tenant's dedicated schema. It explicitly states shared-schema roles are not handled. This path must never be widened to public/shared."
+      },
+      "identity": {
+        "source": "backend/shared/utils/tenantRuntimeIdentity.js",
+        "finding": "Runtime mapping binds the exact session login role to one Central tenant UUID and one Operational company UUID. Conflict upsert can reactivate only when both stored identities match; it does not rewrite the tenant/company mapping. The SQL lookup is based on session_user and runtime roles receive no mapping-table grant."
+      },
+      "regression_contract": "backend/test/tenant-ownership-path-contract.test.js now asserts dedicated-schema-only provisioning, grant-all scope, immutable tenant/company mapping behavior, session_user lookup and the still-closed RLS generation gate. Authored only; not executed.",
+      "not_implemented": [
+        "No shared-schema role creation, credential persistence, or activation path was added.",
+        "No public-schema table or sequence grants were added.",
+        "No Operational RLS policies or policy migration were generated or enabled."
+      ],
+      "required_before_shared_activation": [
+        "Complete explicit policy semantics for all 91 Operational models, including logical-parent tables, global-reference candidates and platform-only exclusions.",
+        "Verify actual PostgreSQL FK catalog parity, constraint validation/actions, role ownership and all direct/inherited parent guards.",
+        "Require ENABLE and FORCE RLS on every tenant-visible table, and verify policy expressions resolve company identity from the protected session_user mapping.",
+        "Provision a non-owner, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB, NOCREATEROLE, NOINHERIT login with no memberships, no owned objects, no public CREATE, no cross-schema/table/sequence grants, and only the exact approved public-schema privileges.",
+        "Verify pool, HTTP request, background worker, scheduler, migration and raw SQL connection paths use the same least-privilege tenant login without platform credential fallback.",
+        "Run adversarial two-company PostgreSQL tests using the exact runtime login before allowing tenant routing."
+      ],
+      "test_execution": "NOT_RUN_BY_USER_INSTRUCTION",
+      "rls_status": "NOT_ENABLED",
+      "policy_generation_allowed": false
+    }
   },
   "scalar_reference_trace_batch_247": {
     "status": "ALL_69_SCALAR_CANDIDATES_CLASSIFIED__SOURCE_ONLY__POSTGRES_CATALOG_UNVERIFIED",
