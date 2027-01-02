@@ -24,7 +24,7 @@ Author a complete Operational Row-Level Security policy set from the 91-model ow
 
 - Source inventory and Prisma schema both declare 91 models.
 - Migration source contains 91 ENABLE statements, 91 FORCE statements and 94 command-specific policy declarations.
-- Manifest ordering is: protected runtime identity → company reference integrity → Operational tenant RLS.
+- The policy source follows the protected runtime identity and company reference integrity foundations, but is intentionally held out of the release manifest.
 - The new tests were authored but not executed, per owner instruction.
 - No PostgreSQL connection, migration, catalog query, build, Prisma generation or CI run was performed.
 - No production/customer DB, runtime role, grant, deployment or infrastructure was changed.
@@ -40,4 +40,4 @@ Author a complete Operational Row-Level Security policy set from the 91-model ow
 
 ## State
 
-The source-level RLS policy set is authored, but Operational RLS is **NOT ENABLED** in any database. GAP-0002 remains **OPEN / P0**. This batch does not authorize production migration, runtime role changes, grants, deployment or PR merge.
+The source-level RLS policy set is authored, but Operational RLS is **NOT ENABLED** in any database. It is not in the release manifest: applying FORCE RLS to the shared schema before each shared tenant has a distinct PostgreSQL login mapped through `session_user` would lock out current shared tenants using the generic database login. GAP-0002 remains **OPEN / P0**. This batch does not authorize production migration, runtime role changes, grants, deployment or PR merge.
