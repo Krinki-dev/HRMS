@@ -2675,20 +2675,20 @@
     "remaining": [
       {
         "relation": "users.role",
-        "reason": "roles.company_id is nullable for global system roles. Source role catalogue and assignment paths permit only company-owned roles or explicitly global system roles (company_id IS NULL AND is_system=true), but users.role_id currently references roles.id only. A naive (company_id, role_id) FK would reject legitimate global roles; a trigger/constraint design must also protect role ownership changes and existing memberships transactionally. Actual PostgreSQL catalog and runtime enforcement remain unverified.",
+        "reason": "roles.company_id is nullable for global system roles. Batch 249 traced the current role writers: roles.service.assignRole locks an eligible company-owned or explicitly global system role and the same-company target user in one transaction; employee account creation resolves a company-owned role; the development seed upserts its role templates with the tenant company_id. These application paths do not create a database invariant: users.role_id still references roles.id only. A naive (company_id, role_id) FK would reject legitimate global roles; a database guard must preserve global-role assignment, prevent cross-company role assignment and account for role-scope changes under the eventual RLS visibility model. Actual PostgreSQL catalog and runtime enforcement remain unverified.",
         "source_evidence": [
           "backend/prisma/schema.prisma model users/roles",
           "backend/modules/roles/roles.service.js",
           "backend/modules/platform/tenantMigrationSchemaReferenceManifest.js"
         ],
-        "status": "APPLICATION_BOUNDARY_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED"
+        "status": "WRITER_TRACE_COMPLETE__APPLICATION_GUARDS_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED"
       }
     ],
     "migration": "20270101130000_company_organization_reference_integrity.sql",
     "constraints": [
       "Migration preflights existing references and fails closed on missing/cross-company organization or employee references.",
       "This source migration has not been executed; deployed catalog state and data compatibility are unknown.",
-      "The users.role global-system-role exception remains deliberately unresolved and must not be converted to an unsafe composite FK."
+      "The users.role global-system-role exception remains deliberately unresolved and must not be converted to an unsafe composite FK. Batch 249 confirms the current service, employee-account creation and development-seed writer contracts; these are not database enforcement or deployed-catalog proof."
     ],
     "resolved_source_review": [
       {
