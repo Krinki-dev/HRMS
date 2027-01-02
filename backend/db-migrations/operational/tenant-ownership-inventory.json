@@ -1,7 +1,7 @@
 {
   "version": 1,
   "gap": "GAP-0002",
-  "batch": 251,
+  "batch": 252,
   "source": {
     "path": "backend/prisma/schema.prisma",
     "git_blob_sha": "b82f2cfb7e1555515166ffed38ee1f7ae13bc391",
@@ -143,7 +143,8 @@
     "Batch 248 completes the source-level classification of all 69 scalar identifier-like fields: 51 trace groups now cover all 69 candidate fields. Several are explicitly dormant, external-provider/Central IDs, actor audit labels, or same-company employee/user references. This is not PostgreSQL catalog proof; no RLS policy generation is authorized.",
     "Batch 248 deduplicated overlapping Batch 247/248 actor trace groups. The final source-trace ledger contains 51 groups and exactly 69 unique scalar candidate fields.",
     "The 69 scalar identifier-like candidates are now each represented exactly once across 51 source-trace groups. This closes source classification only; it does not certify PostgreSQL FK catalog parity or authorize RLS policy generation.",
-    "Batch 251 rechecks the explicit 91-model policy design against the current Operational Prisma model set and records source-only dispositions for logical-parent, global-reference, retained-shared and global-role exception scopes. All nonstandard scopes remain fail-closed; no policy generation or runtime access is authorized by this source review."
+    "Batch 251 rechecks the explicit 91-model policy design against the current Operational Prisma model set and records source-only dispositions for logical-parent, global-reference, retained-shared and global-role exception scopes. All nonstandard scopes remain fail-closed; no policy generation or runtime access is authorized by this source review.",
+    "Batch 252 specifies the users.role database-enforcement contract. Existing application role writers are guarded, but a cross-table database trigger must account for concurrent role-scope changes and FORCE RLS visibility. No trigger migration is authored until the privileged function owner and catalog state are verified; no production or database action is authorized."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -2682,7 +2683,55 @@
           "backend/modules/roles/roles.service.js",
           "backend/modules/platform/tenantMigrationSchemaReferenceManifest.js"
         ],
-        "status": "WRITER_TRACE_COMPLETE__APPLICATION_GUARDS_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED"
+        "status": "WRITER_TRACE_COMPLETE__APPLICATION_GUARDS_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED",
+        "batch_252_database_guard_design": {
+          "status": "DESIGN_SPECIFIED__NOT_IMPLEMENTED__PRIVILEGED_TRIGGER_OWNER_AND_CATALOG_PROOF_REQUIRED",
+          "source_schema": {
+            "users": {
+              "company_id": "NOT NULL",
+              "role_id": "NOT NULL",
+              "relation": "Single-column FK role_id -> roles.id; no company binding.",
+              "role_company_id_column": "ABSENT"
+            },
+            "roles": {
+              "company_id": "NULLABLE",
+              "is_system": "NOT NULL DEFAULT false",
+              "relation": "One role row may be company-owned or explicitly global system-owned."
+            }
+          },
+          "accepted_assignment_predicate": "A users row may reference a role only when roles.id = users.role_id AND (roles.company_id = users.company_id OR (roles.company_id IS NULL AND roles.is_system = TRUE)); deleted roles are not eligible for new assignments.",
+          "required_database_guards": [
+            "BEFORE INSERT OR UPDATE OF users.company_id, users.role_id: lock and validate the target roles row against the accepted assignment predicate; reject missing, deleted, foreign-company and non-system global roles.",
+            "BEFORE UPDATE OF roles.company_id, roles.is_system, roles.deleted_at: reject scope/system/deletion changes that would invalidate any existing users assignment; role-scope transfers require explicit unassignment and a separately authorized operation.",
+            "Serialize user assignment and role scope mutation with a consistent row-lock protocol so concurrent direct SQL cannot pass validation against stale role scope.",
+            "Preserve valid global system-role assignment for any company; do not allow a global non-system role.",
+            "Keep the existing users.role_id -> roles.id referential integrity and do not introduce a composite FK that makes nullable global company_id bypass checks or rejects legitimate global roles."
+          ],
+          "source_writer_trace": {
+            "roles.service.assignRole": "Locks eligible role (same company or explicitly global system role), locks same-company target user, then updates role_id in one transaction.",
+            "employees.service.createLogin": "Resolves an active company-owned system Employee/Staff role and creates the user with that role_id in the same transaction.",
+            "prisma.seed.js": "Creates company-owned role templates and seeds the development admin user; role upsert updates permissions only and admin upsert updates password only.",
+            "other_application_role_id_writers": "No additional active application role_id writer was identified in the searched source excerpts; direct SQL, imports, unreviewed workers and external DB clients remain outside application guards."
+          },
+          "runtime_and_rls_constraints": [
+            "A trigger helper that inspects all assigned users during roles scope mutation must not rely on tenant-filtered visibility; its owner/row_security behavior must be proven for both ENABLE and FORCE RLS.",
+            "If SECURITY DEFINER is used, require a pinned pg_catalog-only/explicit schema search_path, non-writable function owner, explicit EXECUTE grants, no PUBLIC execution where unnecessary, and a verified owner with the privileges required under FORCE RLS.",
+            "Do not grant BYPASSRLS to tenant runtime roles; do not grant runtime access to hrms_security mappings or trigger helper internals.",
+            "Preflight current data for users referencing missing/deleted roles, foreign-company roles and global non-system roles before any future enforcement migration.",
+            "Verify the deployed FK definition, role/user table ownership, constraints, triggers and effective privileges from PostgreSQL catalogs before marking the invariant complete."
+          ],
+          "prohibited_shortcuts": [
+            "Do not make roles.company_id NOT NULL; global system roles are an approved exception.",
+            "Do not add a nullable role_company_id composite FK without an independent NOT NULL/trigger invariant; MATCH SIMPLE can bypass the composite check when a component is NULL.",
+            "Do not add a naive composite FK that prevents company users from referencing approved global system roles.",
+            "Do not rely solely on roles.service.assignRole or requireCompanyContext; neither protects direct SQL or every future writer.",
+            "Do not create or execute a trigger migration until the privileged function-owner/RLS interaction and actual catalog state are established."
+          ],
+          "catalog_status": "UNVERIFIED__NO_DATABASE_CONNECTION_OR_CATALOG_INSPECTION",
+          "migration_status": "NOT_CREATED__NOT_EXECUTED",
+          "rls_status": "NOT_ENABLED",
+          "policy_generation_allowed": false
+        }
       }
     ],
     "migration": "20270101130000_company_organization_reference_integrity.sql",
