@@ -255,7 +255,7 @@ async function provisionTenantRuntimeRole(tenantId) {
 
   const tenant = claimed[0];
   let pool;
-  let identityBound = false;
+  let identityCleanupRequired = false;
   let identityBindingVersion = null;
   try {
     const schemaName = resolveRuntimeSchemaName(tenant);
@@ -349,6 +349,22 @@ async function provisionTenantRuntimeRole(tenantId) {
         FROM pg_roles r WHERE r.rolname = $1
       `, [roleName, schemaName]);
 
+      const priorBinding = await client.query(`
+        SELECT tenant_id, company_id, is_active, xmin::text AS binding_version
+        FROM hrms_security.tenant_runtime_role_map
+        WHERE role_name = $1
+      `, [roleName]);
+      if (priorBinding.rowCount === 1 &&
+          (String(priorBinding.rows[0].tenant_id) !== String(tenant.id) ||
+           String(priorBinding.rows[0].company_id) !== String(tenant.operational_company_id))) {
+        const error = new Error('Existing runtime role mapping belongs to a different tenant or company.');
+        error.code = 'TENANT_RUNTIME_IDENTITY_BINDING_CONFLICT';
+        throw error;
+      }
+      if (priorBinding.rowCount === 1 && priorBinding.rows[0].is_active === true) {
+        identityBindingVersion = priorBinding.rows[0].binding_version;
+      }
+
       const marker = 'HRMS tenant runtime role ' + tenant.id;
       if (roleState.rowCount === 1) {
         const existing = roleState.rows[0];
@@ -362,6 +378,7 @@ async function provisionTenantRuntimeRole(tenantId) {
           ['ALTER ROLE %I WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS', roleName, password]
         );
         await client.query(alter.rows[0].ddl);
+        identityCleanupRequired = priorBinding.rowCount === 1 && priorBinding.rows[0].is_active === true;
       } else {
         const create = await client.query(
           'SELECT format($1, $2, $3) AS ddl',
@@ -373,6 +390,7 @@ async function provisionTenantRuntimeRole(tenantId) {
           ['COMMENT ON ROLE %I IS %L', roleName, marker]
         );
         await client.query(comment.rows[0].ddl);
+        identityCleanupRequired = priorBinding.rowCount === 1 && priorBinding.rows[0].is_active === true;
       }
 
       // A dedicated schema is the tenant boundary for this tier. Shared-schema
@@ -448,8 +466,8 @@ async function provisionTenantRuntimeRole(tenantId) {
         companyId: tenant.operational_company_id,
         roleName,
       });
-      identityBound = binding.shouldDeactivateOnFailure === true;
-      identityBindingVersion = binding.bindingVersion || null;
+      identityCleanupRequired = true;
+      identityBindingVersion = binding.bindingVersion || identityBindingVersion;
     } finally {
       client.release();
     }
@@ -481,7 +499,7 @@ async function provisionTenantRuntimeRole(tenantId) {
   } catch (error) {
     // If identity binding succeeded but Central credential persistence or lease completion failed,
     // disable the protected mapping before releasing the provisioning connection pool.
-    if (identityBound && pool && tenant.operational_company_id) {
+    if (identityCleanupRequired && identityBindingVersion && pool && tenant.operational_company_id) {
       let cleanupClient;
       try {
         cleanupClient = await pool.connect();
