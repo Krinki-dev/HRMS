@@ -1,3 +1,65 @@
+-- GAP-0002: complete default-deny Operational tenant RLS policy set.
+-- The release migration runner sets search_path to the selected Operational schema.
+-- This file is intentionally schema-relative so it can be applied to a shared or
+-- dedicated Operational schema without hard-coding public or a tenant schema name.
+-- FORCE RLS is applied to every Prisma model; unresolved global/platform-only tables
+-- receive explicit deny policies. Unmapped runtime logins remain fail-closed.
+BEGIN;
+DO $preflight$
+DECLARE target_schema TEXT := current_schema();
+DECLARE expected_table TEXT;
+DECLARE missing_tables TEXT[] := ARRAY[]::TEXT[];
+DECLARE has_invalid_user_role BOOLEAN := FALSE;
+DECLARE has_invalid_role_scope BOOLEAN := FALSE;
+BEGIN
+  IF target_schema IS NULL OR target_schema IN ('pg_catalog', 'information_schema', 'hrms_security') THEN
+    RAISE EXCEPTION 'GAP-0002 RLS requires a tenant Operational schema';
+  END IF;
+  FOREACH expected_table IN ARRAY ARRAY['companies', 'branches', 'departments', 'designations', 'employees', 'employee_photo_consents', 'employee_leave_locks', 'users', 'roles', 'otp_store', 'shifts', 'employee_shifts', 'holidays', 'regularization_requests', 'leave_types', 'leave_balances', 'leave_applications', 'leave_encashments', 'salary_structures', 'employee_salaries', 'payroll_runs', 'payslips', 'payroll_publication_deliveries', 'payroll_bonuses', 'fnf_settlements', 'tds_declarations', 'compliance_filings', 'compliance_files', 'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites', 'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings', 'assets', 'expense_claims', 'expense_policies', 'automation_tasks', 'automation_credentials', 'automation_schedules', 'notification_config', 'accounting_integrations', 'backup_config', 'tenant_db_config', 'tenant_branding', 'audit_logs', 'temp_exports', 'announcements', 'surveys', 'employee_onboarding_draft', 'shift_swap_requests', 'employee_shift_overrides', 'employee_documents', 'employee_bank_accounts', 'password_resets', 'token_blacklist', 'attendance', 'employee_transfers', 'employee_exits', 'exit_checklist_items', 'candidate_stage_history', 'interviews', 'interview_feedback', 'offers', 'performance_goals', 'appraisals', 'training_nominations', 'training_attendance', 'training_feedback', 'training_certificates', 'asset_allocations', 'expense_items', 'automation_logs', 'automation_screenshots', 'announcement_reads', 'survey_questions', 'survey_responses', 'employee_addresses', 'employee_education', 'employee_family', 'employee_prev_employment', 'leave_policy_versions', 'temp_auth_tokens', 'compoff_records', 'pt_slabs', 'lwf_rules', 'portal_urls', 'sync_conflict_logs', 'system_logs'] LOOP
+    IF to_regclass(format('%I.%I', target_schema, expected_table)) IS NULL THEN
+      missing_tables := array_append(missing_tables, expected_table);
+    END IF;
+  END LOOP;
+  IF cardinality(missing_tables) > 0 THEN
+    RAISE EXCEPTION 'GAP-0002 RLS preflight missing Operational tables: %', array_to_string(missing_tables, ', ');
+  END IF;
+  IF to_regprocedure('hrms_security.current_runtime_company_id()') IS NULL THEN
+    RAISE EXCEPTION 'GAP-0002 protected runtime identity function is missing';
+  END IF;
+  -- Reject pre-existing user/role mismatches before adding database enforcement.
+  EXECUTE format(
+    'SELECT EXISTS (
+       SELECT 1
+       FROM %I.users AS assigned_user
+       LEFT JOIN %I.roles AS assigned_role ON assigned_role.id = assigned_user.role_id
+       WHERE assigned_role.id IS NULL
+          OR NOT (
+            (assigned_role.company_id = assigned_user.company_id AND assigned_role.is_system IS FALSE)
+            OR (assigned_role.company_id IS NULL AND assigned_role.is_system IS TRUE)
+          )
+     )',
+    target_schema, target_schema
+  ) INTO has_invalid_user_role;
+  IF has_invalid_user_role THEN
+    RAISE EXCEPTION 'GAP-0002 users.role preflight found missing or cross-company role assignments';
+  END IF;
+
+  EXECUTE format(
+    'SELECT EXISTS (
+       SELECT 1 FROM %I.roles
+       WHERE NOT (
+         (company_id IS NOT NULL AND is_system IS FALSE)
+         OR (company_id IS NULL AND is_system IS TRUE)
+       )
+     )',
+    target_schema
+  ) INTO has_invalid_role_scope;
+  IF has_invalid_role_scope THEN
+    RAISE EXCEPTION 'GAP-0002 roles preflight found invalid company/global role classification';
+  END IF;
+END
+$preflight$;
+
 -- Serialize user-role assignment and role-scope mutation on the role identifier.
 -- SECURITY INVOKER is intentional: RLS still constrains the rows visible to the caller.
 CREATE OR REPLACE FUNCTION hrms_security.enforce_runtime_user_role_scope()
@@ -77,67 +139,6 @@ BEGIN
 END
 $role_triggers$;
 
--- GAP-0002: complete default-deny Operational tenant RLS policy set.
--- The release migration runner sets search_path to the selected Operational schema.
--- This file is intentionally schema-relative so it can be applied to a shared or
--- dedicated Operational schema without hard-coding public or a tenant schema name.
--- FORCE RLS is applied to every Prisma model; unresolved global/platform-only tables
--- receive explicit deny policies. Unmapped runtime logins remain fail-closed.
-BEGIN;
-DO $preflight$
-DECLARE target_schema TEXT := current_schema();
-DECLARE expected_table TEXT;
-DECLARE missing_tables TEXT[] := ARRAY[]::TEXT[];
-DECLARE has_invalid_user_role BOOLEAN := FALSE;
-DECLARE has_invalid_role_scope BOOLEAN := FALSE;
-BEGIN
-  IF target_schema IS NULL OR target_schema IN ('pg_catalog', 'information_schema', 'hrms_security') THEN
-    RAISE EXCEPTION 'GAP-0002 RLS requires a tenant Operational schema';
-  END IF;
-  FOREACH expected_table IN ARRAY ARRAY['companies', 'branches', 'departments', 'designations', 'employees', 'employee_photo_consents', 'employee_leave_locks', 'users', 'roles', 'otp_store', 'shifts', 'employee_shifts', 'holidays', 'regularization_requests', 'leave_types', 'leave_balances', 'leave_applications', 'leave_encashments', 'salary_structures', 'employee_salaries', 'payroll_runs', 'payslips', 'payroll_publication_deliveries', 'payroll_bonuses', 'fnf_settlements', 'tds_declarations', 'compliance_filings', 'compliance_files', 'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites', 'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings', 'assets', 'expense_claims', 'expense_policies', 'automation_tasks', 'automation_credentials', 'automation_schedules', 'notification_config', 'accounting_integrations', 'backup_config', 'tenant_db_config', 'tenant_branding', 'audit_logs', 'temp_exports', 'announcements', 'surveys', 'employee_onboarding_draft', 'shift_swap_requests', 'employee_shift_overrides', 'employee_documents', 'employee_bank_accounts', 'password_resets', 'token_blacklist', 'attendance', 'employee_transfers', 'employee_exits', 'exit_checklist_items', 'candidate_stage_history', 'interviews', 'interview_feedback', 'offers', 'performance_goals', 'appraisals', 'training_nominations', 'training_attendance', 'training_feedback', 'training_certificates', 'asset_allocations', 'expense_items', 'automation_logs', 'automation_screenshots', 'announcement_reads', 'survey_questions', 'survey_responses', 'employee_addresses', 'employee_education', 'employee_family', 'employee_prev_employment', 'leave_policy_versions', 'temp_auth_tokens', 'compoff_records', 'pt_slabs', 'lwf_rules', 'portal_urls', 'sync_conflict_logs', 'system_logs'] LOOP
-    IF to_regclass(format('%I.%I', target_schema, expected_table)) IS NULL THEN
-      missing_tables := array_append(missing_tables, expected_table);
-    END IF;
-  END LOOP;
-  IF cardinality(missing_tables) > 0 THEN
-    RAISE EXCEPTION 'GAP-0002 RLS preflight missing Operational tables: %', array_to_string(missing_tables, ', ');
-  END IF;
-  IF to_regprocedure('hrms_security.current_runtime_company_id()') IS NULL THEN
-    RAISE EXCEPTION 'GAP-0002 protected runtime identity function is missing';
-  END IF;
-  -- Reject pre-existing user/role mismatches before adding database enforcement.
-  EXECUTE format(
-    'SELECT EXISTS (
-       SELECT 1
-       FROM %I.users AS assigned_user
-       LEFT JOIN %I.roles AS assigned_role ON assigned_role.id = assigned_user.role_id
-       WHERE assigned_role.id IS NULL
-          OR NOT (
-            (assigned_role.company_id = assigned_user.company_id AND assigned_role.is_system IS FALSE)
-            OR (assigned_role.company_id IS NULL AND assigned_role.is_system IS TRUE)
-          )
-     )',
-    target_schema, target_schema
-  ) INTO has_invalid_user_role;
-  IF has_invalid_user_role THEN
-    RAISE EXCEPTION 'GAP-0002 users.role preflight found missing or cross-company role assignments';
-  END IF;
-
-  EXECUTE format(
-    'SELECT EXISTS (
-       SELECT 1 FROM %I.roles
-       WHERE NOT (
-         (company_id IS NOT NULL AND is_system IS FALSE)
-         OR (company_id IS NULL AND is_system IS TRUE)
-       )
-     )',
-    target_schema
-  ) INTO has_invalid_role_scope;
-  IF has_invalid_role_scope THEN
-    RAISE EXCEPTION 'GAP-0002 roles preflight found invalid company/global role classification';
-  END IF;
-END
-$preflight$;
 
 ALTER TABLE "companies" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "companies" FORCE ROW LEVEL SECURITY;
