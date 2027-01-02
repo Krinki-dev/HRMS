@@ -405,3 +405,41 @@ test('Batch 251 policy design exactly matches all Operational Prisma models and 
   assert.equal(inventory.policy_design.policy_generation_allowed, false);
   assert.equal(inventory.rls_status, 'NOT_ENABLED');
 });
+
+test('Batch 252 documents the database invariant required for company and global-system role assignments', () => {
+  const roleService = fs.readFileSync(path.join(root, 'modules/roles/roles.service.js'), 'utf8');
+  const employeeService = fs.readFileSync(path.join(root, 'modules/employees/employees.service.js'), 'utf8');
+  const seed = fs.readFileSync(path.join(root, 'prisma/seed.js'), 'utf8');
+  const userModel = parseModelBlocks(schema).get('users');
+  const roleModel = parseModelBlocks(schema).get('roles');
+  const review = inventory.direct_company_fk_review.remaining.find((item) => item.relation === 'users.role');
+  const guard = review.batch_252_database_guard_design;
+
+  assert.match(userModel, /company_id\s+String\s*$/m);
+  assert.match(userModel, /role_id\s+String\s*$/m);
+  assert.match(userModel, /role\s+roles\s+@relation\(fields:\s*\[role_id\],\s*references:\s*\[id\]/);
+  assert.match(roleModel, /company_id\s+String\?/);
+  assert.match(roleModel, /is_system\s+Boolean\s+@default\(false\)/);
+
+  assert.match(roleService, /company_id = \$\{companyId\} OR \(company_id IS NULL AND is_system = true\)/);
+  assert.match(roleService, /WHERE id = \$\{userId\}\s+AND company_id = \$\{companyId\}/);
+  assert.match(roleService, /data: \{ role_id: roleId \}/);
+  assert.match(employeeService, /company_id: companyId,\s+name: \{ in: \['Employee', 'employee', 'Staff', 'staff'\] \},\s+is_system: true/);
+  assert.match(employeeService, /role_id: role\.id/);
+  assert.match(seed, /create: \{ id: r\.id, company_id: company\.id/);
+  assert.match(seed, /update: \{ permissions: p\(permissions\) \}/);
+
+  assert.equal(review.status, 'WRITER_TRACE_COMPLETE__APPLICATION_GUARDS_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED');
+  assert.equal(guard.status, 'DESIGN_SPECIFIED__NOT_IMPLEMENTED__PRIVILEGED_TRIGGER_OWNER_AND_CATALOG_PROOF_REQUIRED');
+  for (const required of [
+    'BEFORE INSERT OR UPDATE OF users.company_id, users.role_id',
+    'BEFORE UPDATE OF roles.company_id, roles.is_system, roles.deleted_at',
+    'Serialize user assignment and role scope mutation',
+    'Preserve valid global system-role assignment for any company',
+  ]) assert.ok(guard.required_database_guards.some((item) => item.includes(required)), required);
+  assert.ok(guard.runtime_and_rls_constraints.some((item) => /FORCE RLS/.test(item)));
+  assert.ok(guard.prohibited_shortcuts.some((item) => /MATCH SIMPLE/.test(item)));
+  assert.equal(guard.migration_status, 'NOT_CREATED__NOT_EXECUTED');
+  assert.equal(inventory.policy_generation_allowed, false);
+  assert.equal(inventory.rls_status, 'NOT_ENABLED');
+});
