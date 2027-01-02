@@ -74,6 +74,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     createdEmployees.push(employee);
     const salary = await db.employee_salaries.create({
       data: {
+        company_id: company.id,
         employee_id: employee.id,
         salary_structure_id: structure.id,
         ctc_annual: 3600000,
@@ -150,7 +151,7 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     const result = await payrollService.publishRun(db, run.id, company.id);
     assert.equal(result.published, true);
 
-    const payslips = await db.payslips.findMany({ where: { payroll_run_id: run.id } });
+    const payslips = await db.payslips.findMany({ where: { company_id: company.id, payroll_run_id: run.id } });
     const ledger = await db.payroll_publication_deliveries.findMany({
       where: { company_id: company.id, payroll_run_id: run.id },
     });
@@ -161,30 +162,34 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     await db.employees.update({ where: { id: employees[1] }, data: { deleted_at: null } });
   });
 
-  await t.test('reports and publication exclude a foreign employee linked to a company-owned payroll run', async () => {
+  await t.test('database rejects a foreign employee linked to a company-owned payroll run and reports remain company-scoped', async () => {
     const run = await createLockedRun(10);
-    const foreignPayslip = await db.payslips.create({
-      data: {
-        payroll_run_id: run.id,
-        employee_id: foreignEmployee.id,
-        month: run.month,
-        year: run.year,
-        working_days: 30,
-        present_days: 30,
-        paid_days: 30,
-        gross: 250000,
-        basic: 100000,
-        hra: 50000,
-        total_deductions: 1000,
-        net_salary: 249000,
-        pf_employee: 1200,
-        esi_employee: 300,
-        pt: 500,
-        tds: 700,
-        lwf_employee: 800,
-        lwf_employer: 900,
-      },
-    });
+    await assert.rejects(
+      () => db.payslips.create({
+        data: {
+          company_id: company.id,
+          payroll_run_id: run.id,
+          employee_id: foreignEmployee.id,
+          month: run.month,
+          year: run.year,
+          working_days: 30,
+          present_days: 30,
+          paid_days: 30,
+          gross: 250000,
+          basic: 100000,
+          hra: 50000,
+          total_deductions: 1000,
+          net_salary: 249000,
+          pf_employee: 1200,
+          esi_employee: 300,
+          pt: 500,
+          tds: 700,
+          lwf_employee: 800,
+          lwf_employer: 900,
+        },
+      }),
+      (error) => error.code === 'P2003',
+    );
 
     const monthly = await payrollService.monthlyReport(db, company.id, run.month, run.year);
     const bank = await payrollService.bankTransferReport(db, company.id, run.month, run.year);
@@ -214,10 +219,6 @@ test('payroll publication delivery ledger retries failures and claims concurrent
       assert.ok(rows.every((row) => row.employee_id !== foreignEmployee.id && row.employeeId !== foreignEmployee.id));
     }
     assert.ok(!form16.employees.some((employee) => employee.employeeCode === foreignEmployee.employee_code));
-    await assert.rejects(
-      payrollService.getPayslip(db, run.id, foreignEmployee.id, company.id),
-      /NOT_FOUND/
-    );
 
     const sentRecipients = [];
     const previousSender = emailService.sendPayslip;
@@ -233,12 +234,6 @@ test('payroll publication delivery ledger retries failures and claims concurrent
     }
 
     assert.ok(!sentRecipients.includes('foreign.recipient@example.test'));
-    const foreignAfter = await db.payslips.findUnique({ where: { id: foreignPayslip.id } });
-    assert.equal(foreignAfter.is_published, false);
-    const foreignDelivery = await db.payroll_publication_deliveries.findFirst({
-      where: { company_id: company.id, payroll_run_id: run.id, payslip_id: foreignPayslip.id },
-    });
-    assert.equal(foreignDelivery, null);
     const ownedLedger = await db.payroll_publication_deliveries.findMany({
       where: { company_id: company.id, payroll_run_id: run.id },
     });

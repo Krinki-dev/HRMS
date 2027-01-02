@@ -321,9 +321,11 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     field: "payroll_run",
     foreignTable: "payroll_runs",
     childColumns: [
+      "company_id",
       "payroll_run_id"
     ],
     parentColumns: [
+      "company_id",
       "id"
     ]
   },
@@ -332,9 +334,11 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     field: "employee",
     foreignTable: "employees",
     childColumns: [
+      "company_id",
       "employee_id"
     ],
     parentColumns: [
+      "company_id",
       "id"
     ]
   },
@@ -833,6 +837,150 @@ const OPERATIONAL_PRISMA_RELATIONS = Object.freeze([
     childColumns: ["policy_version_id"],
     parentColumns: ["id"]
   },
+  {
+    table: "regularization_requests",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_encashments",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_encashments",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["company_id", "leave_type_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_encashments",
+    field: "payslip",
+    foreignTable: "payslips",
+    childColumns: ["payslip_id", "employee_id"],
+    parentColumns: ["id", "employee_id"]
+  },
+  {
+    table: "payroll_bonuses",
+    field: "payroll_run",
+    foreignTable: "payroll_runs",
+    childColumns: ["company_id", "payroll_run_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "payroll_bonuses",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "tds_declarations",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+
+  {
+    table: "fnf_settlements",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "fnf_settlements",
+    field: "exit",
+    foreignTable: "employee_exits",
+    childColumns: ["exit_id", "employee_id"],
+    parentColumns: ["id", "employee_id"]
+  },
+  {
+    table: "fnf_settlements",
+    field: "payslip",
+    foreignTable: "payslips",
+    childColumns: ["payslip_id", "employee_id"],
+    parentColumns: ["id", "employee_id"]
+  },
+
+  {
+    table: "expense_claims",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "expense_claims",
+    field: "payslip",
+    foreignTable: "payslips",
+    childColumns: ["payslip_id", "employee_id"],
+    parentColumns: ["id", "employee_id"]
+  },
+
+  {
+    table: "employee_salaries",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "employee_salaries",
+    field: "salary_structure",
+    foreignTable: "salary_structures",
+    childColumns: ["company_id", "salary_structure_id"],
+    parentColumns: ["company_id", "id"]
+  },
+
+  {
+    table: "leave_balances",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_balances",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["company_id", "leave_type_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "employee",
+    foreignTable: "employees",
+    childColumns: ["company_id", "employee_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "leave_type",
+    foreignTable: "leave_types",
+    childColumns: ["company_id", "leave_type_id"],
+    parentColumns: ["company_id", "id"]
+  },
+  {
+    table: "leave_applications",
+    field: "policy_version",
+    foreignTable: "leave_policy_versions",
+    childColumns: ["leave_type_id", "policy_version_id"],
+    parentColumns: ["leave_type_id", "id"]
+  },
+  {
+    table: "otp_store",
+    field: "company",
+    foreignTable: "companies",
+    childColumns: ["company_id"],
+    parentColumns: ["id"]
+  },
 ]);
 
 const CENTRAL_PRISMA_RELATIONS = Object.freeze([
@@ -970,9 +1118,9 @@ const CENTRAL_PRISMA_RELATIONS = Object.freeze([
 ]);
 
 const PRISMA_RELATION_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '4e82793d6857bc43f16342ebae020ab146cd5e44',
+  operationalSchemaBlob: 'd32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
-  operationalRelationCount: 77,
+  operationalRelationCount: 97,
   centralRelationCount: 13,
 });
 

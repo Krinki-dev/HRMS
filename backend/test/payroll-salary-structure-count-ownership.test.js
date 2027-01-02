@@ -24,6 +24,7 @@ test('salary structure list counts only employee salary rows whose employee belo
 
   const result = await payroll.listSalaryStructures(db, COMPANY_A);
   assert.deepEqual(salaryQuery.where, {
+    company_id: COMPANY_A,
     salary_structure_id: { in: ['structure-a'] },
     employee: { company_id: COMPANY_A },
   });
@@ -43,6 +44,7 @@ test('salary structure update ignores assignments owned by another company', asy
 
   await payroll.updateSalaryStructure(db, 'structure-a', COMPANY_A, { name: 'Updated' });
   assert.deepEqual(countWhere, {
+    company_id: COMPANY_A,
     salary_structure_id: 'structure-a',
     employee: { company_id: COMPANY_A },
   });
@@ -61,6 +63,7 @@ test('salary structure deletion ignores assignments owned by another company', a
 
   await payroll.deleteSalaryStructure(db, 'structure-a', COMPANY_A);
   assert.deepEqual(countWhere, {
+    company_id: COMPANY_A,
     salary_structure_id: 'structure-a',
     employee: { company_id: COMPANY_A },
   });

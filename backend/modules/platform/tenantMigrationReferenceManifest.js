@@ -144,60 +144,61 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'leave_balances',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['company_id', 'leave_type_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational Prisma relations; employee and leave type must share the same company.',
+    evidence: 'Batch 228 composite Prisma/PostgreSQL FKs enforce leave_balances company_id against both the Employee and Leave Type.',
   },
   {
     id: 'leave_applications.employee_id+leave_type_id',
     table: 'leave_applications',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['company_id', 'leave_type_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'policyVersion', table: 'leave_policy_versions', childColumns: ['leave_type_id', 'policy_version_id'], parentColumns: ['leave_type_id', 'id'], nullable: true },
     ],
-    evidence: 'Operational Prisma relations; employee and leave type must share the same company.',
+    evidence: 'Batch 228 composite Prisma/PostgreSQL FKs bind Leave Application company/employee/type and ensure an optional policy snapshot belongs to the exact Leave Type.',
   },
   {
     id: 'employee_salaries.employee_id+salary_structure_id',
     table: 'employee_salaries',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'salaryStructure', table: 'salary_structures', childColumns: ['salary_structure_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'salaryStructure', table: 'salary_structures', childColumns: ['company_id', 'salary_structure_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational Prisma relations; employee and salary structure must share the same company.',
+    evidence: 'Batch 227 composite Prisma/PostgreSQL FKs enforce employee_salaries company_id against both the Employee and Salary Structure; cross-company assignments are rejected at the database boundary.',
   },
   {
     id: 'payslips.employee_id+payroll_run_id',
     table: 'payslips',
     scopeAlias: 'payrollRun',
     parents: [
-      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['payroll_run_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['company_id', 'payroll_run_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational Prisma relations; payslip employee and payroll run must share the same company.',
+    evidence: 'Batch 227 composite Prisma/PostgreSQL FKs bind each Payslip company_id to both its Payroll Run and Employee; cross-company pairs are rejected at the database boundary.',
   },
   {
     id: 'payroll_bonuses.employee_id+payroll_run_id',
     table: 'payroll_bonuses',
     scopeAlias: 'payrollRun',
     parents: [
-      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['payroll_run_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'payrollRun', table: 'payroll_runs', childColumns: ['company_id', 'payroll_run_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational reference ledger; bonus employee and payroll run must share the same company.',
+    evidence: 'Batch 223 composite Prisma/PostgreSQL FKs bind bonus company_id to the same-company payroll run and employee.',
   },
   {
     id: 'leave_encashments.employee_id+leave_type_id',
     table: 'leave_encashments',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
-      { alias: 'leaveType', table: 'leave_types', childColumns: ['leave_type_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'leaveType', table: 'leave_types', childColumns: ['company_id', 'leave_type_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Operational reference ledger; employee and leave type must share the same company. Payslip pairing remains deferred.',
+    evidence: 'Batch 222 composite Prisma/PostgreSQL FKs bind encashment company_id to both the same-company employee and leave type; retained as a migration inventory cross-reference check.',
   },
   {
     id: 'training_nominations.employee_id+training_id',
@@ -355,9 +356,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'regularization_requests',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Active Attendance request lifecycle; the request inherits tenant ownership from its employee.',
+    evidence: 'Batch 221 composite Prisma/PostgreSQL FK binds request company_id and employee_id to the same company employee; retained as a migration inventory cross-reference check.',
   },
   {
     id: 'compoff_records.employee_id',
@@ -373,9 +374,9 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'tds_declarations',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Employee TDS declarations inherit ownership from the employee record.',
+    evidence: 'Batch 224 composite Prisma/PostgreSQL FK binds TDS declaration company_id and employee_id to the same company employee; retained as a migration inventory cross-reference check.',
   },
   {
     id: 'temp_auth_tokens.user_id',
@@ -391,18 +392,18 @@ const OPERATIONAL_COMPOUND_REFERENCES = Object.freeze([
     table: 'fnf_settlements',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'FNF settlement employee is the tenant ownership anchor; exit and payslip pairing remain separately deferred.',
+    evidence: 'Batch 225 composite Prisma/PostgreSQL FK binds FnF company_id and employee_id to the same company employee; Exit/employee and optional Payslip/employee pairs are enforced by separate composite FKs.',
   },
   {
     id: 'expense_claims.employee_id',
     table: 'expense_claims',
     scopeAlias: 'employee',
     parents: [
-      { alias: 'employee', table: 'employees', childColumns: ['employee_id'], parentColumns: ['id'], companyColumn: 'company_id', nullable: false },
+      { alias: 'employee', table: 'employees', childColumns: ['company_id', 'employee_id'], parentColumns: ['company_id', 'id'], companyColumn: 'company_id', nullable: false },
     ],
-    evidence: 'Expense claims inherit tenant ownership from the employee; payslip pairing remains separately deferred.',
+    evidence: 'Batch 226 composite Prisma/PostgreSQL FK binds expense claim company_id and employee_id to the same company employee; optional payslip/employee pairing is enforced by a separate composite FK.',
   },
   {
     id: 'appraisals.employee_id+cycle_id',
@@ -440,7 +441,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: false,
-    evidence: 'Operational schema: FNF exit and settlement must belong to the same employee.',
+    evidence: 'Batch 225 composite Prisma/PostgreSQL FK enforces FnF exit_id and employee_id against employee_exits(id, employee_id).',
   },
   {
     id: 'fnf_settlements.payslip_id->payslips.employee_id',
@@ -451,7 +452,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: true,
-    evidence: 'Operational schema: optional FNF payslip must belong to the settlement employee.',
+    evidence: 'Batch 225 composite Prisma/PostgreSQL FK enforces optional FnF payslip_id and employee_id against payslips(id, employee_id).',
   },
   {
     id: 'leave_encashments.payslip_id->payslips.employee_id',
@@ -462,7 +463,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: true,
-    evidence: 'Operational schema: optional leave-encashment payslip must belong to the encashment employee.',
+    evidence: 'Batch 222 composite Prisma/PostgreSQL FK enforces that an optional leave-encashment payslip belongs to the same employee.'
   },
   {
     id: 'expense_claims.payslip_id->payslips.employee_id',
@@ -473,7 +474,7 @@ const OPERATIONAL_MULTI_HOP_REFERENCES = Object.freeze([
     parentKey: 'id',
     parentEmployeeColumn: 'employee_id',
     nullable: true,
-    evidence: 'Operational schema: optional expense-claim payslip must belong to the claim employee.',
+    evidence: 'Batch 226 composite Prisma/PostgreSQL FK enforces optional expense-claim payslip_id and employee_id against payslips(id, employee_id).',
   },
 ]);
 
@@ -564,12 +565,6 @@ const CENTRAL_RETAINED_REFERENCE_DISPOSITIONS = Object.freeze([
 ]);
 
 const OPERATIONAL_SCOPE_DISPOSITIONS = Object.freeze([
-  {
-    table: 'otp_store',
-    scope: 'keyed',
-    key: 'tenant_company_otp_identifier',
-    reason: 'OTP identifier is explicitly namespaced as tenant:<Central tenant UUID>:company:<Operational company UUID>:email:<address>; copy only the exact immutable tenant/company prefix.',
-  },
   {
     table: 'pt_slabs',
     scope: 'global_reference',

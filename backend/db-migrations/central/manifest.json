@@ -50,12 +50,20 @@
       "file": "../20261207_platform_admin_audit_logs.sql"
     },
     {
+      "name": "20261208000000_tenant_operational_company_id_prerequisite.sql",
+      "file": "20261208000000_tenant_operational_company_id_prerequisite.sql"
+    },
+    {
       "name": "20261208000100_platform_admin_bootstrap_tokens.sql",
       "file": "../20261208_platform_admin_bootstrap_tokens.sql"
     },
     {
       "name": "20261208000200_tenant_operational_company_identity.sql",
       "file": "../20261208_tenant_operational_company_identity.sql"
+    },
+    {
+      "name": "20261208000300_platform_admin_bootstrap_tokens_rls.sql",
+      "file": "20261208000300_platform_admin_bootstrap_tokens_rls.sql"
     },
     {
       "name": "20261210000000_candidate_verification_sessions.sql",
@@ -80,6 +88,14 @@
     {
       "name": "20261229000200_tenant_custom_domain_lifecycle.sql",
       "file": "../20261229000200_tenant_custom_domain_lifecycle.sql"
+    },
+    {
+      "name": "20270101100000_tenant_runtime_role_credentials.sql",
+      "file": "20270101100000_tenant_runtime_role_credentials.sql"
+    },
+    {
+      "name": "20270101110000_tenant_runtime_role_provisioning_lease.sql",
+      "file": "20270101110000_tenant_runtime_role_provisioning_lease.sql"
     }
   ]
 }

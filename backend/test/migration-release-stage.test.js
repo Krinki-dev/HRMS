@@ -44,8 +44,22 @@ test('Procfile exposes a one-time release process and a migration-free web proce
 });
 
 
-test('release migration script runs Central first and then all ready Operational tenant targets', () => {
+test('release migration script bootstraps Central and Operational baselines before ready-tenant migrations', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(backendRoot, 'package.json'), 'utf8'));
-  assert.match(pkg.scripts['migrate:release'] || '', /migration-runner\.js --target=central/);
-  assert.match(pkg.scripts['migrate:release'] || '', /migrate-all-operational\.js/);
+  const release = pkg.scripts['migrate:release'] || '';
+  const centralBootstrap = release.indexOf('bootstrap-empty-postgres.js --target=central');
+  const operationalBootstrap = release.indexOf('bootstrap-empty-postgres.js --target=operational');
+  const tenantMigrations = release.indexOf('migrate-all-operational.js');
+  assert.ok(centralBootstrap >= 0, 'Central empty-schema bootstrap must run');
+  assert.ok(operationalBootstrap > centralBootstrap, 'Operational bootstrap must follow Central');
+  assert.ok(tenantMigrations > operationalBootstrap, 'ready-tenant migrations must follow the shared Operational bootstrap');
+  assert.match(release, /validate-release-migrations\.js/);
+});
+
+test('legacy migrate command delegates to the canonical release bootstrap', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(backendRoot, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts.migrate, 'node scripts/deprecated-migrate-command.js');
+  const deprecated = require('../scripts/deprecated-migrate-command');
+  assert.match(deprecated.message, /performs no database operation/);
+  assert.match(deprecated.message, /npm run migrate:release/);
 });

@@ -71,10 +71,11 @@ test('FnF settlement lookup binds the scoped exit and employee together', async 
     },
   };
 
-  const settlement = await _test.findCompanySettlement(tx, 'exit-company-a', 'employee-company-a');
+  const settlement = await _test.findCompanySettlement(tx, 'company-a', 'exit-company-a', 'employee-company-a');
 
   assert.equal(settlement, null);
   assert.deepEqual(captured.where, {
+    company_id: 'company-a',
     exit_id: 'exit-company-a',
     employee_id: 'employee-company-a',
   });
@@ -86,7 +87,7 @@ test('FnF settlement lookup fails closed on a foreign employee without loading t
   const tx = {
     fnf_settlements: {
       findFirst: async ({ where }) => {
-        assert.deepEqual(where, { exit_id: 'exit-company-a', employee_id: 'employee-company-a' });
+        assert.deepEqual(where, { company_id: 'company-a', exit_id: 'exit-company-a', employee_id: 'employee-company-a' });
         return null;
       },
       count: async ({ where }) => { countWhere = where; return 1; },
@@ -94,7 +95,7 @@ test('FnF settlement lookup fails closed on a foreign employee without loading t
   };
 
   await assert.rejects(
-    _test.findCompanySettlement(tx, 'exit-company-a', 'employee-company-a'),
+    _test.findCompanySettlement(tx, 'company-a', 'exit-company-a', 'employee-company-a'),
     /SETTLEMENT_NOT_FOUND/
   );
   assert.deepEqual(countWhere, { exit_id: 'exit-company-a' });

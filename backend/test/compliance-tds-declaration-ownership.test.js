@@ -18,7 +18,7 @@ test('TDS declaration read validates employee company, active state and deletion
         return { id: 'employee-a' };
       },
     },
-    tds_declarations: { findFirst: async ({ where }) => { childRead = true; return { id: 'declaration-a', ...where }; } },
+    tds_declarations: { findFirst: async ({ where }) => { assert.deepEqual(where, { company_id: 'company-a', employee_id: 'employee-a', financial_year: '2026-27' }); childRead = true; return { id: 'declaration-a', ...where }; } },
   };
   const result = await complianceService.getMyDeclaration(db, 'employee-a', 'company-a', '2026-27');
   assert.equal(result.id, 'declaration-a');
@@ -52,4 +52,62 @@ test('TDS declaration save validates active employee ownership inside the write 
   const db = { $transaction: (callback) => callback(tx) };
   await assert.rejects(complianceService.saveDeclaration(db, 'employee-a', 'company-a', { financialYear: '2026-27' }), /NOT_FOUND/);
   assert.equal(childWrite, false);
+});
+
+test('TDS declaration create and update bind every child query and write to the authenticated company', async () => {
+  let createData;
+  let existingWhere;
+  let updateWhere;
+  let updateLookupWhere;
+  const tx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    tds_declarations: {
+      findFirst: async ({ where }) => {
+        if (!existingWhere) {
+          existingWhere = where;
+          return null;
+        }
+        updateLookupWhere = where;
+        return { id: 'declaration-a' };
+      },
+      create: async ({ data }) => {
+        createData = data;
+        return { id: 'declaration-new', ...data };
+      },
+      updateMany: async ({ where }) => {
+        updateWhere = where;
+        return { count: 1 };
+      },
+    },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+
+  const created = await complianceService.saveDeclaration(db, 'employee-a', 'company-a', { financialYear: '2026-27' });
+  assert.equal(created.company_id, 'company-a');
+  assert.deepEqual(existingWhere, { company_id: 'company-a', employee_id: 'employee-a', financial_year: '2026-27' });
+  assert.equal(createData.company_id, 'company-a');
+  assert.equal(createData.employee_id, 'employee-a');
+
+  existingWhere = undefined;
+  updateLookupWhere = undefined;
+  const updateTx = {
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    tds_declarations: {
+      findFirst: async ({ where }) => {
+        if (!updateLookupWhere) {
+          updateLookupWhere = where;
+          return { id: 'declaration-a' };
+        }
+        return { id: 'declaration-a', ...where };
+      },
+      updateMany: async ({ where }) => {
+        updateWhere = where;
+        return { count: 1 };
+      },
+    },
+  };
+  const updateDb = { $transaction: async (callback) => callback(updateTx) };
+  await complianceService.saveDeclaration(updateDb, 'employee-a', 'company-a', { financialYear: '2026-27' });
+  assert.deepEqual(updateLookupWhere, { company_id: 'company-a', employee_id: 'employee-a', financial_year: '2026-27' });
+  assert.deepEqual(updateWhere, { id: 'declaration-a', company_id: 'company-a', employee_id: 'employee-a' });
 });

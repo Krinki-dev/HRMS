@@ -41,6 +41,7 @@ test('Leave application enforces configured Leave Type policies', {
     createdTypes.push(type);
     await db.leave_balances.createMany({
       data: [...balanceYears].map((year) => ({
+        company_id: company.id,
         employee_id: employee.id, leave_type_id: type.id, year,
         opening: 20, accrued: 0, used: 0, pending: 0,
       })),

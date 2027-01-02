@@ -25,6 +25,16 @@ model tenants {
   max_employees     Int       @default(50)
   db_mode           String    @default("cloud")
   db_url            String?
+  runtime_db_url_enc String?
+  runtime_role_name String?
+  runtime_role_status String @default("not_configured")
+  runtime_role_generation Int @default(0)
+  runtime_role_provisioned_at DateTime? @db.Timestamptz
+  runtime_role_rotated_at DateTime? @db.Timestamptz
+  runtime_role_error_code String?
+  runtime_role_lease_token String? @db.Uuid
+  runtime_role_lease_expires_at DateTime? @db.Timestamptz
+  runtime_role_attempts Int @default(0)
   schema_name       String?
   local_db_type     String?
   local_db_host     String?

@@ -3,15 +3,26 @@
 const path = require('node:path');
 const { readMigrationFiles, applyMigrations } = require('./migration-runner');
 
-function resolveOperationalTargets(tenants, resolveStorageTarget) {
+function resolveOperationalTargets(tenants, resolveStorageTarget, { sharedDirectUrl, requireDedicatedDatabaseDirectUrl = false } = {}) {
   if (!Array.isArray(tenants)) throw new Error('INVALID_TENANT_LIST');
   const grouped = new Map();
   for (const tenant of tenants) {
     const target = resolveStorageTarget(tenant);
+    if (target.storageTier === 'dedicated_database' && requireDedicatedDatabaseDirectUrl) {
+      throw new Error('OPERATIONAL_DEDICATED_DATABASE_MIGRATION_CREDENTIAL_REQUIRED');
+    }
     const url = new URL(target.databaseUrl);
     const schema = target.schemaName || 'public';
     url.searchParams.delete('schema');
-    const connectionString = url.toString();
+    let connectionString = url.toString();
+    if (sharedDirectUrl && ['shared', 'dedicated_schema'].includes(target.storageTier)) {
+      const directUrl = new URL(sharedDirectUrl);
+      if (directUrl.pathname !== url.pathname) {
+        throw new Error('OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH');
+      }
+      directUrl.searchParams.delete('schema');
+      connectionString = directUrl.toString();
+    }
     const key = connectionString + '|' + schema;
     const current = grouped.get(key) || { connectionString, schema, tenantIds: [], storageTier: target.storageTier };
     current.tenantIds.push(tenant.id);
@@ -26,6 +37,8 @@ async function migrateAllOperationalTenants({
   poolFactory,
   apply = applyMigrations,
   migrations,
+  sharedDirectUrl,
+  requireDedicatedDatabaseDirectUrl,
 }) {
   if (!centralDb?.tenants?.findMany || typeof resolveStorageTarget !== 'function' || typeof poolFactory !== 'function') {
     throw new Error('OPERATIONAL_MIGRATION_DEPENDENCIES_REQUIRED');
@@ -38,7 +51,9 @@ async function migrateAllOperationalTenants({
     },
     orderBy: { id: 'asc' },
   });
-  const targets = resolveOperationalTargets(tenants, resolveStorageTarget);
+  const targets = resolveOperationalTargets(tenants, resolveStorageTarget, {
+    sharedDirectUrl, requireDedicatedDatabaseDirectUrl,
+  });
   const results = [];
   for (const target of targets) {
     const pool = poolFactory({ connectionString: target.connectionString, max: 1 });
@@ -68,6 +83,8 @@ async function main() {
   try {
     const result = await migrateAllOperationalTenants({
       centralDb: centralPrisma,
+      sharedDirectUrl: process.env.OPERATIONAL_DIRECT_URL || process.env.DEV_TENANT_DIRECT_URL || null,
+      requireDedicatedDatabaseDirectUrl: process.env.NODE_ENV === 'production',
       resolveStorageTarget: (tenant) => resolveTenantStorageTarget(tenant, {
         cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
         decryptValue: (value) => decrypt(value) || value,

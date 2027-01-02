@@ -22,13 +22,18 @@ async function reviewFnFRecovery(db, companyId, assetId, allocationId, actorId, 
     });
     if (!employee) throw new Error('NOT_FOUND');
     if (!actorId || allocation.deduction_requested_by === actorId) throw new Error('FNF_RECOVERY_SEPARATION_OF_DUTIES');
+    const reviewer = await tx.users.findFirst({
+      where: { id: actorId, company_id: companyId, is_active: true, deleted_at: null },
+      select: { id: true },
+    });
+    if (!reviewer) throw new Error('NOT_FOUND');
     const exit = await tx.employee_exits.findFirst({
       where: { employee_id: employee.id, employee: { company_id: companyId, deleted_at: null } },
       orderBy: { created_at: 'desc' }, select: { id: true },
     });
     if (exit) {
       const settlement = await tx.fnf_settlements.findFirst({
-        where: { exit_id: exit.id, employee_id: employee.id }, select: { id: true },
+        where: { company_id: companyId, exit_id: exit.id, employee_id: employee.id }, select: { id: true },
       });
       if (settlement) throw new Error('FNF_DRAFT_ALREADY_CREATED');
     }
@@ -232,6 +237,13 @@ const assetsService = {
         select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
+      if (allocatedBy) {
+        const allocator = await tx.users.findFirst({
+          where: { id: allocatedBy, company_id: companyId, is_active: true, deleted_at: null },
+          select: { id: true },
+        });
+        if (!allocator) throw new Error('NOT_FOUND');
+      }
 
       const alloc = await tx.asset_allocations.create({
         data: {
@@ -264,6 +276,14 @@ const assetsService = {
         where: { id: alloc.employee_id, company_id: companyId, deleted_at: null }, select: { id: true },
       });
       if (!employee) throw new Error('NOT_FOUND');
+      if (recovery.requested) {
+        if (!actorId) throw new Error('NOT_FOUND');
+        const requester = await tx.users.findFirst({
+          where: { id: actorId, company_id: companyId, is_active: true, deleted_at: null },
+          select: { id: true },
+        });
+        if (!requester) throw new Error('NOT_FOUND');
+      }
       if (!['good', 'fair', 'damaged', 'lost'].includes(conditionAtReturn)) throw new Error('INVALID_RETURN_CONDITION');
       const allocationUpdate = await tx.asset_allocations.updateMany({
         where: { id: alloc.id, asset_id: assetId, employee_id: employee.id, returned_at: null },

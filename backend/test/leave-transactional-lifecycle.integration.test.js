@@ -45,6 +45,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
   await createEffectivePolicyVersion(leaveType);
   await db.leave_balances.create({
     data: {
+      company_id: company.id,
       employee_id: employee.id,
       leave_type_id: leaveType.id,
       year: 2027,
@@ -127,9 +128,9 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await assert.rejects(
       db.$executeRaw`
         INSERT INTO public.leave_applications
-          (id, employee_id, leave_type_id, from_date, to_date, days, status, created_at, updated_at)
+          (id, company_id, employee_id, leave_type_id, from_date, to_date, days, status, created_at, updated_at)
         VALUES
-          (${randomUUID()}, ${employee.id}, ${leaveType.id},
+          (${randomUUID()}, ${company.id}, ${employee.id}, ${leaveType.id},
            TIMESTAMP '2027-01-05 00:00:00', TIMESTAMP '2027-01-05 00:00:00', 1, 'pending',
            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       `,
@@ -228,6 +229,7 @@ test('Leave application, approval, rejection and cancellation transitions are at
     await createEffectivePolicyVersion(limitedType);
     await db.leave_balances.create({
       data: {
+        company_id: company.id,
         employee_id: employee.id,
         leave_type_id: limitedType.id,
         year: 2027,

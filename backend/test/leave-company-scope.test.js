@@ -48,6 +48,7 @@ test('self-service applications query is constrained to the authenticated employ
   });
   await leaveService.myApplications(db, EMPLOYEE_A, COMPANY_A, {});
   assert.deepEqual(query.where, {
+    company_id: COMPANY_A,
     employee_id: EMPLOYEE_A,
     employee: { company_id: COMPANY_A },
     leave_type: { company_id: COMPANY_A, deleted_at: null },
@@ -62,6 +63,7 @@ test('self-service balances query is constrained to the authenticated employee a
     },
   });
   await leaveService.getBalances(db, EMPLOYEE_A, COMPANY_A, 2026);
+  assert.equal(query.where.company_id, COMPANY_A);
   assert.equal(query.where.employee_id, EMPLOYEE_A);
   assert.equal(query.where.employee.company_id, COMPANY_A);
   assert.deepEqual(query.where.leave_type, { company_id: COMPANY_A, deleted_at: null });
@@ -79,6 +81,7 @@ test('dashboard non-HR team queries are restricted to direct reports in the same
   const teamScopes = calls.filter(where => Array.isArray(where.employee?.id?.in));
   assert.equal(teamScopes.length, 3);
   for (const where of teamScopes) {
+    assert.equal(where.company_id, COMPANY_A);
     assert.equal(where.employee.company_id, COMPANY_A);
     assert.deepEqual(where.employee.id.in, [EMPLOYEE_A]);
   }
@@ -205,6 +208,7 @@ test('manager approval lookup is limited to direct reports in the same company',
     leaveService.approveLeave(db, 'application-id', COMPANY_A, 'user-id', EMPLOYEE_A, false, [EMPLOYEE_A]),
     /NOT_FOUND/
   );
+  assert.equal(query.where.company_id, COMPANY_A);
   assert.equal(query.where.employee.company_id, COMPANY_A);
   assert.deepEqual(query.where.employee.id.in, [EMPLOYEE_A]);
 });
@@ -220,6 +224,7 @@ test('manager rejection lookup is limited to direct reports in the same company'
     leaveService.rejectLeave(db, 'application-id', COMPANY_A, 'user-id', 'reason', EMPLOYEE_A, false),
     /NOT_FOUND/
   );
+  assert.equal(query.where.company_id, COMPANY_A);
   assert.equal(query.where.employee.company_id, COMPANY_A);
   assert.equal(query.where.employee.reporting_to, EMPLOYEE_A);
 });
@@ -372,6 +377,7 @@ test('leave type creation and initial balances share a transaction with locked c
   assert.ok(lockQuery.values.includes(COMPANY_A));
   assert.deepEqual(balanceRows.map((row) => row.employee_id), ['employee-a', 'employee-b']);
   assert.ok(balanceRows.every((row) => row.leave_type_id === 'leave-type-new'));
+  assert.ok(balanceRows.every((row) => row.company_id === COMPANY_A));
 });
 
 test('manual leave accrual rolls back balance changes when the period ledger audit write fails', async () => {

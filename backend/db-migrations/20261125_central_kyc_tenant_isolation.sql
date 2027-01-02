@@ -25,6 +25,8 @@ ALTER TABLE public.central_kyc_records ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS central_kyc_records_policy
   ON public.central_kyc_records;
+DROP POLICY IF EXISTS central_kyc_records_tenant_policy
+  ON public.central_kyc_records;
 
 CREATE POLICY central_kyc_records_tenant_policy
   ON public.central_kyc_records

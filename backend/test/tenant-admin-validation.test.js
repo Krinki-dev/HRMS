@@ -18,13 +18,18 @@ test('tenant profile updates continue to accept validated contact and capacity f
   const result = validateTenantAdminUpdate({
     maxEmployees: 500,
     adminName: 'Platform Contact',
-    adminEmail: 'contact@example.test',
     adminPhone: '+91 9876543210',
     primaryColor: '#2563eb',
   });
 
   assert.equal(result.valid, true);
   assert.deepEqual(result.errors, []);
+});
+
+test('tenant profile updates reject primary admin email changes until identity rebind is atomic', () => {
+  const result = validateTenantAdminUpdate({ adminEmail: 'new-admin@example.test' });
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(' '), /verified identity-management workflow/);
 });
 
 test('tenant profile updates reject invalid employee limits and contact data', () => {

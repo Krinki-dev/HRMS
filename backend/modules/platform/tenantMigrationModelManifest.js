@@ -59,9 +59,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "employee_shift_overrides",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "GAP-0073 one-day employee shift override; employee, shift and originating swap request must all resolve to the same company. Never treat this date override as a permanent roster assignment."
+    disposition: "Batch 229: direct company_id plus composite Employee, Shift and source Shift Swap Request FKs; Shift Swap override creation and Attendance/Leave readers bind company_id. Legacy override employee/shift mapping fails closed; runtime mapping remains service-validated"
   },
   {
     name: "holidays",
@@ -169,7 +169,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "expense_policies",
     expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
+    disposition: "Batch 226: direct company_id plus composite Employee and optional same-employee Payslip FKs; mounted list/detail/create/approve/reject/delete/receipt paths bind to company. Full lifecycle and catalog proof remain open"
   },
   {
     name: "automation_tasks",
@@ -281,9 +281,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "employee_shifts",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Settings writer ownership checks; Attendance check-in/check-out, Leave working-day and Payroll processing readers constrain related shift to authenticated company and exclude soft-deleted assignments; `employee-shift-company-ownership.integration.test.js` passes a restricted-role two-company corruption fixture for Leave and Attendance. Payroll integration includes a later-effective deleted all-days-off assignment and verifies it does not override the active shift. Full route/writer/catalog proof remains open"
+    disposition: "Batch 229: direct company_id plus composite same-company Employee and Shift FKs; Settings create/update, Employee closure and Attendance/Leave/Payroll readers bind company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "attendance",
@@ -293,25 +293,25 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "leave_balances",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Batch 228: direct company_id plus composite same-company Employee and Leave Type FKs; Leave dashboard, accrual, balance adjustment, Payroll, FnF and comp-off paths persist/filter company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "leave_applications",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Batch 228: direct company_id plus composite Employee, Leave Type and same-Leave-Type policy-version FKs; apply/approve/reject/cancel/correct and Payroll/Leave reader paths bind company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "employee_salaries",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation; Additional 2026-12-26 coverage: ESS /payroll/my-salary uses authenticated active employee, company-owned salary structure and current effective_from/effective_to window; route/component contract and Playwright browser coverage added. Model remains NEEDS_RECHECK pending payroll two-company integration."
+    disposition: "Batch 227: direct company_id plus composite same-company Employee and Salary Structure FKs; Payroll, Attendance and Employee lifecycle paths now persist/filter company_id. Full lifecycle and catalog proof remain open"
   },
   {
     name: "payslips",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Payroll integration; salary-structure ownership; payroll publication restricted-role PostgreSQL suite; payroll/compliance report isolation"
   },
@@ -331,7 +331,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
     name: "exit_checklist_items",
     expectedScope: "dependent",
     status: "NEEDS_RECHECK",
-    disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
+    disposition: "Batch 225: direct company_id plus composite Employee, Exit/Employee and optional Payslip/Employee FKs; mounted Employee Exit preview/finalize/approve/payment routes and asset FnF lookup bind to company. Full lifecycle, catalog and runtime-role proof remain open"
   },
   {
     name: "candidate_stage_history",
@@ -467,9 +467,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "otp_store",
-    expectedScope: "keyed",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Operational auth membership; roles ownership; password-reset workspace and OTP namespace source checks"
+    disposition: "Batch 230: explicit tenant_id + company_id, company FK and tenant/company/identifier/purpose index; OTP create, verify, attempt increment and consume predicates bind both ownership columns. Legacy namespace backfill fails closed on malformed or orphaned records. Full restricted-role runtime RLS and auth lifecycle proof remain open"
   },
   {
     name: "temp_auth_tokens",
@@ -479,9 +479,9 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "regularization_requests",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Leave transactional lifecycle; attendance regularization schema/unit/restricted-role integration"
+    disposition: "Batch 221: direct company_id plus composite Employee FK; Attendance/notification lifecycle and restricted-role verification remain open"
   },
   {
     name: "compoff_records",
@@ -491,25 +491,25 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "leave_encashments",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration covers foreign employee/leave-type references, payslip linking, reprocessing and cross-company corruption; process/delete preflight now reads identifiers only before ownership validation; full lifecycle and catalog proof remains open"
+    disposition: "Batch 222: direct company_id plus composite same-company Employee and Leave Type FKs and employee-bound Payslip FK; full payroll lifecycle, RLS and catalog proof remain open"
   },
   {
     name: "payroll_bonuses",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
-    disposition: "Payroll integration exercises foreign bonus rejection during processing and run deletion; add/remove bonus paths validate employee company; restricted-role positive/negative bonus create/delete tests pass at the latest CI checkpoint"
+    disposition: "Batch 223: direct company_id plus composite same-company payroll-run and employee FKs; payroll process/add/remove/delete paths bind to the company. Full lifecycle, restricted-role and catalog/runtime-role proof remain open"
   },
   {
     name: "fnf_settlements",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Employee exit/FnF unit and restricted-role corruption tests; settlement employee-bound lookup"
   },
   {
     name: "tds_declarations",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Compliance restricted-role PostgreSQL integration (PF/ESI/PT/TDS/LWF, Form 16, TDS self-service); Additional 2026-12-26 coverage: compliance-tds-declaration-ownership.test.js verifies GET/POST require active non-deleted employee in authenticated company and perform no child access/write for foreign or terminal employees. Model remains NEEDS_RECHECK pending full compliance integration."
   },
@@ -527,7 +527,7 @@ const OPERATIONAL_MODEL_MANIFEST = Object.freeze([
   },
   {
     name: "expense_claims",
-    expectedScope: "dependent",
+    expectedScope: "direct",
     status: "NEEDS_RECHECK",
     disposition: "Expenses company-ownership restricted-role integration; claim lookup SQL ownership regression test"
   },
@@ -693,12 +693,12 @@ const CENTRAL_MODEL_MANIFEST = Object.freeze([
 ]);
 
 const MODEL_MANIFEST_SNAPSHOT = Object.freeze({
-  operationalSchemaBlob: '4e82793d6857bc43f16342ebae020ab146cd5e44',
-  operationalMatrixBlob: '38c685d36731bec157da41aca0efafa899667654',
+  operationalSchemaBlob: 'd32c55e4e025e9ee0ca1f5855bbf73d3d0f1bf2e',
+  operationalMatrixBlob: '05fba3a6edc493772022ca2f42af076290ae0bd8',
   centralSchemaBlob: 'cca53fdc36cf9fe845fe902d17bd495e44d3b23d',
   operationalModelCount: 91,
   centralModelCount: 23,
-  operationalScopeCounts: Object.freeze({ direct: 40, dependent: 36, schema_unlinked: 14, root: 1 }),
+  operationalScopeCounts: Object.freeze({ direct: 53, dependent: 32, keyed: 0, global_reference: 3, retained_shared: 2, root: 1 }),
   operationalStatusCounts: Object.freeze({ NEEDS_RECHECK: 74, NOT_ASSESSED: 17 }),
 });
 

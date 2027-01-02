@@ -19,6 +19,7 @@ function tenant(overrides = {}) {
     name: 'Acme HR',
     legal_name: 'Acme HR Private Limited',
     subdomain: 'acme',
+    admin_email: 'admin@acme.test',
     gstin: '07ABCDE1234F1Z5',
     pan: 'ABCDE1234F',
     db_mode: 'cloud',
@@ -55,13 +56,14 @@ function company(overrides = {}) {
   };
 }
 
-function makeDeps({ tenantRow = tenant(), companies = [company()], companyToMap = company() } = {}) {
+function makeDeps({ tenantRow = tenant(), companies = [company()], companyToMap = company(), adminRows = [{ id: ADMIN_ID, email: 'admin@acme.test', company_id: COMPANY_ID, role: { name: 'Super Admin', company_id: COMPANY_ID } }], centralIndexRows = [{ id: '44444444-4444-4444-8444-444444444444' }] } = {}) {
   const calls = { connect: 0, disconnect: 0, updates: 0, audits: [] };
   const centralPrisma = {};
   const withPlatformAdminRLS = async (_prisma, callback) => callback({
     $queryRaw: async (strings) => {
       const sql = strings.join(' ');
       if (sql.includes('FROM public.tenants') && sql.includes('LIMIT 1')) return [tenantRow];
+      if (sql.includes('FROM public.central_user_index')) return centralIndexRows;
       if (sql.includes('FOR UPDATE')) return [{
         ...tenantRow,
         id: TENANT_ID,
@@ -83,6 +85,7 @@ function makeDeps({ tenantRow = tenant(), companies = [company()], companyToMap 
           findMany: async () => companies,
           findFirst: async () => companyToMap,
         },
+        users: { findMany: async () => adminRows },
       };
     }
   }
@@ -153,6 +156,22 @@ test('mapping writes immutable identity and audit event in one Central transacti
   assert.equal(calls.audits[0].event.action, 'tenant.operational_company.mapped');
   assert.equal(calls.audits[0].event.reason, deps.reason);
   assert.equal(calls.audits[0].event.metadata.taxIdentityVerified, true);
+  assert.equal(calls.disconnect, 1);
+});
+
+test('mapping requires exactly one active same-company Super Admin matching the registered admin email', async () => {
+  const { deps, calls } = makeDeps({ adminRows: [] });
+  await assert.rejects(mapTenantOperationalCompany(deps), { code: 'OPERATIONAL_ADMIN_IDENTITY_NOT_VERIFIED' });
+  assert.equal(calls.updates, 0);
+  assert.equal(calls.audits.length, 0);
+  assert.equal(calls.disconnect, 1);
+});
+
+test('mapping requires one active Central index row for the verified Operational admin', async () => {
+  const { deps, calls } = makeDeps({ centralIndexRows: [] });
+  await assert.rejects(mapTenantOperationalCompany(deps), { code: 'CENTRAL_ADMIN_IDENTITY_NOT_VERIFIED' });
+  assert.equal(calls.updates, 0);
+  assert.equal(calls.audits.length, 0);
   assert.equal(calls.disconnect, 1);
 });
 

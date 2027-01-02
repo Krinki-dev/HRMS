@@ -49,11 +49,13 @@ test('regularization submission uses only Prisma fields declared by the model', 
   });
 
   assert.deepEqual(duplicateWhere, {
+    company_id: COMPANY_A,
     employee_id: EMPLOYEE_A,
     date,
     status: 'pending',
   });
   assert.deepEqual(createData, {
+    company_id: COMPANY_A,
     employee_id: EMPLOYEE_A,
     date,
     requested_checkin: requestedCheckIn,
@@ -61,7 +63,7 @@ test('regularization submission uses only Prisma fields declared by the model', 
     reason: 'Please correct my attendance',
     status: 'pending',
   });
-  assert.equal(Object.hasOwn(createData, 'company_id'), false);
+  assert.equal(createData.company_id, COMPANY_A);
   assert.equal(Object.hasOwn(createData, 'requested_check_in'), false);
   assert.equal(Object.hasOwn(createData, 'requested_check_out'), false);
 });
@@ -89,7 +91,7 @@ test('pending regularizations are joined to employees under the authenticated co
 
   const result = await service.getPendingRegularizations(db, COMPANY_A);
 
-  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /INNER JOIN employees AS e\s+ON e\.company_id = rr\.company_id AND e\.id = rr\.employee_id/);
   assert.match(sql, /e\.company_id =/);
   assert.match(sql, /e\.deleted_at IS NULL/);
   assert.deepEqual(values, [COMPANY_A, true, '']);
@@ -122,12 +124,12 @@ test('approval rejects a foreign-company request in the ownership-bound lookup b
     service.approveRegularization(db, 'request-b', COMPANY_A, 'manager-a'),
     /NOT_FOUND/
   );
-  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /INNER JOIN employees AS e\s+ON e\.company_id = rr\.company_id AND e\.id = rr\.employee_id/);
   assert.match(sql, /rr\.id =/);
   assert.match(sql, /rr\.status =/);
   assert.match(sql, /e\.company_id =/);
   assert.match(sql, /e\.deleted_at IS NULL/);
-  assert.deepEqual(values, ['request-b', 'pending', COMPANY_A]);
+  assert.deepEqual(values, ['request-b', COMPANY_A, 'pending']);
   assert.equal(attendanceWrite, false);
   assert.equal(requestWrite, false);
 });
@@ -169,9 +171,9 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
 
   await service.approveRegularization(db, 'request-a', COMPANY_A, 'manager-a');
 
-  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /INNER JOIN employees AS e\s+ON e\.company_id = rr\.company_id AND e\.id = rr\.employee_id/);
   assert.match(sql, /e\.company_id =/);
-  assert.deepEqual(values, ['request-a', 'pending', COMPANY_A]);
+  assert.deepEqual(values, ['request-a', COMPANY_A, 'pending']);
   assert.equal(attendanceArgs.update.check_in, requestedCheckIn);
   assert.equal(attendanceArgs.update.check_out, requestedCheckOut);
   assert.equal(attendanceArgs.create.check_in, requestedCheckIn);
@@ -181,7 +183,7 @@ test('approval uses the schema-declared requested_checkin and requested_checkout
   assert.equal(attendanceArgs.update.ot_type, null);
   assert.equal(attendanceArgs.create.overtime_hours, 1.5);
   assert.deepEqual(updateArgs, {
-    where: { id: 'request-a', employee_id: EMPLOYEE_A, status: 'pending' },
+    where: { id: 'request-a', company_id: COMPANY_A, employee_id: EMPLOYEE_A, status: 'pending' },
     data: { status: 'approved', approved_by: 'manager-a', approved_at: updateArgs.data.approved_at },
   });
   assert.ok(updateArgs.data.approved_at instanceof Date);
@@ -214,7 +216,7 @@ test('regularization notification scopes the request lookup through its company-
     decision: 'approved',
   });
 
-  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /INNER JOIN employees AS e\s+ON e\.company_id = rr\.company_id AND e\.id = rr\.employee_id/);
   assert.match(sql, /rr\.id =/);
   assert.match(sql, /e\.company_id =/);
   assert.match(sql, /e\.deleted_at IS NULL/);
@@ -358,7 +360,8 @@ test('overtime comp-off creates leave balance using only declared fields', async
   assert.equal(balanceArgs.create.employee_id, EMPLOYEE_A);
   assert.equal(balanceArgs.create.leave_type_id, 'comp-off-type-a');
   assert.equal(balanceArgs.create.accrued, 1);
-  assert.equal(Object.hasOwn(balanceArgs.create, 'company_id'), false);
+  assert.equal(balanceArgs.create.company_id, COMPANY_A);
+  assert.equal(balanceArgs.where.company_id, COMPANY_A);
 });
 
 

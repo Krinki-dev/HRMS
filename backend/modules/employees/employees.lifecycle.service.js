@@ -53,6 +53,15 @@ async function getActiveEmployee(tx, companyId, employeeId) {
   return employee;
 }
 
+async function validateCompanyActor(tx, companyId, userId) {
+  if (!userId) return;
+  const actor = await tx.users.findFirst({
+    where: { id: userId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!actor) throw new Error('NOT_FOUND');
+}
+
 async function validateReference(tx, model, id, companyId, label) {
   if (!id) return;
   const row = await tx[model].findFirst({
@@ -65,6 +74,7 @@ async function validateReference(tx, model, id, companyId, label) {
 const lifecycleService = {
   async confirmProbation(db, companyId, employeeId, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       const employee = await getActiveEmployee(tx, companyId, employeeId);
       if (employee.status !== 'probation') throw new Error('EMPLOYEE_NOT_ON_PROBATION');
       const confirmedAt = actor.confirmationDate ? validDate(actor.confirmationDate, 'confirmation_date') : new Date();
@@ -90,6 +100,7 @@ const lifecycleService = {
 
   async transferEmployee(db, companyId, employeeId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       const employee = await getActiveEmployee(tx, companyId, employeeId);
       if (!['active', 'probation'].includes(employee.status)) throw new Error('EMPLOYEE_NOT_ELIGIBLE_FOR_TRANSFER');
       const type = String(input.type || '').toLowerCase();
@@ -150,6 +161,7 @@ const lifecycleService = {
 
         const currentSalaryRows = await tx.employee_salaries.findMany({
           where: {
+            company_id: companyId,
             employee_id: employeeId,
             effective_to: null,
             employee: { company_id: companyId, deleted_at: null },
@@ -192,6 +204,7 @@ const lifecycleService = {
         };
         const closedCurrentSalary = await tx.employee_salaries.updateMany({
           where: {
+            company_id: companyId,
             employee_id: employeeId,
             effective_to: null,
             employee: { company_id: companyId, deleted_at: null },
@@ -202,6 +215,7 @@ const lifecycleService = {
         if (closedCurrentSalary.count !== 1) throw new Error('CURRENT_SALARY_NOT_FOUND');
         salaryRevision = await tx.employee_salaries.create({
           data: {
+            company_id: companyId,
             employee_id: employeeId,
             salary_structure_id: salaryStructure.id,
             ...salaryAmounts,
@@ -264,6 +278,7 @@ const lifecycleService = {
 
   async initiateExit(db, companyId, employeeId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       const employee = await getActiveEmployee(tx, companyId, employeeId);
       if (!['active', 'probation', 'notice'].includes(employee.status)) throw new Error('EMPLOYEE_NOT_ELIGIBLE_FOR_EXIT');
       const separationType = String(input.separationType || '').toLowerCase();
@@ -312,6 +327,7 @@ const lifecycleService = {
 
   async recordFnFSettlement(db, companyId, employeeId, exitId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       await getActiveEmployee(tx, companyId, employeeId);
       const exit = await tx.employee_exits.findFirst({
         where: { id: exitId, employee_id: employeeId, status: { not: 'completed' } },
@@ -327,7 +343,7 @@ const lifecycleService = {
         amounts[field] = value;
       }
       const existing = await tx.fnf_settlements.findFirst({
-        where: { employee_id: employeeId, exit_id: exitId },
+        where: { company_id: companyId, employee_id: employeeId, exit_id: exitId },
         select: { id: true },
       });
       if (existing) throw new Error('FNF_SETTLEMENT_ALREADY_EXISTS');
@@ -335,6 +351,7 @@ const lifecycleService = {
       if (!Number.isSafeInteger(totalPayable) || totalPayable < -2147483648 || totalPayable > 2147483647) throw new Error('INVALID_FNF_AMOUNT');
       const settlement = await tx.fnf_settlements.create({
         data: {
+          company_id: companyId,
           employee_id: employeeId,
           exit_id: exitId,
           salary_days: amounts.salaryDays,
@@ -368,7 +385,7 @@ const lifecycleService = {
       });
       if (!exit) return null;
       const fnfSettlement = await tx.fnf_settlements.findFirst({
-        where: { employee_id: employeeId, exit_id: exit.id },
+        where: { company_id: companyId, employee_id: employeeId, exit_id: exit.id },
       });
       return { ...exit, fnfSettlement };
     });
@@ -376,6 +393,7 @@ const lifecycleService = {
 
   async updateExitChecklistItem(db, companyId, employeeId, exitId, itemId, input, actor = {}) {
     return db.$transaction(async (tx) => {
+      await validateCompanyActor(tx, companyId, actor.userId);
       await getActiveEmployee(tx, companyId, employeeId);
       const exit = await tx.employee_exits.findFirst({
         where: { id: exitId, employee_id: employeeId, status: { not: 'completed' } },
@@ -389,7 +407,7 @@ const lifecycleService = {
       const completed = Boolean(input.completed);
       if (completed && item.item_name === 'Full & Final Settlement') {
         const settlement = await tx.fnf_settlements.findFirst({
-          where: { employee_id: employeeId, exit_id: exitId },
+          where: { company_id: companyId, employee_id: employeeId, exit_id: exitId },
           select: { id: true },
         });
         if (!settlement) throw new Error('FNF_SETTLEMENT_REQUIRED');

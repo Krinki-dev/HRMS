@@ -107,6 +107,7 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
 
   const shiftAssignments = await db.employee_shifts.findMany({
     where: {
+      company_id: companyId,
       employee_id: employeeId,
       deleted_at: null,
       effective_from: { lte: end },
@@ -118,7 +119,7 @@ async function getWorkingDates(db, companyId, employeeId, fromDate, toDate) {
   });
   const shiftOverrides = db.employee_shift_overrides?.findMany
     ? await db.employee_shift_overrides.findMany({
-        where: { employee_id: employeeId, shift_date: { gte: start, lte: end }, shift: { company_id: companyId, deleted_at: null, is_active: true } },
+        where: { company_id: companyId, employee_id: employeeId, shift_date: { gte: start, lte: end }, shift: { company_id: companyId, deleted_at: null, is_active: true } },
         include: { shift: { select: { week_offs: true } } },
       })
     : [];
@@ -210,24 +211,25 @@ const leaveService = {
     const [balances, myPending, myUpcoming, pendingCount, pendingApprovalItems, teamOnLeave] = await Promise.all([
       
       employee ? db.leave_balances.findMany({
-        where: { employee_id: employee.id, year, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { company_id: companyId, employee_id: employee.id, year, leave_type: { company_id: companyId, deleted_at: null } },
         include: { leave_type: { select: { id: true, name: true, code: true, is_paid: true } } },
       }) : Promise.resolve([]),
       
       employee ? db.leave_applications.findMany({
-        where: { employee_id: employee.id, status: 'pending', employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { company_id: companyId, employee_id: employee.id, status: 'pending', employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
         include: { leave_type: { select: { name: true, code: true } } },
         orderBy: { from_date: 'asc' },
       }) : Promise.resolve([]),
       
       employee ? db.leave_applications.findMany({
-        where: { employee_id: employee.id, status: 'approved', from_date: { gte: today }, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { company_id: companyId, employee_id: employee.id, status: 'approved', from_date: { gte: today }, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
         include: { leave_type: { select: { name: true, code: true } } },
         take: 5, orderBy: { from_date: 'asc' },
       }) : Promise.resolve([]),
       
       db.leave_applications.count({
         where: {
+          company_id: companyId,
           status: 'pending',
           employee: approvalEmployeeScope,
           leave_type: { company_id: companyId, deleted_at: null },
@@ -235,6 +237,7 @@ const leaveService = {
       }),
       db.leave_applications.findMany({
         where: {
+          company_id: companyId,
           status: 'pending',
           employee: approvalEmployeeScope,
           leave_type: { company_id: companyId, deleted_at: null },
@@ -249,6 +252,7 @@ const leaveService = {
       
       db.leave_applications.findMany({
         where: {
+          company_id: companyId,
           status:    'approved',
           from_date: { lte: today },
           to_date:   { gte: today },
@@ -291,6 +295,7 @@ const leaveService = {
     const [leaves, holidays] = await Promise.all([
       db.leave_applications.findMany({
         where: {
+          company_id: companyId,
           status:   'approved',
           employee: {
             company_id: companyId,
@@ -321,6 +326,7 @@ const leaveService = {
     logger.debug(`${THEME.ICONS.PROCESS} Listing leave applications for company: ${companyId}`);
 
     const where = {
+      company_id: companyId,
       employee: {
         company_id: companyId,
         ...(Array.isArray(scopedEmployeeIds) ? { id: { in: scopedEmployeeIds } } : {}),
@@ -349,7 +355,7 @@ const leaveService = {
   myApplications: async (db, employeeId, companyId, query = {}) => {
     await requireCompanyEmployee(db, companyId, employeeId);
     const { status, year } = query;
-    const where = { employee_id: employeeId, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } };
+    const where = { company_id: companyId, employee_id: employeeId, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } };
     if (status) where.status = status;
     if (year) {
       where.from_date = {
@@ -438,6 +444,7 @@ const leaveService = {
 
         const overlap = await tx.leave_applications.findFirst({
           where: {
+            company_id: companyId,
             employee_id: employeeId,
             employee: { company_id: companyId },
             leave_type: { company_id: companyId, deleted_at: null },
@@ -453,6 +460,7 @@ const leaveService = {
         if (leaveType.code !== 'LWP') {
           const balance = await tx.leave_balances.findFirst({
             where: {
+              company_id: companyId,
               employee_id: employeeId,
               leave_type_id: leaveTypeId,
               year: from.getFullYear(),
@@ -473,6 +481,7 @@ const leaveService = {
 
         const application = await tx.leave_applications.create({
           data: {
+            company_id: companyId,
             employee_id: employeeId,
             leave_type_id: leaveTypeId,
             policy_version_id: policyVersion.id,
@@ -502,6 +511,7 @@ const leaveService = {
 
   getPendingApprovals: async (db, companyId, isHR = false, managerId = null, scopedEmployeeIds = []) => {
     const where = {
+      company_id: companyId,
       status:   'pending',
       employee: { company_id: companyId, ...(managerId ? { id: { not: managerId } } : {}) },
       leave_type: { company_id: companyId, deleted_at: null },
@@ -542,20 +552,20 @@ const leaveService = {
         ? { company_id: companyId, ...(approverEmployeeId ? { id: { not: approverEmployeeId } } : {}) }
         : { company_id: companyId, id: { in: Array.isArray(scopedEmployeeIds) ? scopedEmployeeIds : [] } };
       const initialApp = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!initialApp) throw new Error('NOT_FOUND');
       await lockCompanyEmployee(tx, companyId, initialApp.employee_id);
       await lockEmployeeLeaveMutex(tx, companyId, initialApp.employee_id);
       await lockCompanyLeaveType(tx, companyId, initialApp.leave_type_id);
       const app = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
       if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
-        where: { id: applicationId, status: 'pending', employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, status: 'pending', employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
         data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
       });
       if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
@@ -581,20 +591,20 @@ const leaveService = {
         ...(!isHR ? { reporting_to: approverEmployeeId || '__no_employee__' } : {}),
       };
       const initialApp = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!initialApp) throw new Error('NOT_FOUND');
       await lockCompanyEmployee(tx, companyId, initialApp.employee_id);
       await lockEmployeeLeaveMutex(tx, companyId, initialApp.employee_id);
       await lockCompanyLeaveType(tx, companyId, initialApp.leave_type_id);
       const app = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
       if (app.status !== 'pending') throw new Error('ALREADY_DECIDED');
 
       const claimed = await tx.leave_applications.updateMany({
-        where: { id: applicationId, status: 'pending', employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, status: 'pending', employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
         data: { status: 'rejected', approved_by: approverId, rejection_reason: reason },
       });
       if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
@@ -612,7 +622,7 @@ const leaveService = {
       await lockCompanyEmployee(tx, companyId, employeeId);
       await lockEmployeeLeaveMutex(tx, companyId, employeeId);
       const app = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee_id: employeeId, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee_id: employeeId, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!app) throw new Error('NOT_FOUND');
       await lockCompanyLeaveType(tx, companyId, app.leave_type_id);
@@ -623,6 +633,7 @@ const leaveService = {
 
       const claimed = await tx.leave_applications.updateMany({
         where: {
+          company_id: companyId,
           id: applicationId,
           employee_id: employeeId,
           status: app.status,
@@ -661,6 +672,7 @@ const leaveService = {
       };
       const application = await tx.leave_applications.findFirst({
         where: {
+          company_id: companyId,
           id: applicationId,
           employee: ownership,
           leave_type: { company_id: companyId, deleted_at: null },
@@ -671,7 +683,7 @@ const leaveService = {
       await lockEmployeeLeaveMutex(tx, companyId, application.employee_id);
       await lockCompanyLeaveType(tx, companyId, application.leave_type_id);
       const currentApplication = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!currentApplication) throw new Error('NOT_FOUND');
       if (targetStatus === currentApplication.status) throw new Error('NO_CHANGE');
@@ -698,6 +710,7 @@ const leaveService = {
 
       const claimed = await tx.leave_applications.updateMany({
         where: {
+          company_id: companyId,
           id: applicationId,
           status: application.status,
           employee: ownership,
@@ -729,7 +742,7 @@ const leaveService = {
       }
 
       const updatedApplication = await tx.leave_applications.findFirst({
-        where: { id: applicationId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
+        where: { id: applicationId, company_id: companyId, employee: ownership, leave_type: { company_id: companyId, deleted_at: null } },
       });
       if (!updatedApplication) throw new Error('NOT_FOUND');
 
@@ -764,7 +777,7 @@ const leaveService = {
     await requireCompanyEmployee(db, companyId, employeeId);
     const y = parseInt(year) || new Date().getFullYear();
     const balances = await db.leave_balances.findMany({
-      where: { employee_id: employeeId, year: y, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, employee_id: employeeId, year: y, employee: { company_id: companyId }, leave_type: { company_id: companyId, deleted_at: null } },
       include: { leave_type: { select: { id: true, name: true, code: true, is_paid: true, encashable: true } } },
     });
     return balances.map(leaveService._fmtBalance);
@@ -773,7 +786,7 @@ const leaveService = {
   getAllBalances: async (db, companyId, year) => {
     const y = parseInt(year) || new Date().getFullYear();
     return db.leave_balances.findMany({
-      where: { year: y, employee: { company_id: companyId, deleted_at: null }, leave_type: { company_id: companyId, deleted_at: null } },
+      where: { company_id: companyId, year: y, employee: { company_id: companyId, deleted_at: null }, leave_type: { company_id: companyId, deleted_at: null } },
       include: {
         employee: { select: { id: true, first_name: true, last_name: true, employee_code: true } },
         leave_type: { select: { id: true, name: true, code: true, is_paid: true } },
@@ -835,6 +848,7 @@ const leaveService = {
       if (employees.length > 0) {
         await tx.leave_balances.createMany({
           data: employees.map((employee) => ({
+            company_id: companyId,
             employee_id: employee.id,
             leave_type_id: lt.id,
             year,
@@ -1004,9 +1018,10 @@ const leaveService = {
           if (!leaveTypeLock.length) continue;
 
           await tx.leave_balances.upsert({
-            where: { employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
+            where: { company_id: companyId, employee_id_leave_type_id_year: { employee_id: emp.id, leave_type_id: lt.id, year } },
             update: { accrued: { increment: effectivePolicy.accrual_days } },
             create: {
+              company_id: companyId,
               employee_id: emp.id,
               leave_type_id: lt.id,
               year,
@@ -1108,18 +1123,19 @@ const leaveService = {
     if (typeof db.$queryRaw === 'function') {
       await db.$queryRaw`
         SELECT id FROM leave_balances
-        WHERE employee_id = ${employeeId} AND leave_type_id = ${leaveTypeId} AND year = ${year}
+        WHERE company_id = ${companyId} AND employee_id = ${employeeId} AND leave_type_id = ${leaveTypeId} AND year = ${year}
         FOR UPDATE
       `;
     }
     await db.leave_balances.upsert({
-      where: { employee_id_leave_type_id_year: { employee_id: employeeId, leave_type_id: leaveTypeId, year } },
+      where: { company_id: companyId, employee_id_leave_type_id_year: { employee_id: employeeId, leave_type_id: leaveTypeId, year } },
       update: {
         ...(pendingDelta  ? { pending: { increment: pendingDelta  } } : {}),
         ...(usedDelta     ? { used:    { increment: usedDelta     } } : {}),
         ...(accruedDelta  ? { accrued: { increment: accruedDelta  } } : {}),
       },
       create: {
+        company_id: companyId,
         employee_id:   employeeId,
         leave_type_id: leaveTypeId,
         year,

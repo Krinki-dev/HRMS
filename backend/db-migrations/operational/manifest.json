@@ -60,6 +60,62 @@
     {
       "name": "20261229113000_leave_policy_versions.sql",
       "file": "20261229113000_leave_policy_versions.sql"
+    },
+    {
+      "name": "20270101000000_shift_swap_company_integrity.sql",
+      "file": "20270101000000_shift_swap_company_integrity.sql"
+    },
+    {
+      "name": "20270101003000_regularization_company_integrity.sql",
+      "file": "20270101003000_regularization_company_integrity.sql"
+    },
+    {
+      "name": "20270101010000_leave_encashment_company_integrity.sql",
+      "file": "20270101010000_leave_encashment_company_integrity.sql"
+    },
+    {
+      "name": "20270101013000_payroll_bonus_company_integrity.sql",
+      "file": "20270101013000_payroll_bonus_company_integrity.sql"
+    },
+    {
+      "name": "20270101020000_tds_declaration_company_integrity.sql",
+      "file": "20270101020000_tds_declaration_company_integrity.sql"
+    },
+    {
+      "name": "20270101023000_fnf_settlement_company_integrity.sql",
+      "file": "20270101023000_fnf_settlement_company_integrity.sql"
+    },
+    {
+      "name": "20270101030000_expense_claim_company_integrity.sql",
+      "file": "20270101030000_expense_claim_company_integrity.sql"
+    },
+    {
+      "name": "20270101033000_payslip_company_integrity.sql",
+      "file": "20270101033000_payslip_company_integrity.sql"
+    },
+    {
+      "name": "20270101040000_employee_salary_company_integrity.sql",
+      "file": "20270101040000_employee_salary_company_integrity.sql"
+    },
+    {
+      "name": "20270101050000_leave_balance_application_company_integrity.sql",
+      "file": "20270101050000_leave_balance_application_company_integrity.sql"
+    },
+    {
+      "name": "20270101060000_employee_shift_company_integrity.sql",
+      "file": "20270101060000_employee_shift_company_integrity.sql"
+    },
+    {
+      "name": "20270101070000_otp_store_tenant_company_integrity.sql",
+      "file": "20270101070000_otp_store_tenant_company_integrity.sql"
+    },
+    {
+      "name": "20270101120000_protected_runtime_role_identity.sql",
+      "file": "20270101120000_protected_runtime_role_identity.sql"
+    },
+    {
+      "name": "20270101130000_company_organization_reference_integrity.sql",
+      "file": "20270101130000_company_organization_reference_integrity.sql"
     }
   ]
 }

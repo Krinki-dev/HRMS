@@ -42,8 +42,9 @@ test('settings shift and holiday operations are scoped to the authenticated comp
   });
   const foreignShiftAssignment = await db.employee_shifts.create({
     data: {
+      company_id: companyB.id,
       employee_id: employeeB.id,
-      shift_id: shiftA.id,
+      shift_id: shiftB.id,
       effective_from: new Date('2026-12-01T00:00:00.000Z'),
     },
   });

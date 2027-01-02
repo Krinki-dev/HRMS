@@ -41,6 +41,15 @@ export const adminApi = {
   getTenantMigrationHistory: (id) =>
     api.get(`/platform/admin/tenants/${id}/migration-history`).then(r => r.data),
 
+  listBackupRetentionHolds: (id) =>
+    api.get(`/platform/admin/backup-retention/${id}/holds`).then(r => r.data),
+
+  placeBackupRetentionHold: (id, data) =>
+    api.post(`/platform/admin/backup-retention/${id}/holds`, data).then(r => r.data),
+
+  releaseBackupRetentionHold: (id, holdId, data) =>
+    api.post(`/platform/admin/backup-retention/${id}/holds/${holdId}/release`, data).then(r => r.data),
+
   updateTenant: (id, data) =>
     api.put(`/platform/admin/tenants/${id}`, data).then(r => r.data),
 

@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const requirePlatformAdmin = require('../shared/middleware/platformAdmin');
+const auth = require('../shared/middleware/auth');
 
 function responseRecorder() {
   return {
@@ -96,10 +97,36 @@ test('platform audit log endpoint is registered behind the admin router guard', 
   assert.equal(routes.length, 1, 'platform audit log endpoint must be registered exactly once');
 });
 
-test('read-only provisioning recovery queue is registered behind the admin router guard', () => {
+test('provisioning recovery queue is registered behind the admin router guard', () => {
   const router = require('../modules/platform/admin.routes');
   const routes = router.stack.filter((layer) => layer.route?.path === '/provisioning-queue');
   assert.equal(routes.length, 1, 'provisioning recovery queue endpoint must be registered exactly once');
+});
+
+test('guarded manual provisioning retry is registered behind the admin router guard', () => {
+  const router = require('../modules/platform/admin.routes');
+  const routes = router.stack.filter((layer) => layer.route?.path === '/provisioning-queue/:id/retry');
+  assert.equal(routes.length, 1, 'manual provisioning recovery endpoint must be registered exactly once');
+  assert.equal(Boolean(routes[0].route.methods?.post), true, 'manual provisioning recovery must use POST');
+  const guardIndex = router.stack.findIndex((layer) => layer.name === 'requirePlatformAdmin');
+  const routeIndex = router.stack.indexOf(routes[0]);
+  assert.ok(guardIndex >= 0 && guardIndex < routeIndex, 'Platform Admin guard must precede provisioning recovery');
+});
+
+test('backup retention hold routes are protected by the Platform Admin guard', () => {
+  const router = require('../modules/platform/plans.routes');
+  const holdRoutes = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds');
+  const list = holdRoutes.filter((layer) => layer.route.methods?.get);
+  const place = holdRoutes.filter((layer) => layer.route.methods?.post);
+  const release = router.stack.filter((layer) => layer.route?.path === '/admin/backup-retention/:tenantId/holds/:holdId/release');
+  assert.equal(list.length, 1);
+  assert.equal(place.length, 1);
+  assert.equal(release.length, 1);
+  for (const layer of [...list, ...place, ...release]) {
+    const handlers = layer.route.stack.map((item) => item.handle);
+    assert.ok(handlers.includes(auth), 'route must include shared authentication middleware');
+    assert.ok(handlers.includes(requirePlatformAdmin), 'route must include the Central Platform Admin guard');
+  }
 });
 
 test('plan administration routes use the shared Central identity guard', () => {
@@ -139,7 +166,16 @@ test('Platform Admin client, billing, plan and document UI API contracts are mou
   );
 
   const adminRoutes = [
+    ['get', '/module-capabilities'],
     ['get', '/stats'],
+    ['get', '/provisioning-queue'],
+    ['post', '/provisioning-queue/:id/retry'],
+    ['get', '/identity-mapping-queue'],
+    ['get', '/tenants/:id/operational-company-candidates'],
+    ['post', '/tenants/:id/operational-company-mapping'],
+    ['get', '/tenants/:id/domain-verification'],
+    ['post', '/tenants/:id/domain-verification'],
+    ['post', '/tenants/:id/domain-verification/cloudflare'],
     ['get', '/audit-logs'],
     ['get', '/provisioning-queue'],
     ['get', '/tenants'],
@@ -148,6 +184,7 @@ test('Platform Admin client, billing, plan and document UI API contracts are mou
     ['post', '/tenants/:id/suspend'],
     ['post', '/tenants/:id/activate'],
     ['get', '/tenants/:id/deletion-readiness'],
+    ['post', '/tenants/:id/delete-permanent'],
     ['delete', '/tenants/:id'],
     ['get', '/tenants/:id/modules'],
     ['put', '/tenants/:id/modules'],

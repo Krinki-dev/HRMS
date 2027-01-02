@@ -89,6 +89,8 @@ test('platform audit accepts the complete Platform Admin mutation catalog', asyn
     { action: 'tenant.notifications.updated', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { changedFields: ['email_host'], emailSecretUpdated: true } },
     { action: 'tenant.notifications.smtp_test_sent', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { deliveryVerified: true } },
     { action: 'platform.smtp_test_sent', targetType: 'platform_settings', metadata: { deliveryVerified: true } },
+    { action: 'backup.retention_hold.placed', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { holdId: '55555555-5555-4555-8555-555555555555', reason: 'Legal hold requested by counsel' } },
+    { action: 'backup.retention_hold.released', targetType: 'tenant', targetId: '22222222-2222-4222-8222-222222222222', metadata: { holdId: '55555555-5555-4555-8555-555555555555', reason: 'Legal hold released after review' } },
   ];
 
   for (const event of events) {

@@ -34,6 +34,7 @@ test('salary structure employee counts exclude foreign-company employees under r
   });
   const salaryA = await db.employee_salaries.create({
     data: {
+      company_id: companyA.id,
       employee_id: employeeA.id,
       salary_structure_id: structureA.id,
       ctc_annual: 600000,
@@ -46,8 +47,9 @@ test('salary structure employee counts exclude foreign-company employees under r
   });
   const salaryBForeignReference = await db.employee_salaries.create({
     data: {
+      company_id: companyB.id,
       employee_id: employeeB.id,
-      salary_structure_id: structureA.id,
+      salary_structure_id: structureB.id,
       ctc_annual: 600000,
       basic: 20000,
       hra: 5000,
@@ -58,8 +60,9 @@ test('salary structure employee counts exclude foreign-company employees under r
   });
   const salaryBForeignUpdateReference = await db.employee_salaries.create({
     data: {
+      company_id: companyB.id,
       employee_id: employeeB.id,
-      salary_structure_id: structureForForeignUpdate.id,
+      salary_structure_id: structureB.id,
       ctc_annual: 600000,
       basic: 20000,
       hra: 5000,
@@ -70,8 +73,9 @@ test('salary structure employee counts exclude foreign-company employees under r
   });
   const salaryBForeignDeleteReference = await db.employee_salaries.create({
     data: {
+      company_id: companyB.id,
       employee_id: employeeB.id,
-      salary_structure_id: structureForForeignDelete.id,
+      salary_structure_id: structureB.id,
       ctc_annual: 600000,
       basic: 20000,
       hra: 5000,

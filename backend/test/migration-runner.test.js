@@ -16,9 +16,14 @@ test('versioned migration target requires an explicit target and target-specific
   assert.throws(() => resolveTarget(undefined, {}), /MIGRATION_TARGET_REQUIRED/);
   assert.throws(() => resolveTarget('central', {}), /MIGRATION_DATABASE_URL_REQUIRED/);
   assert.throws(() => resolveTarget('operational', { DEV_TENANT_DATABASE_URL: 'postgres://tenant' }), /OPERATIONAL_MIGRATION_SCHEMA_REQUIRED/);
-  assert.deepEqual(resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central' }),
+  assert.deepEqual(resolveTarget('central', { CENTRAL_DATABASE_DIRECT_URL: 'postgres://central', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }),
     { target: 'central', connectionString: 'postgres://central', schema: 'public', ledger: 'hrms_central_schema_migrations' });
-  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
+  assert.throws(() => resolveTarget('central', { CENTRAL_DIRECT_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }), /CENTRAL_MIGRATION_SCHEMA_MUST_BE_PUBLIC/);
+  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }).schema, 'tenant_a');
+  assert.throws(() => resolveTarget('central', { CENTRAL_DATABASE_URL: 'postgres://central', CENTRAL_MIGRATION_SCHEMA: 'central_custom' }), /CENTRAL_MIGRATION_SCHEMA_MUST_BE_PUBLIC/);
+  assert.throws(() => resolveTarget('central', { NODE_ENV: 'production', CENTRAL_DATABASE_URL: 'postgres://runtime' }), /CENTRAL_MIGRATION_DIRECT_URL_REQUIRED/);
+  assert.throws(() => resolveTarget('operational', { NODE_ENV: 'production', DEV_TENANT_DIRECT_URL: 'postgres://runtime', OPERATIONAL_MIGRATION_SCHEMA: 'public' }), /OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED/);
+  assert.equal(resolveTarget('operational', { DEV_TENANT_DIRECT_URL: 'postgres://tenant', OPERATIONAL_MIGRATION_SCHEMA: 'tenant_a' }, 'tenant_override').schema, 'tenant_override');
 });
 
 test('migration files require immutable timestamped names and non-empty SQL', () => {
@@ -42,7 +47,9 @@ test('versioned runner serializes a release, records successful SQL and skips id
     async query(sql, params = []) {
       statements.push(sql);
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: '20261227090000_example.sql' }] };
+      if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'public.hrms_operational_schema_baselines' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: 'baseline', fingerprint: 'c'.repeat(64) }] };
+      if (sql.startsWith('SELECT migration_name, checksum')) return { rows: [...ledger.entries()].map(([migration_name, checksum]) => ({ migration_name, checksum })) };
       if (sql.startsWith('SELECT checksum')) {
         const migrationName = params[0];
         return { rows: ledger.has(migrationName) ? [{ checksum: ledger.get(migrationName) }] : [] };
@@ -68,7 +75,9 @@ test('versioned runner refuses checksum drift for an already applied migration',
   const client = {
     async query(sql) {
       if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
-      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1' }] };
+      if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: 'public.hrms_central_schema_baselines' }] };
+      if (sql.startsWith('SELECT baseline_id')) return { rows: [{ baseline_id: 'approved-baseline-v1', baseline_version: 'baseline', fingerprint: 'c'.repeat(64) }] };
+      if (sql.startsWith('SELECT migration_name, checksum')) return { rows: [{ migration_name: migration.name, checksum: 'a'.repeat(64) }] };
       if (sql.startsWith('SELECT checksum')) return { rows: [{ checksum: 'a'.repeat(64) }] };
       return { rows: [] };
     },
@@ -112,7 +121,7 @@ test('schema fingerprint is stable and includes the security-relevant catalog su
   const second = await computeSchemaFingerprint(client, 'public');
   assert.equal(first.fingerprint, second.fingerprint);
   assert.match(first.fingerprint, /^[a-f0-9]{64}$/);
-  assert.deepEqual(Object.keys(first.catalog), ['tables', 'columns', 'constraints', 'indexes', 'policies', 'triggers', 'routines', 'grants', 'enumTypes']);
+  assert.deepEqual(Object.keys(first.catalog), ['tables', 'columns', 'constraints', 'indexes', 'views', 'materializedViews', 'partitioning', 'policies', 'triggers', 'routines', 'grants', 'columnGrants', 'sequenceGrants', 'routineGrants', 'schema', 'defaultGrants', 'extensions', 'sequences', 'types', 'enumTypes']);
 });
 
 test('baseline adoption refuses a catalog that does not match the approved fingerprint', async () => {
@@ -180,12 +189,44 @@ test('current Central and Operational manifests resolve every migration and pres
   const root = path.resolve(__dirname, '../db-migrations');
   const operational = readMigrationFiles(path.join(root, 'operational'));
   const central = readMigrationFiles(path.join(root, 'central'));
-  assert.equal(operational.length, 15);
-  assert.equal(central.length, 20);
+  assert.equal(operational.length, 27);
+  assert.equal(central.length, 23);
+  assert.ok(operational.some((migration) => migration.name === '20270101070000_otp_store_tenant_company_integrity.sql'));
+
+  const identityPrerequisiteIndex = central.findIndex((migration) => migration.name === '20261208000000_tenant_operational_company_id_prerequisite.sql');
+  const bootstrapTokensIndex = central.findIndex((migration) => migration.name === '20261208000100_platform_admin_bootstrap_tokens.sql');
+  const identityEnforcementIndex = central.findIndex((migration) => migration.name === '20261208000200_tenant_operational_company_identity.sql');
+  const bootstrapTokensRlsIndex = central.findIndex((migration) => migration.name === '20261208000300_platform_admin_bootstrap_tokens_rls.sql');
+  assert.ok(identityPrerequisiteIndex >= 0, 'Central operational-company identity prerequisite must be registered');
+  assert.ok(identityPrerequisiteIndex < bootstrapTokensIndex, 'operational_company_id must exist before bootstrap-token migration');
+  assert.ok(bootstrapTokensIndex < identityEnforcementIndex, 'identity uniqueness and immutability migration must follow the prerequisite and token table');
+  assert.ok(identityEnforcementIndex < bootstrapTokensRlsIndex, 'bootstrap-token RLS must follow token table creation');
+  assert.match(central[identityPrerequisiteIndex].sql, /ADD COLUMN IF NOT EXISTS operational_company_id UUID/i);
+  assert.match(central[bootstrapTokensRlsIndex].sql, /ENABLE ROW LEVEL SECURITY/i);
+  assert.match(central[bootstrapTokensRlsIndex].sql, /CREATE POLICY platform_admin_bootstrap_tokens_platform_admin/i);
 
   const retention = central.find((migration) => migration.name === '20261229000100_backup_retention_policy.sql');
   assert.ok(retention, 'Central retention migration must be loaded from its manifest');
   assert.match(retention.sql, /CHECK \(sha256 ~ '\^\[0-9a-f\]\{64\}\$'\)/);
   assert.doesNotMatch(retention.sql.trim(), /COMMIT;$/);
   assert.doesNotMatch(retention.sql, /COMMIT;\s*\),/);
+});
+
+
+test('versioned runner refuses a missing baseline without creating metadata tables', async () => {
+  const statements = [];
+  const client = {
+    async query(sql) {
+      statements.push(sql);
+      if (sql.startsWith('SELECT schema_name')) return { rows: [{ schema_name: 'public' }] };
+      if (sql.startsWith('SELECT to_regclass')) return { rows: [{ table_name: null }] };
+      return { rows: [] };
+    },
+    release() {},
+  };
+  await assert.rejects(applyMigrations({
+    pool: { connect: async () => client }, target: 'central', schema: 'public',
+    migrations: [{ name: '20261227090000_example.sql', checksum: 'a'.repeat(64), sql: 'SELECT 1;' }],
+  }), /MIGRATION_BASELINE_NOT_ADOPTED/);
+  assert.equal(statements.some((sql) => sql.startsWith('CREATE TABLE')), false);
 });

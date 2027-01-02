@@ -43,6 +43,7 @@ const getEffectiveShift = async (db, employeeId, companyId, date) => {
   if (db.employee_shift_overrides?.findFirst) {
     const override = await db.employee_shift_overrides.findFirst({
       where: {
+        company_id: companyId,
         employee_id: employeeId,
         shift_date: date,
         shift: { company_id: companyId, deleted_at: null, is_active: true },
@@ -54,6 +55,7 @@ const getEffectiveShift = async (db, employeeId, companyId, date) => {
   if (!db.employee_shifts?.findFirst) return null;
   const assignment = await db.employee_shifts.findFirst({
     where: {
+      company_id: companyId,
       employee_id: employeeId,
       deleted_at: null,
       effective_from: { lte: date },
@@ -105,16 +107,16 @@ const formatMinutes = (totalMinutes) => {
 };
 
 const findCompanyRegularizationRequest = async (db, requestId, companyId, status = 'pending') => {
-  // regularization_requests has no company_id or Prisma Employee relation.
-  // Enforce ownership in the lookup itself instead of fetching a foreign row
-  // and checking its employee in a later query.
+  // Keep both the child ownership key and parent binding in the lookup so
+  // ownership remains explicit even if an employee is reassigned concurrently.
   const rows = await db.$queryRaw`
-    SELECT rr.id, rr.employee_id, rr.date, rr.requested_checkin, rr.requested_checkout
+    SELECT rr.id, rr.company_id, rr.employee_id, rr.date, rr.requested_checkin, rr.requested_checkout
     FROM regularization_requests AS rr
-    INNER JOIN employees AS e ON e.id = rr.employee_id
+    INNER JOIN employees AS e
+      ON e.company_id = rr.company_id AND e.id = rr.employee_id
     WHERE rr.id = ${requestId}
+      AND rr.company_id = ${companyId}
       AND rr.status = ${status}
-      AND e.company_id = ${companyId}
       AND e.deleted_at IS NULL
     LIMIT 1
   `;
@@ -603,13 +605,14 @@ const attendanceService = {
 
         const targetDate = new Date(date);
         const existing = await tx.regularization_requests.findFirst({
-          where: { employee_id: employee.id, date: targetDate, status: 'pending' },
+          where: { company_id: companyId, employee_id: employee.id, date: targetDate, status: 'pending' },
           select: { id: true },
         });
         if (existing) throw new Error('DUPLICATE_REQUEST');
 
         return tx.regularization_requests.create({
           data: {
+            company_id: companyId,
             employee_id: employee.id,
             date: targetDate,
             requested_checkin: requestedCheckIn ? new Date(requestedCheckIn) : null,
@@ -627,8 +630,7 @@ const attendanceService = {
 
   getPendingRegularizations: async (db, companyId, scopedEmployeeIds = null) => {
     if (Array.isArray(scopedEmployeeIds) && scopedEmployeeIds.length === 0) return [];
-    // The Prisma model intentionally has no employee relation or company_id column.
-    // Join through employees so company and hierarchy predicates are enforced in SQL.
+    // Company ownership is stored on the request and reinforced by a composite employee FK.
     return db.$queryRaw`
       SELECT
         rr.id,
@@ -651,8 +653,9 @@ const attendanceService = {
           'employee_code', e.employee_code
         ) AS employee
       FROM regularization_requests AS rr
-      INNER JOIN employees AS e ON e.id = rr.employee_id
-      WHERE e.company_id = ${companyId}
+      INNER JOIN employees AS e
+        ON e.company_id = rr.company_id AND e.id = rr.employee_id
+      WHERE rr.company_id = ${companyId}
         AND e.deleted_at IS NULL
         AND (${scopedEmployeeIds === null} OR e.id = ANY(string_to_array(${Array.isArray(scopedEmployeeIds) ? scopedEmployeeIds.join(',') : ''}, ',')::text[]))
         AND rr.status = 'pending'
@@ -668,7 +671,7 @@ const attendanceService = {
     const claimed = await tx.regularization_requests.updateMany({
       // Keep the employee binding observed and company-validated above in the
       // compare-and-set itself; a concurrent reassignment must not be approved.
-      where: { id: requestId, employee_id: Array.isArray(scopedEmployeeIds) ? { equals: req.employee_id, in: scopedEmployeeIds } : req.employee_id, status: 'pending' },
+      where: { id: requestId, company_id: companyId, employee_id: Array.isArray(scopedEmployeeIds) ? { equals: req.employee_id, in: scopedEmployeeIds } : req.employee_id, status: 'pending' },
       data: { status: 'approved', approved_by: approverId, approved_at: new Date() },
     });
     if (claimed.count !== 1) throw new Error('ALREADY_DECIDED');
@@ -720,7 +723,7 @@ const attendanceService = {
 
     // Compare-and-set prevents two approvers from deciding the same pending request.
     const updated = await tx.regularization_requests.updateMany({
-      where: { id: request.id, employee_id: Array.isArray(scopedEmployeeIds) ? { equals: request.employee_id, in: scopedEmployeeIds } : request.employee_id, status: 'pending' },
+      where: { id: request.id, company_id: companyId, employee_id: Array.isArray(scopedEmployeeIds) ? { equals: request.employee_id, in: scopedEmployeeIds } : request.employee_id, status: 'pending' },
       data: { status: 'rejected', approved_by: approverId, rejection_reason: String(reason).trim() },
     });
     if (updated.count !== 1) throw new Error('ALREADY_DECIDED');
@@ -771,6 +774,7 @@ const attendanceService = {
       const shiftAssignment = tx.employee_shifts?.findFirst
         ? await tx.employee_shifts.findFirst({
             where: {
+              company_id: companyId,
               employee_id: record.employee_id,
               deleted_at: null,
               effective_from: { lte: record.date },
@@ -790,12 +794,14 @@ const attendanceService = {
       const year = new Date(record.date).getFullYear();
       await tx.leave_balances.upsert({
         where: {
+          company_id: companyId,
           employee_id_leave_type_id_year: {
             employee_id: record.employee_id, leave_type_id: compOffType.id, year,
           },
         },
         update: { accrued: { increment: compOffDays } },
         create: {
+          company_id: companyId,
           employee_id: record.employee_id,
           leave_type_id: compOffType.id,
           year,
@@ -806,6 +812,7 @@ const attendanceService = {
     } else {
       const salaryRows = await tx.employee_salaries.findMany({
         where: {
+          company_id: companyId,
           employee_id: record.employee_id,
           effective_from: { lte: record.date },
           OR: [{ effective_to: null }, { effective_to: { gt: record.date } }],

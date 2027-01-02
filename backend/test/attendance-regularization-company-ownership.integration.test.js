@@ -24,6 +24,7 @@ test('Attendance regularization reads and decisions are scoped through employee 
   });
   const requestB = await db.regularization_requests.create({
     data: {
+      company_id: companyB.id,
       employee_id: employeeB.id,
       date: new Date('2026-12-10T00:00:00.000Z'),
       requested_checkin: new Date('2026-12-10T04:00:00.000Z'),

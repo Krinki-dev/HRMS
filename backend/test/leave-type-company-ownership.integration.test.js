@@ -30,17 +30,61 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
   const leaveTypeDeleteA = await db.leave_types.create({
     data: { company_id: companyA.id, name: 'Company A Deletable Leave', code: 'A-DELETE' },
   });
-  const corruptBalance = await db.leave_balances.create({
-    data: { employee_id: employeeA.id, leave_type_id: leaveTypeB.id, year: 2026, opening: 50 },
+  const policyVersionA = await db.leave_policy_versions.create({
+    data: { leave_type_id: leaveTypeA.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeA.name, code: leaveTypeA.code, is_paid: true, accrual_type: 'yearly', accrual_days: 12, accrual_from: 'joining', prorate_first_month: true, max_balance: null, carry_forward: false, max_carry_forward: null, encashable: false, min_days_per_app: 0.5, max_days_per_app: null, advance_notice_days: 0, allow_past_date: false, gap_between_apps_days: 0, half_day_allowed: true, document_required: 'never', document_after_days: null, gender_specific: 'all', min_service_months: 0, is_active: true } },
   });
-  const corruptApplication = await db.leave_applications.create({
+  const policyVersionB = await db.leave_policy_versions.create({
+    data: { leave_type_id: leaveTypeB.id, version_number: 1, effective_from: new Date('2026-01-01T00:00:00.000Z'), policy_snapshot: { name: leaveTypeB.name } },
+  });
+  await assert.rejects(
+    () => db.leave_balances.create({
+      data: { company_id: companyA.id, employee_id: employeeA.id, leave_type_id: leaveTypeB.id, year: 2026, opening: 50 },
+    }),
+    (error) => error.code === 'P2003',
+  );
+  const foreignBalance = await db.leave_balances.create({
+    data: { company_id: companyB.id, employee_id: employeeB.id, leave_type_id: leaveTypeB.id, year: 2026, opening: 50 },
+  });
+  await assert.rejects(
+    () => db.leave_applications.create({
+      data: {
+        company_id: companyA.id,
+        employee_id: employeeA.id,
+        leave_type_id: leaveTypeB.id,
+        from_date: new Date('2026-12-20T00:00:00.000Z'),
+        to_date: new Date('2026-12-20T00:00:00.000Z'),
+        days: 1,
+        reason: 'Cross-company leave type probe',
+        status: 'pending',
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
+  await assert.rejects(
+    () => db.leave_applications.create({
+      data: {
+        company_id: companyB.id,
+        employee_id: employeeB.id,
+        leave_type_id: leaveTypeB.id,
+        policy_version_id: policyVersionA.id,
+        from_date: new Date('2026-12-21T00:00:00.000Z'),
+        to_date: new Date('2026-12-21T00:00:00.000Z'),
+        days: 1,
+        status: 'pending',
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
+  const foreignApplication = await db.leave_applications.create({
     data: {
-      employee_id: employeeA.id,
+      company_id: companyB.id,
+      employee_id: employeeB.id,
       leave_type_id: leaveTypeB.id,
+      policy_version_id: policyVersionB.id,
       from_date: new Date('2026-12-20T00:00:00.000Z'),
       to_date: new Date('2026-12-20T00:00:00.000Z'),
       days: 1,
-      reason: 'Legacy foreign leave type reference',
+      reason: 'Company B leave application',
       status: 'pending',
     },
   });
@@ -71,26 +115,27 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     assert.equal(dashboard.pendingApprovals, 0);
   });
 
-  await t.test('manual accrual leaves corrupted foreign leave-type balances untouched', async () => {
+  await t.test('manual accrual leaves Company B leave balances untouched', async () => {
     await leave.manualAccrue(db, companyA.id, null);
 
     const foreignBalanceAfter = await db.leave_balances.findUnique({
-      where: { id: corruptBalance.id },
+      where: { id: foreignBalance.id },
       select: { opening: true, accrued: true, used: true, pending: true },
     });
     assert.deepEqual(foreignBalanceAfter, {
       opening: 50,
-      accrued: corruptBalance.accrued,
-      used: corruptBalance.used,
+      accrued: foreignBalance.accrued,
+      used: foreignBalance.used,
       pending: 0,
     });
 
+    const currentISTYear = Number(new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 4));
     const ownBalance = await db.leave_balances.findUnique({
       where: {
         employee_id_leave_type_id_year: {
           employee_id: employeeA.id,
           leave_type_id: leaveTypeA.id,
-          year: new Date().getFullYear(),
+          year: currentISTYear,
         },
       },
       select: { employee_id: true, leave_type_id: true },
@@ -100,15 +145,15 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
 
   await t.test('company A cannot approve, reject, cancel or adjust a foreign leave-type record', async () => {
     await assert.rejects(
-      () => leave.approveLeave(db, corruptApplication.id, companyA.id, 'company-a-approver', null, true),
+      () => leave.approveLeave(db, foreignApplication.id, companyA.id, 'company-a-approver', null, true),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
-      () => leave.rejectLeave(db, corruptApplication.id, companyA.id, 'company-a-approver', 'Not a Company A leave type', null, true),
+      () => leave.rejectLeave(db, foreignApplication.id, companyA.id, 'company-a-approver', 'Not a Company A leave type', null, true),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
-      () => leave.cancelLeave(db, corruptApplication.id, employeeA.id, companyA.id),
+      () => leave.cancelLeave(db, foreignApplication.id, employeeA.id, companyA.id),
       { message: 'NOT_FOUND' },
     );
     await assert.rejects(
@@ -117,8 +162,8 @@ test('Leave applications and balances cannot expose or mutate foreign-company le
     );
 
     const [application, balance] = await Promise.all([
-      db.leave_applications.findUnique({ where: { id: corruptApplication.id }, select: { status: true } }),
-      db.leave_balances.findUnique({ where: { id: corruptBalance.id }, select: { opening: true, pending: true } }),
+      db.leave_applications.findUnique({ where: { id: foreignApplication.id }, select: { status: true } }),
+      db.leave_balances.findUnique({ where: { id: foreignBalance.id }, select: { opening: true, pending: true } }),
     ]);
     assert.equal(application.status, 'pending');
     assert.equal(balance.opening, 50);

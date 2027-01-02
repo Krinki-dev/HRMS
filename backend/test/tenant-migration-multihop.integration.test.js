@@ -31,6 +31,8 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
   const crossCompanyKycId = randomUUID();
   const missingEmployeeKycId = randomUUID();
   const leaveApplicationId = randomUUID();
+  const leaveTypeId = randomUUID();
+  const leaveBalanceId = randomUUID();
   const exitId = randomUUID();
   const payslipId = randomUUID();
   const missingId = randomUUID();
@@ -122,23 +124,32 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.attendance (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL, leave_application_id UUID
       );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_types (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_policy_versions (
+        id UUID PRIMARY KEY, leave_type_id UUID NOT NULL
+      );
+      CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_balances (
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, leave_type_id UUID NOT NULL
+      );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_applications (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, leave_type_id UUID NOT NULL, policy_version_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.employee_exits (
         id UUID PRIMARY KEY, employee_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.payslips (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.fnf_settlements (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL, exit_id UUID NOT NULL, payslip_id UUID
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, exit_id UUID NOT NULL, payslip_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.leave_encashments (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL, payslip_id UUID
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, payslip_id UUID
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.expense_claims (
-        id UUID PRIMARY KEY, employee_id UUID NOT NULL, payslip_id UUID
+        id UUID PRIMARY KEY, company_id UUID NOT NULL, employee_id UUID NOT NULL, payslip_id UUID
       );
     `);
     await pool.query(
@@ -203,8 +214,16 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [randomUUID(), employeeId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, employee_id) VALUES ($1, $2)`,
-      [leaveApplicationId, otherEmployeeId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_types (id, company_id) VALUES ($1, $2)`,
+      [leaveTypeId, companyId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_balances (id, company_id, employee_id, leave_type_id) VALUES ($1, $2, $3, $4)`,
+      [leaveBalanceId, companyId, employeeId, leaveTypeId]
+    );
+    await pool.query(
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_applications (id, company_id, employee_id, leave_type_id, policy_version_id) VALUES ($1, $2, $3, $4, NULL)`,
+      [leaveApplicationId, companyId, otherEmployeeId, leaveTypeId]
     );
     await pool.query(
       `INSERT INTO ${quoteIdentifier(sourceSchema)}.attendance (id, employee_id, leave_application_id)
@@ -216,21 +235,21 @@ test('checks employee-mediated attendance, FNF, leave and expense references in 
       [exitId, otherEmployeeId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.payslips (id, employee_id) VALUES ($1, $2)`,
-      [payslipId, otherEmployeeId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.payslips (id, company_id, employee_id) VALUES ($1, $2, $3)`,
+      [payslipId, otherCompanyId, otherEmployeeId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.fnf_settlements (id, employee_id, exit_id, payslip_id)
-       VALUES ($1, $2, $3, $4)`,
-      [randomUUID(), employeeId, exitId, payslipId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.fnf_settlements (id, company_id, employee_id, exit_id, payslip_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [randomUUID(), companyId, employeeId, exitId, payslipId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_encashments (id, employee_id, payslip_id) VALUES ($1, $2, $3)`,
-      [randomUUID(), employeeId, payslipId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.leave_encashments (id, company_id, employee_id, payslip_id) VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), companyId, employeeId, payslipId]
     );
     await pool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.expense_claims (id, employee_id, payslip_id) VALUES ($1, $2, $3)`,
-      [randomUUID(), employeeId, missingId]
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.expense_claims (id, company_id, employee_id, payslip_id) VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), companyId, employeeId, missingId]
     );
 
 

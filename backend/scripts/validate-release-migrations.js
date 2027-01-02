@@ -61,6 +61,29 @@ function validateManifestDirectory(directory, expectedTarget) {
   return entries.length;
 }
 
+function validateReleaseMigrationEnvironment(env = process.env) {
+  const hasValue = (...keys) => keys.some((key) => typeof env[key] === 'string' && env[key].trim());
+  if (env.NODE_ENV === 'production') {
+    if (!hasValue('CENTRAL_DATABASE_DIRECT_URL', 'CENTRAL_DIRECT_URL')) {
+      throw new Error('CENTRAL_MIGRATION_DIRECT_URL_REQUIRED');
+    }
+    if (!hasValue('OPERATIONAL_DIRECT_URL')) throw new Error('OPERATIONAL_MIGRATION_DIRECT_URL_REQUIRED');
+    if (!hasValue('OPERATIONAL_MIGRATION_SCHEMA')) throw new Error('OPERATIONAL_MIGRATION_SCHEMA_REQUIRED');
+    const assertSameDatabase = (directValue, runtimeValue, code) => {
+      if (!hasValue(runtimeValue)) return;
+      let direct;
+      let runtime;
+      try { direct = new URL(env[directValue]); runtime = new URL(env[runtimeValue]); }
+      catch { throw new Error(code); }
+      if (direct.pathname !== runtime.pathname) throw new Error(code);
+    };
+    const centralDirectKey = hasValue('CENTRAL_DATABASE_DIRECT_URL') ? 'CENTRAL_DATABASE_DIRECT_URL' : 'CENTRAL_DIRECT_URL';
+    assertSameDatabase(centralDirectKey, 'CENTRAL_DATABASE_URL', 'CENTRAL_MIGRATION_DIRECT_URL_DATABASE_MISMATCH');
+    assertSameDatabase('OPERATIONAL_DIRECT_URL', 'CLOUD_TENANT_DATABASE_URL', 'OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH');
+  }
+  return true;
+}
+
 function validateReleaseMigrationManifests(root = path.resolve(__dirname, '../db-migrations')) {
   // This preflight intentionally imports no migration runner, Prisma client or
   // database driver: both release manifests and every SQL file are checked
@@ -72,6 +95,7 @@ function validateReleaseMigrationManifests(root = path.resolve(__dirname, '../db
 
 if (require.main === module) {
   try {
+    validateReleaseMigrationEnvironment();
     const result = validateReleaseMigrationManifests();
     console.log('[Migration] Release manifest preflight passed: central=' + result.centralCount + ', operational=' + result.operationalCount);
   } catch (error) {
@@ -80,4 +104,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { validateManifestDirectory, validateReleaseMigrationManifests };
+module.exports = { validateManifestDirectory, validateReleaseMigrationEnvironment, validateReleaseMigrationManifests };

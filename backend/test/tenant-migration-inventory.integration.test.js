@@ -63,7 +63,10 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
         id UUID PRIMARY KEY, code TEXT NOT NULL
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.otp_store (
-        id UUID PRIMARY KEY, identifier TEXT NOT NULL, otp_hash TEXT NOT NULL
+        id UUID PRIMARY KEY, tenant_id UUID, company_id UUID,
+        identifier TEXT NOT NULL, otp_hash TEXT NOT NULL,
+        CONSTRAINT otp_store_company_fk FOREIGN KEY (company_id)
+          REFERENCES ${quoteIdentifier(sourceSchema)}.companies(id)
       );
       CREATE TABLE ${quoteIdentifier(sourceSchema)}.pt_slabs (
         id UUID PRIMARY KEY, state TEXT NOT NULL
@@ -104,15 +107,18 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
       [companyId, otherCompanyId]
     );
     await setupPool.query(
-      `INSERT INTO ${quoteIdentifier(sourceSchema)}.otp_store (id, identifier, otp_hash)
+      `INSERT INTO ${quoteIdentifier(sourceSchema)}.otp_store (id, tenant_id, company_id, identifier, otp_hash)
        VALUES
-         ($1, $2, 'tenant-otp'),
-         ($3, $4, 'other-company-otp'),
-         ($5, 'legacy-email:alice@example.test', 'legacy-otp')`,
+         ($1, $2, $3, $4, 'tenant-otp'),
+         ($5, $2, $6, $7, 'other-company-otp'),
+         ($8, $2, NULL, 'legacy-email:alice@example.test', 'legacy-otp')`,
       [
         randomUUID(),
+        tenantId,
+        companyId,
         `tenant:${tenantId.toLowerCase()}:company:${companyId.toLowerCase()}:email:alice@example.test`,
         randomUUID(),
+        otherCompanyId,
         `tenant:${tenantId.toLowerCase()}:company:${otherCompanyId.toLowerCase()}:email:bob@example.test`,
         randomUUID(),
       ]
@@ -209,12 +215,11 @@ test('inspects real PostgreSQL FK ownership, cross-tenant links and orphan rows'
 
     assert.equal(result.tables.find((item) => item.name === 'lookup_values').scope, 'unclassified');
     const otpStore = result.tables.find((item) => item.name === 'otp_store');
-    assert.equal(otpStore.scope, 'keyed');
+    assert.equal(otpStore.scope, 'direct');
     assert.equal(otpStore.sourceRows, 1);
-    assert.equal(otpStore.otherCompanyRows, 1);
     assert.equal(otpStore.unownedRows, 1);
-    assert.equal(result.summary.keyedOwnershipViolationCount, 2);
-    assert.ok(result.blockers.some((item) => item.includes('Keyed tenant records')));
+    assert.equal(result.summary.keyedOwnershipViolationCount, 0);
+    assert.ok(!result.blockers.some((item) => item.includes('Keyed tenant records')));
     for (const table of ['pt_slabs', 'lwf_rules', 'portal_urls']) {
       const reference = result.tables.find((item) => item.name === table);
       assert.equal(reference.scope, 'global_reference');

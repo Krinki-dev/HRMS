@@ -2,12 +2,16 @@
  * @file platform.service.js
  * @description Handles tenant lifecycle operations, database resolution, and multi-tenancy setup.
  */
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient, Prisma } = require('@prisma/client');
+const { Pool } = require('pg');
+const { assertPrismaCatalogParity } = require('../../shared/utils/prismaCatalogParity');
 const { v4: uuidv4 }   = require('uuid');
 const bcrypt           = require('bcryptjs');
 const { encrypt, decrypt } = require('../../shared/utils/encryption');
 const { buildStorageDescriptor, customerDatabaseConnectionsEnabled } = require('../../shared/utils/tenantStorageConfig');
 const { buildLocalPostgresUrl, resolveTenantStorageTarget } = require('../../shared/utils/tenantStorageResolver');
+const { provisionTenantRuntimeRole } = require('../../shared/utils/tenantRuntimeRoleProvisioner');
+const { resolveManagedTenantProvisioningUrl } = require('../../shared/utils/tenantProvisioningConfig');
 const { sendSuccess, sendError, ERROR_CODES } = require('../../shared/utils/response');
 const { centralPrisma } = require('../../shared/utils/centralPrisma');
 const { withPlatformAdminRLS } = require('../../shared/utils/rlsContext');
@@ -226,51 +230,45 @@ const registerTenant = async (req, res) => {
       local_db_user: localDb?.user || null,
       local_db_pass: localDb?.pass || null,
     };
-    const storageTarget = resolveTenantStorageTarget(storageTenant, {
-      cloudDatabaseUrl: process.env.CLOUD_TENANT_DATABASE_URL || (process.env.NODE_ENV === 'development' ? process.env.DEV_TENANT_DATABASE_URL : null),
-      decryptValue: (value) => decrypt(value) || value,
-    });
-    const tenantDbUrl = storageTarget.databaseUrl;
     const schemaName = storageDescriptor.schemaName;
+    // Managed cloud registration and initial schema seeding use a dedicated
+    // provisioning identity. Tenant request routing uses runtime-role credentials
+    // only and must never inherit this privileged connection.
+    const tenantDbUrl = selectedDbMode === 'cloud'
+      ? resolveManagedTenantProvisioningUrl({ schemaName })
+      : resolveTenantStorageTarget(storageTenant, {
+        decryptValue: (value) => decrypt(value) || value,
+      }).databaseUrl;
 
-    const testClient = new PrismaClient({ datasources: { db: { url: tenantDbUrl } } });
+    const catalogUrl = new URL(tenantDbUrl);
+    catalogUrl.searchParams.delete('schema');
+    const catalogPool = new Pool({ connectionString: catalogUrl.toString(), max: 1 });
     try {
-      await testClient.$connect();
-      const requiredTables = await testClient.$queryRaw`
-        SELECT
-          to_regclass('public.companies')::text AS companies,
-          to_regclass('public.roles')::text AS roles,
-          to_regclass('public.users')::text AS users,
-          to_regclass('public.employees')::text AS employees,
-          to_regclass('public.departments')::text AS departments,
-          to_regclass('public.designations')::text AS designations,
-          to_regclass('public.attendance')::text AS attendance,
-          to_regclass('public.leave_types')::text AS leave_types,
-          to_regclass('public.leave_balances')::text AS leave_balances,
-          to_regclass('public.leave_applications')::text AS leave_applications,
-          to_regclass('public.otp_store')::text AS otp_store,
-          to_regclass('public.audit_logs')::text AS audit_logs
-      `;
-      const missingTables = Object.entries(requiredTables[0] || {})
-        .filter(([, tableName]) => !tableName)
-        .map(([tableName]) => tableName);
-      if (missingTables.length > 0) {
-        logger.warn(`[registerTenant] HRMS schema preflight missing required tables for ${cleanSubdomain}`, { missingTables });
-        return sendError(res, ERROR_CODES.VALIDATION,
-          'The PostgreSQL database is reachable but the minimum HRMS launch schema is incomplete. Initialize the database with the supported PostgreSQL installation package before registering this workspace.',
-          400, { code: 'TENANT_SCHEMA_NOT_INSTALLED' });
-      }
+      const catalogParity = await assertPrismaCatalogParity(
+        catalogPool,
+        Prisma.dmmf.datamodel.models,
+        schemaName
+      );
+      logger.info('[registerTenant] Full Prisma catalog preflight passed', {
+        schema: schemaName,
+        modelCount: catalogParity.modelCount,
+        checkedFields: catalogParity.checkedFields,
+        checkedRelations: catalogParity.checkedRelations,
+      });
     } catch (e) {
-      logger.error(`[registerTenant] PostgreSQL preflight failed for ${cleanSubdomain}:`, { error: e.message });
+      logger.error(`[registerTenant] PostgreSQL schema preflight failed for ${cleanSubdomain}:`, { error: e.message });
+      const connectionFailure = Boolean(e.code) || /connection|connect|authentication/i.test(e.message || '');
       return sendError(
         res,
         ERROR_CODES.VALIDATION,
-        'Unable to connect to PostgreSQL or verify the required HRMS tables. Check the database settings and installation.',
+        connectionFailure
+          ? 'Unable to connect to PostgreSQL. Check the database settings and installation.'
+          : 'Unable to verify the complete HRMS PostgreSQL schema. Initialize or upgrade the database with the supported installation package before registering this workspace.',
         400,
-        { code: 'TENANT_DATABASE_PREFLIGHT_FAILED' }
+        { code: connectionFailure ? 'TENANT_DATABASE_PREFLIGHT_FAILED' : 'TENANT_SCHEMA_NOT_INSTALLED' }
       );
     } finally {
-      await testClient.$disconnect();
+      await catalogPool.end();
     }
 
     // The initial registration owns a bounded provisioning lease. Any future
@@ -283,7 +281,7 @@ const registerTenant = async (req, res) => {
       await tx.$executeRaw`
         INSERT INTO tenants (
           id, operational_company_id, name, legal_name, subdomain, custom_domain, plan, db_mode,
-          db_url, schema_name, storage_tier, storage_status,
+          db_url, schema_name, storage_tier, storage_status, runtime_role_status,
           storage_lease_token, storage_lease_expires_at, provisioning_attempts,
           storage_provisioned_at,
           storage_verified_at, local_db_host, local_db_port, local_db_name,
@@ -295,6 +293,7 @@ const registerTenant = async (req, res) => {
           ${tenantId}::uuid, ${operationalCompanyId}::uuid, ${company.name.trim()}, ${company.legalName || null},
           ${cleanSubdomain}, ${cleanCustomDomain}, 'free', ${dbMode || 'cloud'},
           ${dbUrl ? encrypt(dbUrl) : null}, ${schemaName}, ${storageDescriptor.storageTier}, 'provisioning',
+          ${selectedDbMode === 'cloud' ? 'pending' : 'not_configured'},
           ${storageLeaseToken}::uuid, NOW() + INTERVAL '30 minutes', 1,
           NULL, NULL, ${localDbHost}, ${localDbPort}, ${localDbName},
           ${localDbUser}, ${localDbPass}, ${localDbType}, 
@@ -453,6 +452,61 @@ const registerTenant = async (req, res) => {
       );
     }
 
+    if (selectedDbMode === 'cloud') {
+      // The tenant remains inactive while its tenant-specific PostgreSQL login,
+      // protected session_user mapping and encrypted Central credential are created.
+      const storageReady = await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+        UPDATE tenants
+        SET storage_status = 'ready',
+            storage_provisioned_at = NOW(),
+            storage_verified_at = NOW(),
+            storage_lease_token = NULL,
+            storage_lease_expires_at = NULL,
+            storage_error_code = NULL,
+            updated_at = NOW()
+        WHERE id = ${tenantId}::uuid
+          AND storage_status = 'provisioning'
+          AND storage_lease_token = ${storageLeaseToken}::uuid
+          AND storage_lease_expires_at > NOW()
+          AND is_active = false
+      `);
+      if (storageReady !== 1) {
+        return sendError(res, ERROR_CODES.CONFLICT,
+          'Tenant storage provisioning lease was lost before runtime-role provisioning.', 409,
+          { code: 'TENANT_PROVISIONING_LEASE_LOST' });
+      }
+
+      try {
+        await provisionTenantRuntimeRole(tenantId);
+      } catch (runtimeRoleError) {
+        const safeCode = /^[A-Z0-9_]{1,80}$/.test(runtimeRoleError.code || '')
+          ? runtimeRoleError.code
+          : 'RUNTIME_ROLE_PROVISIONING_FAILED';
+        await withPlatformAdminRLS(centralPrisma, (tx) => tx.$executeRaw`
+          UPDATE tenants
+          SET storage_status = 'ready',
+              storage_error_code = NULL,
+              runtime_role_status = 'failed',
+              runtime_role_error_code = ${safeCode},
+              updated_at = NOW()
+          WHERE id = ${tenantId}::uuid
+            AND storage_status = 'ready'
+            AND is_active = false
+        `);
+        logger.error('[registerTenant] Managed runtime-role provisioning failed; tenant remains inactive.', {
+          tenantId,
+          code: safeCode,
+        });
+        return sendError(
+          res,
+          ERROR_CODES.SERVER,
+          'Workspace data was prepared, but secure tenant runtime credentials could not be provisioned. The workspace remains inactive.',
+          503,
+          { code: 'RUNTIME_ROLE_PROVISIONING_FAILED', reasonCode: safeCode }
+        );
+      }
+    }
+
     await withPlatformAdminRLS(centralPrisma, async (tx) => {
       const activated = await tx.$queryRaw`
         UPDATE tenants
@@ -466,10 +520,18 @@ const registerTenant = async (req, res) => {
             is_setup_complete = true,
             updated_at = NOW()
         WHERE id = ${tenantId}::uuid
-          AND storage_status = 'provisioning'
-          AND storage_lease_token = ${storageLeaseToken}::uuid
-          AND storage_lease_expires_at > NOW()
           AND is_active = false
+          AND (
+            (${selectedDbMode === 'cloud'} = true
+              AND storage_status = 'ready'
+              AND storage_lease_token IS NULL
+              AND runtime_role_status = 'ready')
+            OR
+            (${selectedDbMode !== 'cloud'} = true
+              AND storage_status = 'provisioning'
+              AND storage_lease_token = ${storageLeaseToken}::uuid
+              AND storage_lease_expires_at > NOW())
+          )
         RETURNING id
       `;
       if (activated.length !== 1) {

@@ -337,7 +337,8 @@ router.post('/tenants/:id/operational-company-mapping', async (req, res) => {
     if ([
       'OPERATIONAL_COMPANY_ALREADY_MAPPED', 'TENANT_STORAGE_NOT_READY',
       'COMPANY_TAX_ID_MISMATCH', 'COMPANY_TAX_ID_UNVERIFIED',
-      'OPERATIONAL_COMPANY_MAPPING_CONFLICT',
+      'OPERATIONAL_COMPANY_MAPPING_CONFLICT', 'OPERATIONAL_ADMIN_IDENTITY_NOT_VERIFIED',
+      'CENTRAL_ADMIN_IDENTITY_NOT_VERIFIED',
     ].includes(err.code)) {
       return sendError(res, ERROR_CODES.CONFLICT, err.message, 409);
     }

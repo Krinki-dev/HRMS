@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
 
-test('Attendance and Leave ignore a corrupted cross-company employee shift assignment in PostgreSQL', {
+test('PostgreSQL rejects cross-company Employee Shift assignment and readers remain isolated', {
   skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL is not configured',
 }, async (t) => {
   const { PrismaClient } = require('@prisma/client');
@@ -35,17 +35,20 @@ test('Attendance and Leave ignore a corrupted cross-company employee shift assig
       is_active: true,
     },
   });
-  const corruptedAssignment = await db.employee_shifts.create({
-    data: {
-      employee_id: employeeA.id,
-      shift_id: shiftB.id,
-      effective_from: new Date('2026-01-01T00:00:00.000Z'),
-    },
-  });
+  await assert.rejects(
+    () => db.employee_shifts.create({
+      data: {
+        company_id: companyA.id,
+        employee_id: employeeA.id,
+        shift_id: shiftB.id,
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
 
   t.after(async () => {
     await db.attendance.deleteMany({ where: { employee_id: employeeA.id } });
-    await db.employee_shifts.deleteMany({ where: { id: corruptedAssignment.id } });
     await db.employees.deleteMany({ where: { id: employeeA.id } });
     await db.shifts.deleteMany({ where: { id: shiftB.id } });
     await db.companies.deleteMany({ where: { id: { in: [companyA.id, companyB.id] } } });

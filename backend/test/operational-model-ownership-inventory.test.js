@@ -9,9 +9,9 @@ const schema = fs.readFileSync(schemaPath, 'utf8');
 
 const expected = {
   direct: [
-    'branches', 'departments', 'designations', 'employees', 'employee_leave_locks',
-    'users', 'roles', 'shift_swap_requests', 'shifts', 'holidays', 'leave_types', 'salary_structures',
-    'payroll_runs', 'payroll_publication_deliveries', 'compliance_filings', 'compliance_files',
+    'branches', 'departments', 'designations', 'employees', 'employee_leave_locks', 'otp_store',
+    'users', 'roles', 'regularization_requests', 'shift_swap_requests', 'shifts', 'holidays', 'leave_types', 'salary_structures',
+    'payroll_runs', 'payroll_publication_deliveries', 'payslips', 'employee_salaries', 'employee_shifts', 'employee_shift_overrides', 'leave_balances', 'leave_applications', 'leave_encashments', 'payroll_bonuses', 'tds_declarations', 'fnf_settlements', 'expense_claims', 'compliance_filings', 'compliance_files',
     'job_requisitions', 'job_postings', 'candidates', 'candidate_onboarding_invites',
     'candidate_onboarding_consents', 'candidate_documents', 'appraisal_cycles', 'trainings',
     'assets', 'expense_policies', 'automation_tasks', 'automation_credentials',
@@ -21,8 +21,8 @@ const expected = {
   ],
   inherited: [
     'employee_documents', 'employee_bank_accounts', 'password_resets', 'token_blacklist',
-    'employee_shifts', 'employee_shift_overrides', 'leave_policy_versions', 'attendance', 'leave_balances', 'leave_applications', 'employee_salaries',
-    'payslips', 'employee_transfers', 'employee_exits', 'exit_checklist_items',
+    'leave_policy_versions', 'attendance',
+    'employee_transfers', 'employee_exits', 'exit_checklist_items',
     'candidate_stage_history', 'interviews', 'interview_feedback', 'offers', 'performance_goals',
     'appraisals', 'training_nominations', 'training_attendance', 'training_feedback',
     'training_certificates', 'asset_allocations', 'expense_items', 'automation_logs',
@@ -30,9 +30,9 @@ const expected = {
     'employee_addresses', 'employee_education', 'employee_family', 'employee_prev_employment',
   ],
   unlinked: [
-    'companies', 'otp_store', 'temp_auth_tokens', 'regularization_requests', 'compoff_records',
-    'leave_encashments', 'payroll_bonuses', 'fnf_settlements', 'tds_declarations', 'pt_slabs',
-    'lwf_rules', 'expense_claims', 'portal_urls', 'sync_conflict_logs', 'system_logs',
+    'companies', 'temp_auth_tokens', 'compoff_records',
+    'pt_slabs',
+    'lwf_rules', 'portal_urls', 'sync_conflict_logs', 'system_logs',
   ],
 };
 

@@ -1,6 +1,8 @@
 # Tenant PostgreSQL Migration Baseline — Controlled Rollout
 
-**Status:** Baseline generation and schema validation gate only. Not approved for production deployment.
+> **Current disposition — Batch 219 (2026-12-31):** Canonical clean-install/bootstrap and controlled populated-schema adoption code paths are implemented and passed disposable PostgreSQL CI. Production rollout remains gated: ready dedicated-database tenants are blocked until a separate per-target migration credential contract exists; production roles, backup/recovery and an explicitly approved rollout are not certified.
+
+**Status:** Canonical clean-install baseline and controlled adoption implemented; disposable PostgreSQL CI passed. Not approved for production deployment.
 **Canonical schema:** `backend/prisma/schema.prisma`
 **Database provider:** PostgreSQL
 **Owner gate:** Production adoption requires an independently reviewed schema diff, verified backup, and explicit release approval.
@@ -157,3 +159,31 @@ Tenant Migration PostgreSQL Integration #4240 and Tenant PostgreSQL Baseline Gen
 #996. The Finance recovery, employee-photo-consent and refresh-token replay SQL migrations
 were each applied twice in disposable PostgreSQL CI. This verifies code and disposable
 upgrade behavior only; no customer/production database was migrated.
+
+
+## Batch 219 — automated baseline, adoption and rollback implementation
+
+**Verified source head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`
+
+- Central clean install uses `backend/prisma/central_schema.sql`, applied atomically, followed by all 22 ordered Central manifest migrations.
+- Operational clean install generates a PostgreSQL relational baseline from the current Prisma schema under the selected schema's transaction-scoped `search_path`, then applies all 15 ordered Operational manifest migrations. The legacy MSSQL migration history remains unused.
+- Both targets record a SHA-256 catalog fingerprint and baseline record. The fingerprint includes relational objects and the security-relevant schema catalog: RLS flags/policies, triggers, functions, ACLs/default privileges, extensions, sequences, views, partitions and custom types.
+- A populated schema without an approved baseline is refused. Existing baseline records require a matching checksum ledger with known migrations, no checksum drift, and a contiguous migration prefix. The direct runner refuses an unbaselined target before creating migration metadata tables.
+- Populated-schema adoption remains an explicit reviewed operation: obtain a catalog fingerprint, compare it with the approved snapshot, and adopt only with the exact expected fingerprint and reviewed migration version. Disposable CI verifies both fingerprint mismatch refusal and successful adoption of a fixture containing RLS, a trigger/function, grants, sequence, view and custom type.
+- Release sequence is manifest validation and production credential validation, read-only Central target-tier preflight, Central bootstrap, Operational bootstrap, then ready-tenant Operational migrations. Shared and dedicated-schema targets use a separate direct migration URL. Production release fails closed before schema changes if a ready dedicated-database target exists, because per-target migration credentials are not yet implemented.
+- `npm run migrate` is intentionally deprecated and exits without connecting to a database; it warns that the canonical `npm run migrate:release` can affect multiple Central/Operational targets and must be used only through an explicitly approved release process.
+
+### Disposable CI evidence
+
+All four GitHub Actions workflows passed on the exact source head above:
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Backend Tests | `53004296183` | 1,165 passed, 0 failed, 1 skipped |
+| Frontend Build | `53004296205` | Passed |
+| Tenant PostgreSQL Baseline Generation | `53004296240` | Passed |
+| Tenant Migration PostgreSQL Integration | `53004296350` | Passed |
+
+The Backend Tests run also passed the new disposable Central/Operational clean-install bootstrap and repeat-run test, injected migration-failure rollback/replay test, and populated-schema fingerprint adoption test. No production/customer database, live infrastructure, deployment, or customer data was accessed.
+
+**Disposition:** GAP-0003 source correction and disposable acceptance are complete for the canonical Central and shared/dedicated-schema Operational baseline path. Keep production rollout blocked for the existing dedicated-database migration-credential and release-governance residuals; do not infer production readiness from disposable CI alone.

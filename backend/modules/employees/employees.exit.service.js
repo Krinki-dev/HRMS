@@ -69,14 +69,14 @@ async function findCompanyExit(db, companyId, employeeId, tx = db) {
   return exit;
 }
 
-async function findCompanySettlement(tx, exitId, employeeId) {
+async function findCompanySettlement(tx, companyId, exitId, employeeId) {
   const settlement = await tx.fnf_settlements.findFirst({
-    where: { exit_id: exitId, employee_id: employeeId },
+    where: { company_id: companyId, exit_id: exitId, employee_id: employeeId },
   });
   if (settlement) return settlement;
 
-  // fnf_settlements has scalar employee_id and no declared company relation.
-  // Detect a corrupt foreign settlement without loading its sensitive fields.
+  // The company/employee and exit/employee composite references are enforced in PostgreSQL.
+  // Keep a count-only fallback so any legacy corrupt row fails closed without loading its payload.
   const anySettlementForExit = await tx.fnf_settlements.count({ where: { exit_id: exitId } });
   if (anySettlementForExit > 0) throw new Error('SETTLEMENT_NOT_FOUND');
   return null;
@@ -179,12 +179,13 @@ const employeeExitService = {
       : null;
     const balances = await db.leave_balances.findMany({
       where: {
+        company_id: companyId,
         employee_id: employeeId,
         leave_type: { company_id: companyId, deleted_at: null },
       },
       include: { leave_type: true },
     });
-    const settlement = await findCompanySettlement(db, exit.id, employeeId);
+    const settlement = await findCompanySettlement(db, companyId, exit.id, employeeId);
     const [approvedAssetRecoveries, pendingAssetRecoveries] = await Promise.all([
       db.asset_allocations.findMany({
         where: { employee_id: employeeId, returned_at: { not: null }, deduct_from_fnf: true,
@@ -229,7 +230,7 @@ const employeeExitService = {
       const exit = await findCompanyExit(tx, companyId, employeeId, tx);
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
-      const prior = await findCompanySettlement(tx, exit.id, employee.id);
+      const prior = await findCompanySettlement(tx, companyId, exit.id, employee.id);
       if (prior) throw new Error('SETTLEMENT_ALREADY_PROCESSED');
       const approvedAssetRecoveries = await tx.asset_allocations.findMany({
         where: { employee_id: employee.id, returned_at: { not: null }, deduct_from_fnf: true,
@@ -241,6 +242,7 @@ const employeeExitService = {
       const totalPayable = calculateTotal({ ...settlementData, assetRecovery });
       const settlement = await tx.fnf_settlements.create({
         data: {
+          company_id: companyId,
           employee_id: employee.id,
           exit_id: exit.id,
           salary_days: salaryDays,
@@ -278,18 +280,18 @@ const employeeExitService = {
     return db.$transaction(async (tx) => {
       await findCompanyEmployee(tx, companyId, employeeId, tx);
       const exit = await findCompanyExit(tx, companyId, employeeId, tx);
-      const settlement = await findCompanySettlement(tx, exit.id, employeeId);
+      const settlement = await findCompanySettlement(tx, companyId, exit.id, employeeId);
       if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
       if (settlement.status !== 'draft') throw new Error('SETTLEMENT_NOT_DRAFT');
       assertSeparationOfDuties(settlement, actorId, 'approve');
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       if (exit.checklist_items.some(item => !item.completed)) throw new Error('EXIT_CHECKLIST_INCOMPLETE');
       const claimed = await tx.fnf_settlements.updateMany({
-        where: { id: settlement.id, exit_id: exit.id, employee_id: employeeId, status: 'draft', created_by: { not: actorId } },
+        where: { id: settlement.id, company_id: companyId, exit_id: exit.id, employee_id: employeeId, status: 'draft', created_by: { not: actorId } },
         data: { status: 'approved', approved_by: actorId, approved_at: new Date() },
       });
       if (claimed.count !== 1) throw new Error('SETTLEMENT_NOT_DRAFT');
-      return tx.fnf_settlements.findFirst({ where: { id: settlement.id, exit_id: exit.id, employee_id: employeeId } });
+      return tx.fnf_settlements.findFirst({ where: { id: settlement.id, company_id: companyId, exit_id: exit.id, employee_id: employeeId } });
     }, { isolationLevel: 'Serializable' });
   },
 
@@ -302,17 +304,17 @@ const employeeExitService = {
     return db.$transaction(async (tx) => {
       const employee = await findCompanyEmployee(tx, companyId, employeeId, tx);
       const exit = await findCompanyExit(tx, companyId, employeeId, tx);
-      const settlement = await findCompanySettlement(tx, exit.id, employeeId);
+      const settlement = await findCompanySettlement(tx, companyId, exit.id, employeeId);
       if (!settlement) throw new Error('SETTLEMENT_NOT_FOUND');
       if (settlement.status !== 'approved') throw new Error('SETTLEMENT_NOT_APPROVED');
       assertSeparationOfDuties(settlement, actorId, 'pay');
       if (exit.status === 'completed' || exit.fnf_processed) throw new Error('EXIT_ALREADY_COMPLETED');
       const claimed = await tx.fnf_settlements.updateMany({
-        where: { id: settlement.id, exit_id: exit.id, employee_id: employeeId, status: 'approved', created_by: { not: actorId }, approved_by: { not: actorId } },
+        where: { id: settlement.id, company_id: companyId, exit_id: exit.id, employee_id: employeeId, status: 'approved', created_by: { not: actorId }, approved_by: { not: actorId } },
         data: { status: 'paid', payment_reference: reference, payment_date: paymentDate, payment_notes: notes, processed_by: actorId, processed_at: new Date() },
       });
       if (claimed.count !== 1) throw new Error('SETTLEMENT_NOT_APPROVED');
-      const paid = await tx.fnf_settlements.findFirst({ where: { id: settlement.id, employee_id: employeeId } });
+      const paid = await tx.fnf_settlements.findFirst({ where: { id: settlement.id, company_id: companyId, employee_id: employeeId } });
       const terminalStatus = exit.separation_type === 'retirement' ? 'retired'
         : exit.separation_type === 'resignation' ? 'resigned' : 'terminated';
       const employeeUpdated = await tx.employees.updateMany({

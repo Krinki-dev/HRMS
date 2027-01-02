@@ -39,6 +39,32 @@ CREATE TABLE IF NOT EXISTS public.backup_retention_holds (
     )
 );
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.backup_retention_holds'::regclass
+      AND conname = 'backup_retention_holds_reason_check'
+  ) THEN
+    ALTER TABLE public.backup_retention_holds
+      ADD CONSTRAINT backup_retention_holds_reason_check
+      CHECK (length(btrim(reason)) BETWEEN 10 AND 1000);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.backup_retention_holds'::regclass
+      AND conname = 'backup_retention_holds_release_fields_check'
+  ) THEN
+    ALTER TABLE public.backup_retention_holds
+      ADD CONSTRAINT backup_retention_holds_release_fields_check
+      CHECK (
+        (released_by IS NULL AND released_at IS NULL AND release_reason IS NULL)
+        OR
+        (released_by IS NOT NULL AND released_at IS NOT NULL AND release_reason IS NOT NULL)
+      );
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_backup_retention_holds_active
   ON public.backup_retention_holds (tenant_id, placed_at DESC)
   WHERE released_at IS NULL;
@@ -83,11 +109,48 @@ CREATE TABLE IF NOT EXISTS public.backup_retention_archive_evidence (
     UNIQUE (tenant_id, backup_year, provider)
 );
 
-CREATE INDEX IF NOT EXISTS idx_backup_retention_archive_lookup
-  ON public.backup_retention_archive_evidence (tenant_id, backup_year, provider);
-
 DO $$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass
+      AND conname = 'backup_retention_archive_year_check'
+  ) THEN
+    ALTER TABLE public.backup_retention_archive_evidence
+      ADD CONSTRAINT backup_retention_archive_year_check
+      CHECK (backup_year BETWEEN 2000 AND 2200);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass
+      AND conname = 'backup_retention_archive_provider_check'
+  ) THEN
+    ALTER TABLE public.backup_retention_archive_evidence
+      ADD CONSTRAINT backup_retention_archive_provider_check
+      CHECK (provider IN ('hrms', 'gdrive', 'onedrive'));
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass
+      AND conname = 'backup_retention_archive_sha_check'
+  ) THEN
+    ALTER TABLE public.backup_retention_archive_evidence
+      ADD CONSTRAINT backup_retention_archive_sha_check
+      CHECK (sha256 ~ '^[0-9a-f]{64}$');
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass
+      AND conname = 'backup_retention_archive_unique'
+  ) THEN
+    -- Prisma db push creates this uniqueness as a standalone unique index.
+    -- Convert that equivalent index into the SQL-owned named constraint rather
+    -- than attempting to create a second index with the same relation name.
+    DROP INDEX IF EXISTS public.backup_retention_archive_unique;
+    ALTER TABLE public.backup_retention_archive_evidence
+      ADD CONSTRAINT backup_retention_archive_unique
+      UNIQUE (tenant_id, backup_year, provider);
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.backup_retention_archive_evidence'::regclass

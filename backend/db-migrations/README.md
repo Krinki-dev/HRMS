@@ -1,5 +1,45 @@
 # HRMS database migrations
 
+> **Current release-readiness notice (2026-12-31):** The executable manifests contain 23 Central migrations and 15 Operational migrations. `npm run migrate:release` validates both manifests, bootstraps only empty Central/Operational schemas from their canonical baselines, records the baseline fingerprint, applies the ordered migration manifests, and then migrates ready tenant targets. A populated schema without an approved baseline record is refused; no automatic adoption or reset occurs. Runtime-role/RLS privilege review, per-customer migration credentials, cross-target release recovery and production acceptance remain separate release gates. Follow `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md` for current evidence.
+
+
+## Automated empty-schema bootstrap and baseline adoption
+
+The release command is now:
+
+`npm run migrate:release`
+
+It performs the following in order:
+
+1. Validate both ordered migration manifests and every referenced SQL file. In production, require dedicated Central and Operational migration URLs and the explicit Operational schema before opening a database connection.
+2. Run the read-only `scripts/preflight-operational-targets.js` against Central. It blocks unknown storage tiers and any ready dedicated-database tenant before schema changes begin.
+3. Run `scripts/bootstrap-empty-postgres.js --target=central`. On an empty Central `public` schema, apply the canonical `prisma/central_schema.sql` atomically, compute the full catalog fingerprint, record baseline version `baseline`, and apply the 22 Central manifest migrations.
+4. Run `scripts/bootstrap-empty-postgres.js --target=operational`. On an empty target schema, generate the PostgreSQL relational baseline from `prisma/schema.prisma`, apply it under that schema's `search_path`, record the baseline fingerprint, and apply the 15 Operational manifest migrations.
+5. Run the ready-tenant Operational orchestrator. Shared and dedicated-schema managed targets use `OPERATIONAL_DIRECT_URL` (or the development-only `DEV_TENANT_DIRECT_URL`); the direct URL must point to the same database as the resolved runtime URL. Production release preflight rejects ready `dedicated_database` targets until a separate per-target migration-credential contract is implemented. The orchestrator also fails closed if called directly with a dedicated-database target in production; it does not fall back to customer/runtime credentials.
+
+For both Central and Operational bootstrap targets, the script inspects the target catalog first. If there is no baseline ledger and user-owned relations, routines, types or other schema objects already exist, it stops with `MIGRATION_BOOTSTRAP_REFUSES_NON_EMPTY_SCHEMA`. Extension-owned objects are excluded from this empty-schema check. The script never drops or resets a schema. Existing baseline records and ledgers are checked for valid fingerprints, known migration names, checksum drift and out-of-order history before migrations resume.
+
+The fingerprint covers tables/columns/defaults, constraints, indexes, views/materialized views, partition relationships, RLS flags/policies, triggers, routines, table/column/sequence/routine grants, schema ACLs, default privileges, extensions, sequences and custom types.
+### Existing populated schema adoption
+
+A populated schema without a baseline record is deliberately not bootstrapped or auto-adopted. Use the migration runner only after independent catalog review:
+
+- Read the current catalog fingerprint with `node scripts/migration-runner.js --target=central --print-fingerprint` or the corresponding Operational target and explicit schema.
+- Compare the fingerprint and full SQL/security-object inventory with the approved baseline artifact and intended migration version.
+- Only then invoke `--adopt-baseline` with a unique `--baseline-id`, the reviewed `--baseline-version` (or `baseline`), the exact `--expected-fingerprint`, and `--adopted-by`.
+- Never infer that a schema is compatible merely because Prisma models can query it. Never bypass fingerprint checks or adopt an unknown/populated schema automatically.
+
+If a migration fails after baseline adoption, completed migration entries remain transactionally recorded and a subsequent release attempt can safely resume after the cause is corrected. The canonical baseline is applied inside one transaction. If any baseline statement fails, the whole baseline transaction is rolled back and no baseline record is written; the schema is not dropped or reset.
+
+### Migration connection variables
+
+- Central: `CENTRAL_DATABASE_DIRECT_URL` (preferred); the canonical Central baseline is fixed to `public`.
+- Operational: `OPERATIONAL_DIRECT_URL` and `OPERATIONAL_MIGRATION_SCHEMA` are the deployed migration identity/schema. `DEV_TENANT_DIRECT_URL` and `DEV_TENANT_DATABASE_URL` remain development fallbacks only.
+- Do not reuse a superuser credential as an application runtime identity. Configure separate migration and runtime roles, with only the DDL privileges needed by the release process.
+
+The clean-install and repeat-run path is exercised by Backend Tests against separate disposable PostgreSQL databases. A separate PostgreSQL integration step injects a migration failure and verifies that DDL and ledger writes roll back together, then confirms successful migration commit and checksum-based replay skipping. Passing CI is not authorization to run migrations against a production or customer database.
+
+
 The project has **two database roles**. Never point a migration at the wrong one:
 
 - **Platform / Central database** — `CENTRAL_DATABASE_URL`; contains tenant registry, platform onboarding, subscription/billing ledgers, platform settings and company-document metadata.
@@ -300,12 +340,9 @@ direct URL, requires an explicit Operational schema, takes a PostgreSQL advisory
 records successful migrations in a target-specific ledger, executes each SQL file and its
 ledger entry in one transaction, skips identical checksums, and aborts on checksum drift.
 
-- Central: `backend/db-migrations/central/` is intentionally empty until historical SQL
-  has been reconciled into an immutable ordered history and baseline adoption is verified.
+- Central: `backend/db-migrations/central/manifest.json` currently contains 20 ordered entries. The manifest is the executable allowlist; inspect it and the exact SQL files rather than relying on the older single-file migration notes above.
   The runner refuses an empty stream.
-- Operational: `backend/db-migrations/operational/` contains the Finance-approved asset
-  recovery migration. It targets one explicit database/schema; it is not an all-tenant
-  orchestrator.
+- Operational: `backend/db-migrations/operational/manifest.json` currently contains 15 ordered entries. The release orchestrator applies this stream to ready tenant storage targets, deduplicating shared database/schema targets and applying dedicated targets separately.
 - Local command: `MIGRATION_SCHEMA=public node scripts/migration-runner.js --target=operational`.
 
 The runner is wired into Railway's pre-deploy/Procfile release command. Central history, complete
@@ -323,10 +360,7 @@ identical database/schema targets. Shared public-schema tenants are migrated onc
 dedicated schemas/databases receive separate migration histories. The runner is
 sequential and aborts on the first target failure while closing the connection pool.
 
-This is code groundwork only. It is not connected to Railway's release hook, and the
-Central history remains intentionally empty until legacy migrations and baseline adoption
-are reconciled. Customer-managed DB modes remain subject to the existing disabled-by-default
-network policy and allowlist. No live Central or tenant database was accessed.
+The orchestrator is invoked by the current `migrate:release` command used by Railway's pre-deploy/Procfile release hook. It only visits tenants already marked `ready`; it does not create the initial Operational baseline or provision an empty schema. Both Central and Operational targets still require approved baseline adoption before the runner applies manifest migrations. Customer-managed DB modes remain subject to the existing disabled-by-default network policy and allowlist. No live Central or tenant database was accessed.
 
 
 ## Migration stream manifests

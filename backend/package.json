@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon --config nodemon.json server.js",
     "start": "node server.js",
-    "migrate": "node scripts/migrate-deploy.js",
+    "migrate": "node scripts/deprecated-migrate-command.js",
     "restore:backup": "node scripts/restore-backup.js",
     "studio": "npx prisma studio",
     "seed": "node prisma/seed.js",
@@ -17,7 +17,8 @@
     "migrate:employee-photo-consent": "node scripts/apply-employee-photo-consent-migration.js",
     "migrate:versioned": "node scripts/migration-runner.js",
     "migrate:all-operational": "node scripts/migrate-all-operational.js",
-    "migrate:release": "node scripts/validate-release-migrations.js && node scripts/migration-runner.js --target=central && node scripts/migrate-all-operational.js"
+    "migrate:release": "node scripts/validate-release-migrations.js && node scripts/preflight-operational-targets.js && node scripts/bootstrap-empty-postgres.js --target=central && node scripts/bootstrap-empty-postgres.js --target=operational && node scripts/migrate-all-operational.js",
+    "migrate:bootstrap": "node scripts/bootstrap-empty-postgres.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

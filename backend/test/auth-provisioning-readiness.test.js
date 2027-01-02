@@ -98,16 +98,13 @@ test('signup database preflight errors do not disclose raw connection details', 
   assert.doesNotMatch(platformSource, /DB connection or schema check failed: \$\{e\.message\}/);
 });
 
-test('signup preflight verifies the minimum launch schema before marking storage ready', () => {
-  for (const table of [
-    'companies', 'roles', 'users', 'employees', 'departments', 'designations',
-    'attendance', 'leave_types', 'leave_balances', 'leave_applications',
-    'otp_store', 'audit_logs',
-  ]) {
-    assert.match(platformSource, new RegExp(`to_regclass\\('public\\.${table}'\\)`));
-  }
-  assert.match(platformSource, /missingTables\.length > 0/);
+test('signup preflight verifies the complete Prisma catalog before marking storage ready', () => {
+  assert.match(platformSource, /assertPrismaCatalogParity/);
+  assert.match(platformSource, /Prisma\.dmmf\.datamodel\.models/);
+  assert.match(platformSource, /catalogParity\.checkedFields/);
+  assert.match(platformSource, /schemaName/);
   assert.match(platformSource, /TENANT_SCHEMA_NOT_INSTALLED/);
+  assert.doesNotMatch(platformSource, /to_regclass\('public\.companies'\)/);
 });
 
 test('company, Super Admin role and admin user are seeded in one operational transaction', () => {

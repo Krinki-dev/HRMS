@@ -273,3 +273,58 @@ test('asset return rolls back allocation update when the asset state changes con
   await assert.rejects(service.returnAsset(db, companyA, assetA, { conditionAtReturn: 'good' }), /ASSET_STATE_CHANGED/);
   assert.deepEqual(state, { allocationReturned: false, assetStatus: 'allocated' });
 });
+
+test('asset allocation rejects an allocator user from another company before writing', async () => {
+  let createCalled = false;
+  const tx = {
+    $queryRaw: async () => [],
+    assets: { findFirst: async () => ({ id: assetA, company_id: companyA, status: 'available', condition: 'good' }) },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    users: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'user-b', company_id: companyA, is_active: true, deleted_at: null });
+      return null;
+    } },
+    asset_allocations: { findFirst: async () => null, create: async () => { createCalled = true; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(service.allocate(db, companyA, assetA, { employeeId: 'employee-a', allocatedBy: 'user-b' }), /NOT_FOUND/);
+  assert.equal(createCalled, false);
+});
+
+test('asset allocation accepts an active allocator from the same company', async () => {
+  let createData;
+  const tx = {
+    $queryRaw: async () => [],
+    assets: { findFirst: async () => ({ id: assetA, company_id: companyA, status: 'available', condition: 'good' }), updateMany: async () => ({ count: 1 }) },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    users: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'user-a', company_id: companyA, is_active: true, deleted_at: null });
+      return { id: 'user-a' };
+    } },
+    asset_allocations: { findFirst: async () => null, create: async ({ data }) => { createData = data; return data; } },
+  };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await service.allocate(db, companyA, assetA, { employeeId: 'employee-a', allocatedBy: 'user-a' });
+  assert.equal(createData.allocated_by, 'user-a');
+});
+
+test('FnF recovery request rejects a requester user from another company before allocation update', async () => {
+  let updateCalled = false;
+  const tx = {
+    assets: { findFirst: async () => ({ id: assetA, status: 'allocated' }) },
+    asset_allocations: { findFirst: async () => ({ id: 'allocation-a', employee_id: 'employee-a' }) },
+    employees: { findFirst: async () => ({ id: 'employee-a' }) },
+    users: { findFirst: async ({ where }) => {
+      assert.deepEqual(where, { id: 'user-b', company_id: companyA, is_active: true, deleted_at: null });
+      return null;
+    } },
+    asset_allocations_update_placeholder: {},
+  };
+  tx.asset_allocations.updateMany = async () => { updateCalled = true; return { count: 1 }; };
+  const db = { $transaction: async (callback) => callback(tx) };
+  await assert.rejects(
+    service.returnAsset(db, companyA, assetA, { conditionAtReturn: 'good', deductFromFnF: true, deductionAmount: 100, actorId: 'user-b' }),
+    /NOT_FOUND/
+  );
+  assert.equal(updateCalled, false);
+});

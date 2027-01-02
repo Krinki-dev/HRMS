@@ -438,3 +438,162 @@ The owner explicitly directed code correction to begin for these five GAPs, base
 - GAP-0160: tenant-bound TXT DNS ownership challenge and read-only DNS verification; custom-domain routing requires the TXT proof and HTTPS. SSL certificate provisioning/readiness, durable lifecycle state and Cloudflare provider integration remain separate release dependencies.
 
 No tests, builds, manual CI dispatch/reruns, database connections, migrations, provider operations, live DNS/SSL changes, deployments, production actions or merge were performed in this batch. Automatic CI may run as a result of source commits; report only exact-head results if they appear. Keep main untouched and PR #34 open/unmerged.
+
+
+## 52. Latest owner instruction — PR #35 full deployment-readiness audit (2026-12-31)
+
+This section supersedes earlier instructions in this file that restricted work to PR #34 / branch `audit/generated-prisma-duplicate-disposition-2026-12-24`, prohibited a new PR, or prohibited beginning a new application-wide analysis.
+
+- The owner explicitly directed that all historical PRs #1–#34 be closed (PR #34 is merged), and a new consolidated PR #35 be opened on exactly one new branch: `audit/platform-admin-and-deployment-readiness-2026-12-31`, based on `main`. Do not create additional branches or PRs. Do not modify `main`.
+- Audit sequence: Platform Admin first, then HRMS modules sequentially. For every module, verify the frontend, middleware/API, backend/service, Prisma schema, physical PostgreSQL tables/columns/types/nullability/defaults/indexes/relations/constraints/RLS and SQL-owned objects as one end-to-end contract. Include clean install, first-time bootstrap, migrations/baseline adoption, upgrade, rollback and restore paths.
+- Owner authorizes source-level fixes and directly relevant regression tests for evidence-backed issues found by this analysis, all in PR #35. Do not make unrelated refactors or weaken security checks to satisfy stale tests.
+- Keep `HRMS_Blueprint/41_CONSOLIDATED_MASTER_GAP_REGISTER.md` as the single canonical issue register. Preserve the 200 historical GAP IDs and aliases; update existing root-cause entries and do not create duplicate GAP IDs. `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md` is supporting technical evidence; the Master GAP Register remains the canonical status/closure record.
+- Do not mark a GAP closed solely because source code changed or aggregate CI passed. Record exact evidence and residual coverage. Issues #18 (Operational tenant isolation) and #17 (Employee Exit/FnF) remain open until their adversarial PostgreSQL and authorization acceptance criteria are met.
+- PR #35 remains open/draft while audit work is incomplete. Do not merge it without a separate explicit owner instruction after all required checks pass.
+- PRs #1–#34 are closed. GitHub currently lists 26 branches: `main`, the PR #35 branch, and 24 legacy branches. Some legacy branches contain unique commits. The connected GitHub integration has no branch-delete operation; do not claim they were deleted, and do not discard/force-move unique history.
+- No production/customer DB access, live migration, deployment, DNS/SSL change, provider/payment operation, destructive action, customer-data operation or manual workflow dispatch/rerun is authorized. Automatic CI triggered by commits is allowed; label it as automatic CI and cite exact head SHA/results.
+- Current PR #35 baseline: branch head at the latest commit; Platform Admin route, seed, backup-retention migration and Central Prisma UUID corrections are in source. Disposable catalog parity passed on code head `fc451ae` (Operational 91 models / 1,150 fields; Central 23 models / 369 fields). Tenant signup full catalog preflight was added after that and is awaiting exact-head CI. Production first Platform Admin bootstrap and clean-install baseline adoption remain blockers requiring an owner-approved design.
+
+
+
+## 53. Owner instruction — sequential code-correction phase and handover (2026-12-31)
+
+- The owner explicitly directed: existing audit findings and GAP sequence remain the source of truth; do not perform new analysis, rediscovery or new GAP discovery during this phase. Make only code corrections grounded in the completed audit evidence.
+- Work one GAP at a time in the established dependency-aware sequence. Finish or explicitly record a genuine blocker for the active GAP before advancing. Do not parallelize GAPs or silently skip paused, completed, superseded or blocked items.
+- Update the canonical Master GAP Register after each meaningful correction batch. Maintain `HRMS_Blueprint/CODE_CORRECTION_HANDOVER.md` as the concise current-session handover: branch/head, active GAP, correction commits, changed paths, completed/held/blocked sequence, verification boundary and exact next action. Update it at every batch boundary and before handing off to a new chat.
+- Updated owner authorization (2026-12-31): the owner clarified that current data is dummy/test data and explicitly authorized trials. Tests, builds, Prisma commands and runtime/database trials may run only against disposable PostgreSQL databases and isolated dummy-data fixtures, including automatic CI. Never point them at production/customer databases or live infrastructure. Do not manually dispatch/rerun workflows unless separately requested; report CI only when observed at the exact head.
+- Preserve all prior PR #35 boundaries: only branch `audit/platform-admin-and-deployment-readiness-2026-12-31`; never modify `main`; do not merge PR #35; no production/customer DB access, live migrations, deployment, DNS/SSL mutation, provider/payment action, destructive operation or customer-data action.
+- Batch 217 started GAP-0003. It corrected the stale Central manifest count assertion (20 → 22) in `backend/test/migration-manifests.test.js`, commit `526376e6831803b78ff60e0e78e7dc319e36f7f3`; Batch 217 is recorded in the Master GAP Register. GAP-0003 remains Open/P0; no tests were run. Continue GAP-0003 from the existing audit findings before advancing to GAP-0002.
+
+
+### Batch 219 owner authorization clarification
+
+- The owner explicitly authorized disposable/dummy-data trials for GAP-0003. This supersedes the earlier no-test-execution restriction in this section, but does not authorize production/customer database access, live migrations, deployment or any production infrastructure mutation.
+
+
+### Batch 220 — GAP-0002 source correction (2027-01-01)
+
+- Added same-company compound database references for Shift Swap employee and shift IDs, plus matching Prisma relations and a versioned Operational migration.
+- Updated the Operational manifest count to 16 and added static migration-manifest regression assertions.
+- This correction does not close GAP-0002 or establish RLS/runtime-role isolation. No manual tests, Prisma generation, build, CI dispatch/rerun, database access or migration execution were performed. Continue GAP-0002 serially on PR #35 only.
+
+
+### Batch 221 — GAP-0002 Attendance regularization ownership correction (2027-01-01)
+
+Continue only on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`, with GAP-0002 active. Batch 221 adds a required `company_id` to `regularization_requests`, a composite FK to `employees(company_id, id)`, a fail-closed Operational backfill migration (manifest count 17), and matching Attendance/notification query and write predicates. Source commit `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test follow-up `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`. Keep GAP-0002 OPEN/P0: this does not complete the 91-model matrix, Operational RLS, runtime-role design or adversarial proof. Do not infer approval for runtime-role/RLS architecture. No production/customer database or infrastructure actions are authorized. Continue the next existing employee-owned scalar-reference correction in sequence; do not move to GAP-0102.
+
+- Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
+
+- Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
+
+
+### Batch 222 — GAP-0002 Leave Encashment ownership correction (2027-01-01)
+
+Continue on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`. Batch 222 adds `company_id` to `leave_encashments`, composite FKs to the same-company employee and leave type, and a composite employee-bound payslip FK. Migration `20270101010000_leave_encashment_company_integrity.sql` is Operational manifest entry 18. Payroll process/reprocess/delete predicates and disposable PostgreSQL integration tests were updated; ownership inventory and matrix now classify this model as Direct company_id / NEEDS_RECHECK. Source commit `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 remains OPEN/P0; do not claim the model verified or implement unapproved RLS/runtime-role design. No production/customer DB, migration execution, deployment or manual CI dispatch.
+
+
+### Batch 222 follow-up — executable ownership manifests
+
+The Batch 222 follow-up reconciles `tenantMigrationModelManifest.js` and `tenantMigrationSchemaReferenceManifest.js` with the current schema: `regularization_requests` and `leave_encashments` are direct company-scoped models; Operational Prisma relation count is 81. The 91-model ownership inventory remains 42 direct / 36 inherited / 13 unlinked (including the root `companies` model in the test classification). Both corrected models remain NEEDS_RECHECK, not VERIFIED. Do not infer Operational RLS/runtime-role approval.
+
+
+### Batch 222 clean-baseline constraint naming
+
+Prisma `@relation(map: ...)` names are aligned with the additive SQL migration FK names for Shift Swap, Regularization and Leave Encashment. This ensures clean-install baselines and later migration replay recognize the same constraints. Do not treat this source-level alignment as runtime validation; await automatic CI at the exact branch head.
+
+
+### Batch 223 — GAP-0002 Payroll Bonus company ownership correction (2027-01-01)
+
+Continue only on PR #35 branch `audit/platform-admin-and-deployment-readiness-2026-12-31`. Batch 223 adds mandatory `company_id` to `payroll_bonuses`, composite same-company FKs to payroll run and employee, and Operational migration `20270101013000_payroll_bonus_company_integrity.sql` (manifest count 19). Payroll process/add/remove/delete paths and PostgreSQL integration tests were updated. The 91-model inventory now records 43 direct / 36 inherited / 12 unlinked; Operational Prisma relation count is 83. `payroll_bonuses` remains NEEDS_RECHECK, not VERIFIED. Schema map names for employee photo consent and regularization were corrected to match their SQL migration constraints.
+
+An intermediate exact-head CI failure showed the Shift Swap migration incorrectly checked only `pg_constraint` for a unique index already created by the clean Prisma baseline. The migration now uses `CREATE UNIQUE INDEX IF NOT EXISTS`. CI on that intermediate fix was in progress at last observation; do not treat it as proof for the final Batch 223 head. Latest source/test head: `7d168ebfd5e30663c9a149e767dac6613d8789e3`; later handover/session/master-register commits are documentation-only. Await all four automatic workflows on the exact current HEAD. GAP-0002 remains OPEN/P0. Do not implement RLS/runtime-role architecture without owner approval. No production/customer DB, manual migration, deployment, infrastructure action or manual CI dispatch.
+
+### Batch 224 — GAP-0002 TDS declaration company ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `tds_declarations`, the composite Prisma relation/FK to `employees(company_id, id)`, and the additive Operational migration `20270101020000_tds_declaration_company_integrity.sql` (manifest count 20). Existing orphaned or cross-company employee references fail closed; company ownership is backfilled only from the referenced Employee.
+- TDS self-service reads, existing-row lookup, update, return lookup and create now carry the authenticated `company_id` in addition to the validated active Employee. Added positive create/update unit assertions and a migration idempotency CI step.
+- Reconciled tenant-migration model scope, Prisma relation and logical-reference manifests, model inventory tests and the 91-model matrix. TDS is Direct company_id / NEEDS_RECHECK. Matrix counts: 44 direct / 36 inherited / 11 unlinked; executable tenant model scope: 44 direct / 40 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count: 84.
+- Batch 223 regression follow-ups: Shift Swap's clean-baseline unique index guard now uses `CREATE UNIQUE INDEX IF NOT EXISTS`; attendance regularization and payroll bonus regression assertions were aligned with company-bound predicates; migration counts were corrected; the multi-hop leave-encashment fixture now includes `company_id`; the manual-accrual assertion uses the IST year to avoid UTC/IST year-boundary drift.
+- Exact-head automatic CI is running/queued on `00dccf13b2f4eddbedc1f549a0d204a7586c8849`: Backend Tests #5638, Frontend Build #2557, Tenant PostgreSQL Baseline Generation #1463, Tenant Migration PostgreSQL Integration #4979. Do not claim success until all four complete on the exact final HEAD.
+- GAP-0002 remains OPEN / P0. `tds_declarations` remains NEEDS_RECHECK, not VERIFIED. Operational RLS and runtime-role architecture remain unapproved; do not implement them. No production/customer database, migration execution, deployment or infrastructure action was performed.
+- Next candidate: active `expense_claims` ownership boundary. Keep `fnf_settlements` dormant/unmounted unless a mounted caller is established. Continue GAP-0002 only; do not advance to GAP-0102.
+
+### Batch 224 follow-up — clean-baseline index naming and CI checkpoint
+
+- The TDS composite index now has an explicit Prisma `map: "tds_declarations_company_employee_idx"` matching the additive SQL migration. The model/relation manifest schema blob pins were refreshed; clean Prisma baselines and migration replay therefore use the same index name without creating an equivalent duplicate index.
+- Latest code commit: `0e99d9dd8662e3048ab5b918742f5ef20ecfb6a4`; documentation/pin commit: `abcfa2cb1b4dfe7b2ed83d303630a4dc9edd9334`. Automatic exact-code-head CI was queued at last poll: Backend Tests #5642, Frontend Build #2561, Tenant Migration PostgreSQL Integration #4983, Tenant PostgreSQL Baseline Generation #1467. Older runs on code head `00dccf13b2f4eddbedc1f549a0d204a7586c8849` had Frontend Build and Baseline Generation pass, while Backend Tests and Tenant Migration Integration were still running; those are not final-head certification.
+- Continue GAP-0002 only. The next active employee-owned scalar candidate is `expense_claims`; inspect its mounted reader/writer and payslip linkage before changing schema. `fnf_settlements` remains dormant/unmounted in the available source evidence. Do not implement RLS/runtime-role design without owner approval, and do not run production/customer migrations or deployments.
+
+### Batch 224 route-inventory correction — FnF is active, not dormant
+
+- Correction to the preceding note that called `fnf_settlements` dormant/unmounted: the current branch's `backend/modules/employees/employees.routes.js` mounts GET preview and POST finalize/approve/payment routes (lines 271–274) to `employees.exit.controller`, which calls `employees.exit.service`. The older Phase 72 disposition is superseded by this current route evidence.
+- `fnf_settlements` is an active Employee Exit/Payroll data path. It is the next GAP-0002 ownership correction after TDS; bind the settlement's company and employee, its Exit to the same employee, and optional Payslip to the same employee. Update all mounted service paths, asset FnF recovery lookup, PostgreSQL integration fixtures, model/relation manifests and handover.
+- `expense_claims` remains a later active candidate. Do not mark FnF dormant or skip it based on the older audit note. GAP-0002 remains OPEN/P0; no RLS/runtime-role architecture approval is inferred.
+
+### Batch 225 — GAP-0002 active Employee Exit / FnF ownership correction (2027-01-01)
+
+- Reconciled the active route tree: `employees.routes.js` mounts FnF preview, finalize, approve and payment endpoints to `employees.exit.controller` / `employees.exit.service`. The earlier Phase 72 dormant disposition is superseded.
+- Added mandatory `company_id` to `fnf_settlements`; composite PostgreSQL/Prisma constraints bind (1) settlement company + employee to `employees(company_id,id)`, (2) settlement exit + employee to `employee_exits(id,employee_id)`, and (3) optional payslip + employee to `payslips(id,employee_id)`. Added mapped unique/index names and the additive migration `20270101023000_fnf_settlement_company_integrity.sql` (Operational manifest count 21). Migration fails closed for orphaned or cross-employee legacy references.
+- Updated mounted Employee Exit service settlement lookup, create, approve and payment CAS predicates to include authenticated company; updated the asset FnF recovery lookup and the legacy lifecycle helper's settlement read/write paths. Existing separation-of-duties and state-transition rules remain intact.
+- Reworked restricted-role PostgreSQL integration coverage: DB rejects cross-company employee/exit settlement and foreign-employee payslip linkage; same-company create → approve → pay remains exercised. Updated unit tests, asset recovery tests, migration manifest assertions and a CI double-apply idempotency step.
+- Reconciled tenant migration model, schema-relation and multi-hop reference manifests. `fnf_settlements` is Direct company_id / NEEDS_RECHECK. Current 91-model matrix: 45 direct / 36 inherited / 10 unlinked; executable model-scope counts: 45 direct / 39 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count: 87.
+- Exact code commit `d51f683dc9f9fe38fd6525eea090c09606538bcf` has automatic CI queued at last poll: Backend Tests #5668, Frontend Build #2587, Tenant PostgreSQL Baseline Generation #1493, Tenant Migration PostgreSQL Integration #5009. No pass/fail conclusion yet. Earlier TDS Backend Tests failure was a compliance integration fixture missing the newly required `company_id`; the fixture now supplies the employee's Company B ID and is included in this exact-code-head CI.
+- GAP-0002 remains OPEN / P0; no model is promoted to VERIFIED. Operational RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
+- Next active scalar-only candidate after FnF is `expense_claims`; inspect all mounted service and receipt/reimbursement paths, including optional payslip pairing. Continue GAP-0002 only; do not switch to GAP-0102.
+
+### Batch 226 — GAP-0002 Expense Claim company ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `expense_claims`; composite PostgreSQL/Prisma FK binds (company_id, employee_id) to `employees(company_id,id)`, and optional (payslip_id, employee_id) to `payslips(id,employee_id)`. Added mapped indexes and additive migration `20270101030000_expense_claim_company_integrity.sql` (Operational manifest count 22). Existing orphaned/cross-company employee or cross-employee payslip references fail closed.
+- Updated mounted expense list/detail/create/approve/reject/delete and receipt-ownership paths to include the authenticated company in database predicates. Claim item operations remain behind the company-validated parent claim.
+- Added PostgreSQL integration assertions that direct cross-company claim inserts and foreign-employee payslip links are rejected; updated model/relation/reference manifests, inventory tests and 91-model matrix. `expense_claims` is Direct company_id / NEEDS_RECHECK. Current matrix: 46 direct / 36 inherited / 9 unlinked; executable scope counts: 46 direct / 38 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count: 89.
+- The prior Batch 225 exact-head CI had Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration pass; Backend Tests failed because the synthetic multi-hop fixture omitted new direct `company_id` columns on `fnf_settlements` and `expense_claims`. The fixture now supplies both columns and the correct company ID in commit `a7426714a23fd2857105ca36e5386ed0d9de3409`. A fresh exact-head CI result is not yet available; do not claim Backend Tests passed.
+- GAP-0002 remains OPEN / P0; these models remain NEEDS_RECHECK, not VERIFIED. RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
+- Next candidate is not selected yet: inspect the remaining unlinked employee-related models and prove their mounted call paths before changing them. Continue GAP-0002 only; do not switch to GAP-0102.
+
+### Batch 226 verification checkpoint — exact code head passed
+
+- Exact code commit `a7426714a23fd2857105ca36e5386ed0d9de3409` passed all four automatic workflows:
+  - Backend Tests — run #5685, success.
+  - Frontend Build — run #2604, success.
+  - Tenant PostgreSQL Baseline Generation — run #1510, success.
+  - Tenant Migration PostgreSQL Integration — run #5026, success.
+- Backend Tests included the full Operational clean-install baseline/manifest verification, idempotency replay of the TDS, FnF and Expense Claim migrations, and the backend test suite. Tenant Migration PostgreSQL Integration passed with the direct company columns in the synthetic multi-hop fixtures.
+- Documentation-only commits after `a7426714...` do not change the tested code. Do not treat this as production migration or deployment approval.
+
+### Batch 226 — GAP-0002 Expense Claim company ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `expense_claims`; Prisma/PostgreSQL composite FK binds (`company_id`, `employee_id`) to `employees(company_id,id)`. Optional (`payslip_id`, `employee_id`) is bound to `payslips(id,employee_id)`. Mapped names and supporting indexes are aligned.
+- Added additive migration `20270101030000_expense_claim_company_integrity.sql`; it backfills from the employee, fails closed on orphaned or mismatched employee/payslip references, then enforces NOT NULL and composite FKs. Operational migration manifest now contains 23 migrations.
+- Updated mounted Expense service list/detail/create/approve/reject/delete/receipt ownership paths to include authenticated company_id. HR-scoped lists now filter claims by company and visible employee IDs; claim create persists company_id; status transitions use conditional company-bound writes. Existing item-level claim ownership checks and receipt validation remain in place.
+- Added restricted-role PostgreSQL integration assertions for cross-company Employee and foreign-employee Payslip rejection, while retaining existing same-company positive controls, receipt validation, employee visibility, claim-item substitution and approval/rejection checks. Migration manifest tests and CI double-apply idempotency step include the new migration.
+- Updated tenant model-scope, Prisma relation and multi-hop reference manifests and the 91-model verification matrix. `expense_claims` remains NEEDS_RECHECK, not VERIFIED. Matrix: 47 direct / 35 inherited / 9 unlinked; executable scope manifest: 47 direct / 37 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count 89.
+- Exact PR head `a14f66d16c0e25a583018ae313d20d50e60aec4f` has all four automatic CI workflows successful: Backend Tests #?; Frontend Build; Tenant PostgreSQL Baseline Generation; Tenant Migration PostgreSQL Integration. This head includes the Batch 226 Expense changes and later same-branch schema/manifest reconciliation. No failing or pending workflow was reported at this exact head.
+- GAP-0002 remains OPEN / P0. No model is promoted to VERIFIED. RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
+- Next in-scope candidates remain under GAP-0002; inspect the current schema and mounted paths before selecting the next scalar-reference model. Continue this GAP only; do not switch to GAP-0102.
+
+### CI checkpoint clarification for Batch 226
+
+- The four CI workflows were confirmed successful on code head `a14f66d16c0e25a583018ae313d20d50e60aec4f`: Backend Tests, Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration.
+- The subsequent documentation-only handover commits move PR #35 to `f5358d95b565f34692a33488b981431dff2d32bc`. Automatic workflows for this newer exact PR head are queued/in progress at the current checkpoint; do not treat the earlier green result as final-head certification.
+
+### Batch 227 — GAP-0002 Employee Salary company-integrity correction (2027-01-01)
+
+- Added mandatory `company_id` to `employee_salaries`. Prisma/PostgreSQL composite FKs bind (`company_id`, `employee_id`) to `employees(company_id,id)` and (`company_id`, `salary_structure_id`) to `salary_structures(company_id,id)`. Added the mapped composite unique index on Salary Structures and mapped FK/index names aligned with the additive SQL migration.
+- Added `20270101040000_employee_salary_company_integrity.sql`; it backfills company ownership from Employee, fails closed for orphaned Employee/Salary Structure references and cross-company pairings, then enforces NOT NULL, composite indexes and both FKs. Operational migration manifest count is now 24.
+- Updated Payroll salary assignment/read/count/update/delete/LOP lookup paths, Employee lifecycle salary-revision close/create paths, and Attendance overtime salary lookup to persist/filter the authenticated company_id. Existing salary structure and Employee ownership checks remain defense in depth.
+- Updated PostgreSQL integration fixtures and adversarial cases: cross-company salary/structure links now fail at the DB boundary; same-company promotion salary revision and normal payroll/attendance paths remain covered. Updated salary structure unit predicates, model ownership inventory, migration/relation/multi-hop manifests, migration-count tests and CI migration double-apply idempotency.
+- 91-model matrix now records 48 direct / 34 inherited / 9 unlinked; executable model scope manifest: 48 direct / 36 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count 91. `employee_salaries` remains NEEDS_RECHECK, not VERIFIED. No model has been promoted to VERIFIED.
+- Exact PR #35 head `a1e021bd8db446a479213f76107e9e03b7d345df`: all four automatic CI workflows passed — Backend Tests run 5744, Frontend Build run 2663, Tenant PostgreSQL Baseline Generation run 1569, Tenant Migration PostgreSQL Integration run 5085. This head includes the Batch 227 schema, migration, service, test and manifest corrections.
+- GAP-0002 remains OPEN / P0. RLS/runtime-role architecture remains unapproved. Only disposable CI PostgreSQL databases were used; no production/customer database migration, deployment or infrastructure action was performed.
+- Continue GAP-0002 only. Next candidate selection must follow a fresh scan of remaining active model paths; do not switch to GAP-0102.
+
+### Batch 228 — GAP-0002 Leave Balance and Leave Application ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `leave_balances` and `leave_applications`. Composite Prisma/PostgreSQL FKs bind each row's company + employee and company + leave type to the same-company parent. Leave Applications additionally bind optional (`leave_type_id`, `policy_version_id`) to a version belonging to that exact Leave Type.
+- Added additive migration `20270101050000_leave_balance_application_company_integrity.sql`. It backfills company_id from Employee, fails closed for orphan/cross-company Employee or Leave Type references and policy-version/leave-type mismatch, then enforces NOT NULL, indexes and five composite FKs. Operational migration manifest count is now 25.
+- Updated Leave service dashboard/list/calendar/apply/approve/reject/cancel/correct/read/accrual/balance adjustment paths to include company_id. Updated Attendance comp-off accrual, Payroll leave deductions and Employee Exit/FnF leave balance reads. Existing employee/leave-type parent locks and policy snapshot checks remain.
+- Updated PostgreSQL fixtures and tests for direct DB rejection of cross-company Employee/Leave Type links and cross-Leave-Type policy snapshots; retained same-company leave lifecycle, manual accrual, transactional rollback, dashboard isolation and attendance/FnF/Payroll controls. Updated migration inventory, Prisma relation inventory, compound reference manifest, 91-model matrix and migration idempotency CI step.
+- Matrix: 50 direct / 32 inherited / 9 unlinked. Executable model scope manifest: 50 direct / 34 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root. Operational Prisma relation count 96. `leave_balances` and `leave_applications` remain NEEDS_RECHECK, not VERIFIED; `leave_policy_versions` remains inherited and NEEDS_RECHECK.
+- Exact PR #35 code head `6a98e7a102a597aabae628f9f07e8f3f57fd1604`: all four automatic CI workflows passed — Backend Tests #5774, Frontend Build #2693, Tenant PostgreSQL Baseline Generation #1599, Tenant Migration PostgreSQL Integration #5115. This exact head includes Batch 228 schema, migration, service, fixtures, manifest and test changes.
+- GAP-0002 remains OPEN / P0. RLS/runtime-role architecture remains unapproved. Only disposable CI PostgreSQL databases were used; no production/customer database migration, deployment or infrastructure action was performed.
+- Continue GAP-0002 only. Re-scan remaining active scalar/reference paths before selecting the next correction; do not switch to GAP-0102.

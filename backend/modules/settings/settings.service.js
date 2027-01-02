@@ -36,6 +36,7 @@ async function countCompanyActiveShiftAssignments(db, companyId, shiftIds) {
   const rows = await db.employee_shifts.groupBy({
     by: ['shift_id'],
     where: {
+      company_id: companyId,
       shift_id: { in: shiftIds },
       employee_id: { in: employeeIds },
       effective_to: null,
@@ -403,7 +404,7 @@ const settingsService = {
       if (!locked.length) throw new Error('NOT_FOUND');
       const shift = await tx.shifts.findFirst({ where: { id, company_id: companyId, deleted_at: null } });
       if (!shift) throw new Error('NOT_FOUND');
-      const assignmentHistory = await tx.employee_shifts.count({ where: { shift_id: id, deleted_at: null } });
+      const assignmentHistory = await tx.employee_shifts.count({ where: { company_id: companyId, shift_id: id, deleted_at: null } });
       if (assignmentHistory > 0) throw new Error('SHIFT_POLICY_VERSION_REQUIRED');
       const startTime = data.startTime ?? shift.start_time;
       const endTime = data.endTime ?? shift.end_time;
@@ -482,6 +483,7 @@ const settingsService = {
     const today = new Date();
     const assignments = await tx.employee_shifts.findMany({
       where: {
+        company_id: companyId,
         employee_id: { in: employeeIds },
         deleted_at: null,
         effective_from: { lte: today },
@@ -556,7 +558,7 @@ const settingsService = {
       if (employees.length !== uniqueEmployeeIds.length) throw new Error('NOT_FOUND');
 
       const activeAssignments = await tx.employee_shifts.findMany({
-        where: { employee_id: { in: uniqueEmployeeIds }, effective_to: null, deleted_at: null },
+        where: { company_id: companyId, employee_id: { in: uniqueEmployeeIds }, effective_to: null, deleted_at: null },
         include: { shift: { select: { id: true, company_id: true } } },
       });
       if (activeAssignments.some((assignment) => assignment.shift?.company_id !== companyId)) {
@@ -570,11 +572,11 @@ const settingsService = {
       for (const employee of employees) {
         const previous = activeAssignments.find((assignment) => assignment.employee_id === employee.id) || null;
         await tx.employee_shifts.updateMany({
-          where: { employee_id: employee.id, effective_to: null, deleted_at: null },
+          where: { company_id: companyId, employee_id: employee.id, effective_to: null, deleted_at: null },
           data:  { effective_to: from },
         });
         const created = await tx.employee_shifts.create({
-          data: { employee_id: employee.id, shift_id: shiftId, effective_from: from },
+          data: { company_id: companyId, employee_id: employee.id, shift_id: shiftId, effective_from: from },
         });
         await tx.audit_logs.create({
           data: {

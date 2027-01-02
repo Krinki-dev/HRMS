@@ -1,17 +1,18 @@
 # HRMS — Consolidated Master GAP Register (Reconciliation Draft)
 
 - **Document ID:** HRMS-AUDIT-M00-002
-- **Date:** 2026-12-03 (Asia/Kolkata)
+- **Original reconciliation date:** 2026-12-03 (Asia/Kolkata)
+- **Current audit overlay:** 2026-12-31 (Asia/Kolkata), PR #35
 - **Repository:** `Krinki-dev/HRMS`
-- **Branch:** `audit/generated-prisma-duplicate-disposition-2026-12-24`
-- **Coverage:** GAP-0001 through GAP-0200 (200 historical IDs; GAP-0155–GAP-0200 were appended after the original 154-ID reconciliation)
+- **Current working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`
+- **Coverage:** GAP-0001 through GAP-0209 (209 IDs; GAP-0155–GAP-0209 were appended after the original 154-ID reconciliation)
 - **Purpose:** Fast, single-row-per-ID reconciliation index; not a fresh code audit or release sign-off.
 
 ## Mandatory ChatGPT session-start rules
 
 Before any HRMS work in a new chat, read `HRMS_Blueprint/00_CHATGPT_SESSION_START_RULES.md` in full. It is the operating contract for session continuity, the owner-approved testing scope, root-cause deduplication, branch/PR boundaries, and safety limits. If it cannot be accessed, stop and request access; do not ask the owner to repeat the rules.
 
-**Owner's current instruction (2026-12-26, later direction):** First provide a complete GAP-register count and separate self-contained source/test corrections from decisions or operational work requiring owner input. After that reconciliation, proceed with the self-contained code/test corrections without pausing for per-item discussion. Continue on the existing branch and PR #34 only; do not create another branch/PR or merge without explicit approval. Keep one canonical register, deduplicate by root cause, and reuse existing evidence. No production/customer DB operations, schema changes/migrations, deployments, live payments, destructive actions, manual workflow dispatch/reruns, or external-provider changes are authorized.
+**Owner's current instruction (2026-12-31):** Historical PRs #1–#34 are closed; PR #35 and branch `audit/platform-admin-and-deployment-readiness-2026-12-31` are the sole current audit vehicle. Start with Platform Admin, then audit HRMS modules in dependency order. For each module, verify frontend, middleware/API, backend/service, Prisma schema, SQL migrations, database constraints/indexes/RLS and first-install/upgrade behavior as one end-to-end contract. Correct only evidence-backed defects in PR #35. Preserve all 200 historical GAP IDs and aliases; reconcile dispositions with current source and exact-head CI rather than bulk-closing unresolved rows. No production/customer DB operations, live migrations, deployments, DNS/SSL, provider changes, payments or destructive operations are authorized.
 
 ## Reading this register
 
@@ -44,14 +45,14 @@ This is a normalized reconciliation draft built from the existing master risk re
 | Historical ID | Priority | Inherited status / concise finding | Canonical disposition | Verification boundary |
 |---|---|---|---|---|
 | GAP-0001 | P0 | **Verified Closed — disposable HTTP/PostgreSQL E2E passed.** Password login, OTP send/verify, concurrent refresh rotation/replay rejection, logout revocation, password-change token-version revocation, and Central-tenant vs Operational-company identity binding are exercised through real HTTP routes against disposable PostgreSQL. | Self | Backend Tests #4862 on exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`: subtests 92 (`HTTP login, OTP verification, refresh rotation and logout work against disposable PostgreSQL`) and 117 (`GAP-0001: password login, OTP login and refresh preserve distinct Central tenant and Operational company IDs`) both passed; suite 1,061/1,061, 0 failed. No production/customer DB was used. |
-| GAP-0002 | P0 | **Open — active sequential focus.** Batch 192 requires an active Central principal on every protected request. Batch 193 binds that principal to the tenant's immutable `operational_company_id` at login identity resolution and request authentication; a Central index row cannot authenticate a user row from a different company in a shared Operational schema. Remaining work: full 91-model × mounted API/service/worker/raw-SQL/import/export path proof, adversarial two-company PostgreSQL evidence, and supported multi-company membership design. | Self | Static manifests now match 91 Operational models / 23 Central models and 77 Operational / 13 Central owning-side Prisma relations. Operational status remains 74 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED; this is inventory reconciliation, not ownership verification. Legacy tenants with NULL `operational_company_id` fail closed until audited mapping. Current Central schema supports one immutable Operational company per tenant; the owner-approved multi-company-per-tenant membership model still needs an approved membership schema/rollout. No schema change to membership is authorized. No tests or runtime proof in Batch 208; Issue #18 remains OPEN P0. |
-| GAP-0003 | P0 | **OPEN — Option A selected; versioned Central/Operational manifests, checksum runner, schema fingerprint/baseline adoption and ready-tenant orchestrator are implemented and wired into the release hook.** Railway pre-deploy/Procfile run Central first, then each unique ready Operational database/schema; ordinary app startup remains migration-free. Operational SQL is schema-relative for dedicated tenant schemas. | Self | The current manifests contain 19 Central and 15 Operational migrations; Batches 178B–178G established the runner, checksum and baseline-adoption framework, explicit baseline-version adoption with checksum seeding, transaction-scoped locks, atomic migration history, schema fingerprinting and per-tenant orchestration. Exact-head CI 027d8b8: Backend Tests #4899 1,087/1,087; Frontend Build #1820; Tenant Migration PostgreSQL Integration #4240; Tenant PostgreSQL Baseline Generation #996 all passed. Remaining: independently reviewed Central/Operational baseline artifacts, adopt every existing schema, complete Operational RLS/security bootstrap, verify backup/restore and actual provider release config. No live DB or deployment was used. Keep P0 open. |
+| GAP-0002 | P0 | **OPEN — P0; current sequential focus after Platform Admin.** Batch 192 requires an active Central principal on every protected request. Batch 193 binds that principal to the tenant's immutable `operational_company_id` at login identity resolution and request authentication; a Central index row cannot authenticate a user row from a different company in a shared Operational schema. **Current 2026-12-31 source audit:** `tenantSession.js` is a no-op; `rlsContext.js` covers Central only; the Operational manifest has no RLS policy migration. Service-level company filters exist but do not constitute DB-enforced isolation. | Self | Operational ownership inventory at Batch 236: 91 models = 1 tenant root (`companies`), 53 direct `company_id` models, 30 models whose Prisma relation graph reaches a direct company-scoped model, and 7 unlinked models requiring explicit classification. The 7 unlinked models are `temp_auth_tokens`, `compoff_records`, `pt_slabs`, `lwf_rules`, `portal_urls`, `sync_conflict_logs` and `system_logs`; see `backend/db-migrations/operational/tenant-ownership-inventory.json`. This source-derived count supersedes the earlier 52/30/9 estimate; the historical verification matrix remains 74 NEEDS_RECHECK / 17 NOT_ASSESSED / 0 VERIFIED. The 7 unlinked models require per-model business classification; do not blindly add `company_id`. `regularization_requests`, `leave_encashments`, `payroll_bonuses`, `tds_declarations`, `fnf_settlements`, `expense_claims`, `employee_salaries`, `leave_balances`, `leave_applications`, `employee_shifts` and `employee_shift_overrides` now have direct company ownership but remain NEEDS_RECHECK. `tenantSession.js` is a no-op and `tenant.js` caches Prisma clients by database URL; shared-schema tenants therefore share a pool. A user-settable custom GUC alone is not a robust boundary against SQL injection or pooled-session leakage. The owner-approved topology is Free/Trial shared DB/schema with tenant-specific least-privileged runtime roles and database-enforced RLS, Standard Paid separate schemas with schema-limited runtime roles, and Enterprise/Premium dedicated DBs with dedicated credentials. The runtime-role/RLS architecture was explicitly approved on 2027-01-01. Batch 232 adds fail-closed managed-cloud routing: only a ready, encrypted runtime credential whose URL username matches its recorded role is accepted; no shared privileged URL fallback is permitted. Provisioning and complete Operational RLS remain outstanding. Batch 233 separates privileged schema provisioning from tenant runtime routing and blocks managed-tenant activation until a tenant runtime role is provisioned. Batch 234 adds a callable, lease-bound provisioner for Standard Paid dedicated-schema roles only; it persists encrypted runtime credentials after post-provision checks and restricts grants to the assigned schema. The service is not yet wired to registration or a worker. Batch 235 adds a protected Operational role-to-company mapping keyed by PostgreSQL session_user and a SECURITY DEFINER lookup helper; no partial RLS policies are enabled. Free/Trial shared-schema runtime roles remain blocked until complete table/child-table coverage and provisioning integration are finished. One person may hold authorized memberships across multiple tenant/company contexts (GAP-0068); each tenant still maps to one immutable Operational company. Do not confuse this with multiple companies per tenant. Legacy tenants with NULL `operational_company_id` fail closed until verified mapping. Issue #18 remains OPEN P0 until all 91 models, raw SQL/workers/import-export paths, actual runtime-role privileges, Operational RLS and adversarial two-company PostgreSQL tests are verified. | Batch 236 adds an exhaustive source-derived ownership inventory and regression contract; inherited classification is explicitly not treated as proof of composite-FK integrity or RLS coverage. RLS remains disabled pending full parent-key policy design and resolution of all unlinked models.
+| GAP-0003 | P0 | **Source correction complete for the canonical clean-install and controlled baseline-adoption path; disposable PostgreSQL CI passed. Production rollout remains gated.** Central bootstrap is atomic from `backend/prisma/central_schema.sql`; Operational bootstrap generates a PostgreSQL baseline from the current Prisma schema under the target schema search path. Both apply their ordered checksum-tracked manifests (22 Central / 15 Operational). Schema fingerprint covers relational and security catalog objects; populated schemas require explicit reviewed fingerprint/version adoption. Release preflight validates direct migration identities and blocks ready dedicated-database targets until per-target migration credentials exist. | Self | Exact code head `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`: Backend Tests run `53004296183` — 1,165 passed / 0 failed / 1 skipped; Frontend Build `53004296205` passed; Tenant PostgreSQL Baseline Generation `53004296240` passed; Tenant Migration PostgreSQL Integration `53004296350` passed. Backend disposable tests include clean Central/Operational bootstrap and repeat-run, forced transaction rollback/replay, populated-schema fingerprint mismatch refusal and successful reviewed adoption. `AUD-DEPLOY-002` remains separate/open for per-target dedicated-database credentials, cross-target release recovery and production role/governance review. No production/customer database or live deployment was used. Keep production rollout blocked; no new GAP ID. |
 | GAP-0004 | P0 | **OPEN — paid promotion remains a release blocker.** Shared-storage signup/provisioning and fail-closed activation gates exist, but there is no complete shared-to-dedicated data copy, reconciliation, cutover, rollback engine, or end-to-end paid-promotion proof. | Self | Current PR #34 automatic Backend Tests and PostgreSQL integration passed, but those checks do not exercise paid promotion/copy/cutover. No production DB or tenant data was accessed. |
 | GAP-0005 | P1 | **Partially implemented — guarded manual provisioning retry/reclaim and secure existing-administrator bootstrap recovery are implemented.** Email recovery now requires exactly one active same-company Super Admin and exactly one matching inactive Central identity; ambiguous legacy/drifted identity state fails closed without issuing a recovery link. | Self | Batches 199 and 201. Retry/reclaim enforces the bounded lease and five-attempt limit. Batch 201 adds exact-one identity checks before token issuance and before password mutation. Remaining: support-led recovery for missing/incomplete bootstrap records still requires an approved credential-safe identity-proof policy; no company/user/role/password is auto-created. Disposable PostgreSQL concurrency/crash-window evidence remains for the later verification phase. No tests/CI run in Batch 201. |
 | GAP-0006 | P0 | **Partial — dedicated-storage backup/recovery controls expanded; shared/legacy row-level export/import remains deliberately fail-closed.** The 88-model inventory still has 71 NEEDS_RECHECK / 17 NOT_ASSESSED and no backup-verified ownership predicates/dependency dispositions. Keyring/encryption, staged multi-system restore and SHA-256/HMAC evidence chain are source-implemented; production cutover is not. | Self | Runbook `42_GAP_0006_BACKUP_RESTORE_RECOVERY_RUNBOOK.md` now separates source work from owner/deployment dependencies: trial may use personal Drive/OneDrive/Supabase test resources; production needs dedicated provider accounts/credentials, external secret custody, two-person key/approval governance, off-host immutable evidence storage and isolated Operational+Central+MinIO recovery acceptance. No cloud Secret Manager/KMS connector exists; secret storage is an operator/deployment task, not an unused app feature to delete. No provider access, tests/CI, restore drill, DB, migration or deployment performed. GAP-0006 is paused by owner instruction and remains Partial / P0. |
 | GAP-0007 | P1 | Open — core HR workflow remains an integration acceptance gate; no complete Employee → Attendance → Leave → Payroll → Compliance E2E evidence is recorded | Self | Inherited audit record; not revalidated in this reconciliation |
 | GAP-0008 | P1 | **Complete (code changed; non-Razorpay providers remain disabled)** — Razorpay verifies signatures over raw request bytes, requires provider event ID, persists a unique event inbox row with payload hash, uses a processing lease/conditional claim and delegates settlement through conditional invoice/order transitions; provider retries remain safe after processing failure. | Self | Current branch source reviewed in backend/modules/platform/payment.controller.js and Central payment_webhook_events schema; duplicate/concurrent/out-of-order/replay integration tests and sandbox verification deferred. PhonePe remains disabled and JioPay/payout endpoints fail closed rather than accepting unverified settlement. |
-| GAP-0009 | P1 | **Complete (code changed)** — Recruitment interview/offer routes use action permissions; controller passes request-scoped DB/company context; interview reads/writes are company-scoped; assigned interviewer identity is validated; feedback authors are company-filtered; offer transitions use conditional state claims. | Self | Current branch source reviewed in backend/modules/recruitment/recruitment.routes.js, recruitment.controller.js and recruitment.service.js; retained PR #24/Phase 146 ownership evidence; exact-current-head restricted-role route verification deferred. |
+| GAP-0009 | P1 | **Complete (code changed; additional Communication UI/RBAC mismatch found)** — Recruitment interview/offer route controls remain as recorded. Communication `NotificationsPage.jsx` shows the publish form to `admin`, but the mounted `/notifications/feed` POST route's `requireAttendancePolicyAdminRole` permits only trusted `super_admin` and `hr_admin`; an `admin` user can be offered an action the server rejects. | Self | Current branch source reviewed in `frontend/src/pages/notifications/NotificationsPage.jsx`, `backend/modules/notifications/notifications.routes.js` and `backend/shared/middleware/requireAttendancePolicyAdminRole.js`. Keep this as residual UI/server permission alignment under GAP-0009; no new GAP ID. Authenticated role-matrix runtime verification not run. |
 | GAP-0010 | P2 | **Source implementation complete for the approved XLSX scope —** same-file SHA-256 preview/commit binding; create-only, update-only and upsert; company-scoped Employee Code matching; child Record ID ownership; relational Employees/ContactDetails/Addresses/Family/Education/PreviousEmployment import and export; one Serializable transaction; manager-cycle/reference validation; separate uploader/approver for all import modes; 15-minute signed approval token with one-time nonce; sensitive family disability field gate; and backend-enforced employee/branch-scoped export (trusted HR roles retain company scope). Aadhaar, PAN, bank credentials, identity assertions, document binaries and lifecycle events remain excluded from workbook scope rather than exported unmasked. | Self | Batches 194–195; commits `6690453ccc21b7955c20244a444391c7b49f83dd`, `d9c9a41038fbea4c698b6f23ba342a206de113e3`, `50edc35ede98d0cc610856210818c34309554752`, and `29385f387eb25ac947626d1ceaf00674a2e6576f`. No tests, new audit or runtime verification run per owner instruction; exact runtime behavior remains unverified. |
 | GAP-0011 | P1 | **Complete at source-code scope — fail-closed ClamAV scanning is wired before persisted uploads and XLSX preview parsing.** Employee photos/documents, employee XLSX preview, expense receipts, company documents, candidate ZIP archive + extracted files and KYC ZIP archive are scanned before persistence/processing. Private downloads are company/claim/employee-authorized; KYC remains behind a fail-closed release gate. | Self | Batch 100 employee XLSX preview scan and regression contract; automatic Backend, Frontend, Tenant Migration Integration and PostgreSQL Baseline CI all passed at code/test head 02e265f2e1e2cda5915e7c83d6494221bcf11108. Live clamd/provider verification remains deferred. |
 | GAP-0012 | P1 | **Partially addressed — Employee browser journey now covers Attendance, self-profile, Payslips, Leave submission and TDS Investment Declaration read/save for an Employee account without `employees.view`.** | Self | Added the TDS self-service declaration journey to `frontend/test/ess.browser.test.js`; the existing Frontend Build workflow already installs Chromium and runs `npm test` before the production build. Test source only — no tests or CI were run in this batch. Remaining: complete Employee → Attendance → Leave → Payroll → Compliance business E2E breadth, responsive viewport coverage and remaining role journeys. |
@@ -127,7 +128,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0082 | P1 | **Scoped nested Employee parent-ownership correction complete in source.** All nested address, education, family/nominee and previous-employment operations resolve and lock the parent Employee by `id + company_id + deleted_at IS NULL` before child access; child mutations remain bound to the requested employee. The parent ownership guard does not impose an unrelated `status = active` restriction, so legitimate probation/notice/inactive employment records are not hidden solely by status. | Self | Existing PR #24–#27 ownership corrections plus current-branch follow-up commit `14e28b3b993ef8ed04813c5416d248427cc45601` in `employees.extended.service.js`. No tests/CI run in this work cycle. Broader GAP-0002 model/API isolation certification remains separate and open. |
 | GAP-0083 | P1 | **Complete (code changed)** — `approveClaim` validates the full unique item ID set against the target claim before writes, scopes each item mutation by `id + claim_id`, and wraps item/claim decisions in one transaction with a pending-state compare-and-set. | Self | Existing exact-head evidence retained: Backend Tests 881/881, 0 failed/skipped; Tenant Migration PostgreSQL Integration passed at code head `a4f3aa79fe20ab07669ceb01bae6423583698451` (Backend run #4221). |
 | GAP-0084 | P2 | **Complete (code changed)** — asset creation validates a supplied branch by id + company_id + active + not-deleted before insert. | Self | Existing exact-head evidence retained: restricted-role PostgreSQL tests cover foreign-branch rejection and same-company success; Backend Tests 881/881, 0 failed/skipped and Tenant Migration PostgreSQL Integration passed at head a4f3aa79 (Backend run #4221). |
-| GAP-0085 | P3 | **Dormant / not exposed** — the generic notification `markRead` helper is not mounted in the standard server route tree; do not wire it until notification/audience ownership and company validation are implemented. | Self | Current branch source reviewed in backend/server.js and notifications.routes.js; no active route exposure found. Keep as a pre-mount guardrail, not an active endpoint defect. |
+| GAP-0085 | P3 | **Source-level pre-mount concern superseded** — the announcement feed read endpoints are now mounted under `/api/v1/notifications/feed`; `markRead` checks the announcement's authenticated company, in-app state and exact specific-audience membership before writing the read receipt. | Self | Current branch source reviewed in `backend/server.js`, `notifications.routes.js`, `notifications.controller.js` and `notifications.service.js`; unit and two-company service tests exist. Exact-head CI and authenticated route-level acceptance remain pending. Preserve historical Phase 87/old Batch 30 notes as stale history, not current route status. |
 | GAP-0086 | P2 | **Complete (code changed)** — Payroll and Compliance payslip child reads/aggregates now constrain employee company and non-deleted state in addition to company-scoped payroll-run lookup, preventing mismatched foreign employee/run rows from entering statutory/report output. | Self | Current branch source reviewed in backend/modules/payroll/payroll.service.js and backend/modules/compliance/compliance.service.js; two-company corrupted-child API verification deferred. |
 | GAP-0087 | P2 | **Complete (code changed)** — Settings GET departments, designations and branches routes all require `settings.view` before service access. | Self | Current branch source reviewed in backend/modules/settings/settings.routes.js; role-matrix route verification deferred. |
 | GAP-0088 | P1 | **Complete (code changed)** — automation task list/detail routes require HR role, company-scope task queries and omit KYC task payloads from the generic automation task list. | Self | Current branch source reviewed in backend/modules/automation/automation.routes.js; restricted-role task confidentiality verification deferred. |
@@ -135,7 +136,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0090 | P1 | **Complete (code changed)** — both mounted/root and legacy nested KYC verify-contact handlers require HR role; the nested KYC router is no longer mounted. | Self | Current branch source reviewed in backend/modules/automation/automation.routes.js, automation/kyc/kyc.routes.js and automation/index.js; ordinary-role denial verification deferred. |
 | GAP-0091 | P1 | **Complete (code changed)** — KYC employee-link handlers resolve the target employee through authenticated company ID, active status and non-deleted state before linking the Central KYC record. | Self | Current branch source reviewed in backend/modules/automation/automation.routes.js and automation/kyc/kyc.routes.js; two-company link verification deferred. |
 | GAP-0092 | P1 | **Complete (code changed)** — dashboard stats constrain employee, attendance, leave application, leave-type and requisition reads to the authenticated company; activity rows and hydrated user/employee identities are also company-scoped. | Self | Current branch source reviewed in backend/modules/dashboard/dashboard.routes.js; two-company runtime verification deferred. |
-| GAP-0093 | P2 | **Complete at source (in-app announcement scope)** — authenticated company-scoped announcement feed API and tenant UI are now mounted; users can list, mark one/all read, and trusted policy administrators can publish company-wide announcements. No email/SMS/WhatsApp broadcast is enabled. | Self | Added `/api/v1/notifications/feed` endpoints using the existing audience-aware service/controller and a Notifications page in both tenant route trees/navigation. Specific audiences remain same-company validated; read access is authenticated/company-scoped. No tests or UI/runtime verification run. |
+| GAP-0093 | P2 | **Partially implemented — limited in-app announcement feed only.** Company-wide and specific-user feed, read receipts and trusted-admin publishing are mounted. Owner-approved branch/department targeting and acknowledgement workflow, survey builder/respond/results, announcement attachment/pin/expiry, outbound announcement email/WhatsApp, and complete notification delivery workflow remain absent or incomplete. | Self | Current branch source reviewed in `notifications.routes.js`, controller/service, `NotificationsPage.jsx`, `App.jsx`, `HRLayout.jsx`, `MainLayout.jsx`, Prisma models and notification tests. `list`/`unreadCount` do not exclude expired announcements; create does not persist expiry/pin/attachment/email/WhatsApp flags; frontend only publishes title/body company-wide. Surveys are schema-only with no route/controller/service/UI. Keep all these residuals under GAP-0093/GAP-0014; no duplicate IDs. No tests/runtime/CI run. |
 | GAP-0094 | P2 | **Complete (code changed)** — Attendance check-in/check-out and Leave working-day calculations require the joined shift to match authenticated company, active state and non-deleted state; soft-deleted assignments are excluded. | Self | Current branch source reviewed in backend/modules/attendance/attendance.service.js and backend/modules/leave/leave.service.js; retained restricted-role PostgreSQL corruption fixture proves Company A employee → Company B shift is ignored (historical Phase 143 exact-head evidence); exact-current-head verification deferred. |
 | GAP-0095 | P1 | **Complete (code changed)** — platform-only Admin, Plans and Brand/document-review routes use the shared Central-derived `requirePlatformAdmin` guard; tenant role names and JWT role claims alone do not grant access. | Self | Current branch source reviewed in backend/shared/middleware/platformAdmin.js and platform admin/plans/brand routes; Central failure and legacy-role denial verification deferred. |
 | GAP-0096 | P1 | **Complete (code changed)** — employee CSV export requires `employees.export` plus the sensitive-data view permission, rather than ordinary `employees.view` alone. | Self | Current branch source reviewed in backend/modules/employees/employees.routes.js; permission regression verification deferred. |
@@ -209,6 +210,8 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0198 | P2 | **Verified Closed —** LWF summary exposes payroll status and LWF return generation rejects draft payroll instead of using provisional figures. | Self | Backend Tests #4862, exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`: LWF draft-run rejection subtest 217 passed; 1,061/1,061, 0 failed. |
 | GAP-0199 | P2 | **Verified Closed —** Compliance filing creation is serialized by company and period so concurrent `ensureFilings` calls do not create duplicate statutory filing rows. | Self | Backend Tests #4862, exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`: concurrent `ensureFilings` disposable PostgreSQL subtest passed; 1,061/1,061, 0 failed. |
 | GAP-0200 | P2 | **Verified Closed —** ESS Payslips uses the authenticated employee identity and employee-only CTC endpoint; normalized API responses render correctly in the Employee browser journey. | Self | Backend Tests #4862 subtest 400 passed; Frontend Build #1783 passed 12/12 tests, 0 skipped, and production build on exact source head `8f86fe64a572e0488b6ac57e10e19a8e1f02119f`. |
+| GAP-0208 | P1 | **Open —** Employee Full & Final calculation/processing does not block settlement when one or more company-owned assets remain actively allocated to the exiting employee. | Self | Current source: `employees.exit.service.js::calculateFnF/processSettlement` reads only returned asset allocations for approved/pending recovery amounts; neither method checks active allocations. Blueprint Section D says all assets must be returned before FnF. |
+| GAP-0209 | P2 | **Open —** Asset purchase-price and condition/category inputs are not domain-validated at the service boundary; malformed purchase-price strings are silently truncated by `parseInt`, and negative values can persist. | Self | Current source: `assets.service.js::create/update/allocate`; UI option lists are not server-side validation. No focused regression coverage was found in inspected Asset tests. |
 
 | GAP-0120 | P1 | Verified Closed (source + disposable PostgreSQL CI): fresh bootstrap and upgrade use the same tenant-scoped KYC RLS policy; legacy NULL-tenant rows are platform-admin-only; same Aadhaar hash can coexist across tenants; non-owner/non-BYPASSRLS app-role CRUD/isolation tests pass. | Self | Exact-head commit 104fed94052ac9384acdcd636dc1c093c999b020; Backend Tests run 2096 passed (300/300); Tenant Migration PostgreSQL Integration run 1444 passed; upgrade + fresh-bootstrap KYC behavior tests passed. No production DB/catalog was accessed. |
 | GAP-0121 | P1 | **Complete (code changed)** — candidate creation validates the active job posting and its requisition against the authenticated company inside the candidate-create transaction before inserting. | Self | Current branch source reviewed in backend/modules/recruitment/recruitment.service.js; two-company API verification deferred. |
@@ -240,7 +243,7 @@ This is a normalized reconciliation draft built from the existing master risk re
 | GAP-0147 | P2 | **Complete (code changed; additional hardening committed).** Shared logger redacts sensitive keys and text patterns across console/file metadata, masks phone-like values and name/address/contact fields, and now fails closed on structured metadata deeper than its traversal limit rather than passing nested objects through unredacted. Employee creation logs use employee code rather than the person's name. | Self | Current branch source changed in `backend/shared/utils/logger.js` and `backend/modules/employees/employees.service.js`; nested error/provider-path redaction tests and deployment log-access/retention review remain deferred. No tests run. |
 | GAP-0148 | P1 | **Complete (code changed; UIDAI feature remains disabled)** — both active KYC upload routes check HR authorization before Multer writes a temp file and use finally-based cleanup for success and early-return/error paths. | Self | Current branch source reviewed in backend/modules/automation/automation.routes.js and automation/kyc/kyc.routes.js; UIDAI automation remains fail-closed behind release gate. |
 | GAP-0149 | P1 | **Complete (code changed)** — both upload handlers enforce archive/entry/expanded-size/ratio bounds; the OTP worker now uses a shared ZIP reader that checks compressed size before archive parsing, entry count, aggregate expansion, exactly one XML member, per-member size and compression ratio before decompression. | Self | Current branch source changed in backend/modules/automation/kyc/kyc.worker.js and new backend/modules/automation/kyc/kycZipSafety.js; existing upload guards reviewed in both route files. Worker remains disabled by UIDAI release gate; tests/ZIP fixture verification deferred. |
-| GAP-0150 | P1 | **Complete (code changed)** — GST router requires authentication, company context and compliance-module entitlement; lookup/status endpoints have rate limits; task/session stores are company-bound, TTL-pruned and capped. | Self | Current branch source reviewed in backend/modules/automation/gst/gst.routes.js; multi-instance and abuse-load verification deferred. |
+| GAP-0150 | P1 | **Partially implemented** — GST router now requires authentication, company context and compliance entitlement; lookup/status are rate-limited and task/session stores are TTL-pruned/capped. Residual: status is company-scoped but not creator-scoped; task/session state and limiters are process-local; scrape cancellation is not implemented by the UI action. | Self | Batch 213 current source audit at `fca2a7d11bdba28b1a3b4ba4ebf0581f569a3f4c`; see Batch 213 for route/service evidence and remaining acceptance. |
 | GAP-0151 | P1 | **Partially hardened; remains Open / release-blocked** — both KYC save-after-review routes require a server-created UIDAI verification attestation and persist only attested data; client-supplied parsed KYC data/hash/contact values are not trusted. | Self | Fail-closed middleware is committed, but no XML signature verifier is wired. UIDAI's official Offline e-KYC page lists `uidai_offline_publickey_2026.cer` (certificate validity shown through 03 Feb 2029) and specifies signed XML verification. Remaining: implement the verifier against the exact Offline e-KYC XML signature profile; pin/configure the official certificate; bind the reviewed payload to a server-issued one-time attestation; add consent/retention/revocation controls; keep UIDAI portal automation disabled. Certificate is a public trust anchor, not a secret; deployment configuration still requires the file at a controlled path. No tests/CI/runtime verification run. |
 | GAP-0152 | P2 | **Complete (code changed)** — automation index mounts the canonical root automation router only; the duplicate nested KYC router is deliberately not mounted, preventing duplicate effective endpoints and handler shadowing. | Self | Current branch source reviewed in backend/modules/automation/index.js; UIDAI automation remains disabled behind the release gate. |
 | GAP-0153 | P1 | **Complete (code changed)** — SMTP transport validates host/port against operator policy, applies connection/greeting/socket timeouts, resolves and rejects private/reserved destinations by default, and enforces TLS certificate verification; private-network SMTP is an explicit operator-controlled exception for customer-managed deployments. | Self | Current branch source changed in PR #33; test coverage exists but was not run; deployment DNS/egress behavior remains deferred. |
@@ -2735,3 +2738,977 @@ These were automatic push-triggered CI runs; no manual workflow dispatch or reru
 - Added focused regression test files for domain TXT challenge/production-secret handling, Cloudflare TXT/CNAME setup and conflict handling, custom-domain migration/schema parity, retention-policy resolution, release-migration preflight and module-capability disclosure. Tests were authored but not executed; the separate verification pass remains responsible for execution.
 - Updated backend/.env.example with dedicated verification secret, tenant-to-zone map, scoped Cloudflare token, optional canonical CNAME target and readiness timeout configuration. Cloudflare operations are invoked only by an explicit Platform Admin action; no Cloudflare API calls, DNS changes, SSL provisioning, database connections, migrations, deployments or production operations were performed. The custom-domain migration is authored and registered but not executed.
 - No merge. All changes remain on the existing PR #34 branch.
+
+
+### Batch 210 — Platform Admin and deployment-readiness audit opened (2026-12-31)
+
+- Opened draft PR #35 on one new branch from current `main`: `audit/platform-admin-and-deployment-readiness-2026-12-31`.
+- All historical PRs are closed; PR #35 is the only open PR. This does not close historical GAP records or prove their acceptance criteria.
+- Platform Admin first-pass UI/API/service/Central mapping is recorded in `HRMS_Blueprint/46_PLATFORM_ADMIN_AND_DEPLOYMENT_READINESS_AUDIT.md`.
+- Corrected the Platform Admin logout redirect, removed the unused duplicate admin route registry, reconciled stale provisioning recovery documentation, and added the Backup Retention hold UI/API/audit path.
+- Further route parity found the guarded `/admin/pricing` route missing despite its sidebar item and imported page; it is now registered and included in the route test inventory. Platform Admin route inventory is 13 sidebar destinations, 30 core admin routes, 17 plan routes and 15 brand/document routes.
+- Platform Admin tenant profile update could change `tenants.admin_email` without updating the Operational Super Admin and Central user index, breaking recovery identity matching. Direct primary admin email changes are now rejected until a verified cross-database identity-rebind workflow exists; regression test added.
+- Legacy tenant Operational-company mapping now requires exactly one active same-company Super Admin matching the registered tenant admin email and exactly one active Central user-index row for that user before the immutable mapping/audit write. Missing or ambiguous identity fails closed; regression tests added.
+- Tenant signup's 12-table `public` smoke check was replaced with full catalog preflight against the resolved target schema. Backend Tests on code head `874c33b` passed 1,139/1,139 (0 failures), including the disposable tenant-registration HTTP/PostgreSQL integration.
+- Development seed is explicitly local-only and fail-closed, requires externally supplied credentials, binds the UUID Operational company to Central, and activates only after successful Operational admin setup. This is not a production first-Platform-Admin bootstrap.
+- Corrected Central retention Prisma/SQL index and native-type parity; made retention check constraints idempotently installable on tables created by Prisma; added restricted-role RLS/constraint integration coverage.
+- Added disposable Central and Operational clean-install integration paths and Prisma catalog parity checks. On code head `874c33b`, Operational passed 91 models / 1,150 fields and Central passed 23 models / 369 fields, including field presence, nullability and supported native UDT types. Backend Tests passed 1,139/1,139 with 0 failures; Frontend Build and Tenant Migration PostgreSQL Integration passed. The verifier extension also checks every owning-side Prisma relation against ordered PostgreSQL foreign-key column mappings. On exact PR #35 head `bb7f1b5`, Backend Tests passed 1,145/1,145 with 0 failures; Operational catalog parity passed 91 models / 1,150 fields / 77 owning relations; Central catalog parity passed 23 models / 369 fields / 13 owning relations; Frontend Build passed; Tenant Migration PostgreSQL Integration passed. This includes full tenant-registration schema preflight and primary-admin identity guards. Defaults, indexes, FK actions/deferrability, check constraints, RLS and all SQL-only objects still need full inventory parity. These checks do not prove the production baseline-adoption release command or full Operational RLS security bootstrap.
+- Current manifests: 20 Central and 15 Operational migrations. Operational Prisma model inventory: 91 models; Central Prisma: 23 models.
+- Open P0/release blockers remain: GAP-0002 / issue #18 (Operational tenant-isolation proof), GAP-0003 (baseline adoption and release-ready security bootstrap), GAP-0004 (automated safe tenant promotion/copy/cutover/rollback), GAP-0005 (production-safe recovery/bootstrap evidence), and GAP-0006 (complete restore/provider evidence). Issue #17 (Employee Exit/FnF authorization/lifecycle) also remains open pending its own end-to-end proof.
+- 24 legacy branches remain in addition to `main` and the current PR #35 branch (26 refs total). Several contain unique commits not reachable from main; no branch pointer has been deleted because branch deletion is not available through the connected GitHub actions and blanket deletion would discard unmerged history.
+- No production/customer database, live migration, deployment, DNS/SSL, provider action or destructive data operation was performed. No GAP was marked Verified Closed solely to empty the tracker.
+
+
+## 52. Owner instruction — consolidated deployment-readiness audit on PR #35 (2026-12-31)
+
+The owner has superseded the historical PR #34-only instructions above. Current work must use exactly one new audit branch, `audit/platform-admin-and-deployment-readiness-2026-12-31`, and PR #35 against `main`. `main` remains untouched. Audit order is Platform Admin first, then HRMS modules sequentially. Each module is one end-to-end contract across frontend, middleware/API, backend/service, Prisma, SQL/database objects and first-install/upgrade behavior. Correct only source-evidenced defects; preserve existing GAP IDs and extend the matching root-cause entry rather than creating duplicate GAPs. Keep this file as the single canonical issue register. No production/customer DB access, migration execution, deployment, DNS/SSL, provider/payment operation, destructive action or manual workflow dispatch/rerun is authorized.
+
+### Repository/work-item reconciliation
+- PRs #1–#34 are closed; PR #34 is merged. PR #35 is the only open PR and remains draft during audit.
+- GitHub reports 26 branch refs: `main`, the PR #35 branch, and 24 legacy branches. Some legacy branches contain unique commits, including branches associated with open issues #17 and #18. The connected GitHub integration does not expose branch deletion; no legacy branch has been deleted or force-moved.
+- Preserve the 200 historical GAP IDs and their aliases. Do not bulk-close unresolved GAPs. Open issue #18 (Operational tenant isolation) and #17 (Employee Exit/FnF) remain release blockers until their acceptance criteria are met.
+
+### Platform Admin first-pass findings and corrections
+- Enumerated 13 sidebar destinations against 30 core admin routes, 17 plan routes and 15 brand/document routes. Corrected the missing guarded `/admin/pricing` child route and expanded route-coverage assertions.
+- Corrected Central backup-retention migration collision where a Prisma-created standalone unique index and the SQL-owned unique constraint attempted to use the same PostgreSQL relation name.
+- Added shared Prisma/PostgreSQL catalog parity verification for all scalar/enum columns, physical nullability and supported native UDT types. The first run found `backup_config.id` and `tenant_db_config.id` declared as default Prisma strings while canonical Central SQL uses UUID. Added `@db.Uuid` to both Prisma fields; SQL was unchanged.
+- Disposable fresh-install evidence on commit `fc451ae`: Operational catalog parity passed for 91 models / 1,150 fields; Central catalog parity passed for 23 models / 369 fields. Backend Tests passed 1,139/1,139 with 0 failures; Frontend Build and Tenant Migration PostgreSQL Integration passed on that code head.
+- Hardened the development seed: explicit development-only opt-in; Central and Operational development URLs required; external admin email/password required (minimum 16 characters); Central errors abort; no hard-coded default password or `prisma db push` instruction. It uses a UUID Operational company ID, writes the Central tenant-to-company mapping, starts the Central development tenant inactive/incomplete and activates it only after Operational company/roles/admin are seeded. This remains development-only, not a production Platform Admin bootstrap.
+- Replaced signup's former 12-table `public` smoke check with full Prisma catalog preflight against the resolved Operational schema (91 models, scalar/enum column presence, nullability and supported native type parity). Missing schema or connection errors fail closed with redacted responses. Exact-head Backend Tests / Frontend Build / Tenant Migration PostgreSQL Integration on head `874c33b` are running; do not mark this correction verified until they pass.
+
+### Remaining Platform Admin / deployment blockers
+- No production-safe owner-authorized first Platform Admin bootstrap ceremony exists. Tenant Super Admin recovery (GAP-0005) must not be repurposed to grant global Platform Admin authority. Owner approval of the initial global-admin authority/approval model is required.
+- `migrate:release` requires an adopted baseline; there is no explicit clean-install bootstrap that initializes Central SQL and Operational Prisma baseline, computes catalog fingerprints, adopts baseline records with an auditable installer identity and then applies/records all versioned migrations. Existing populated/unbaselined DBs must never be auto-adopted. This is a GAP-0003 release-foundation residual.
+- Current catalog parity checks do not yet compare every default, index, relation/FK, check constraint, SQL-only object, grant, trigger, function or RLS policy. Continue explicit Prisma-managed versus SQL-managed object inventory and adversarial runtime-role verification under GAP-0002/GAP-0102.
+- Tenant registration full catalog preflight does not itself prove migration baseline adoption or every SQL-only security object.
+- Keep PR #35 open/draft while Platform Admin exit criteria and the next HRMS module audits remain incomplete. Do not merge or deploy based only on source changes or partial CI.
+
+
+
+## 53. Expense Management source-audit reconciliation — 2026-12-31
+
+**Audited source:** `0894c9ecf74510ec0166d0c3f35da266ec58db8f`  
+**Current branch head after documentation-only Compliance checkpoint:** `e390fabdeb93ff718b9b2b72e21fe5ee10306942`  
+**Scope:** Expense claim submission, policy enforcement, receipt lifecycle, approval/rejection, hierarchy authorization, Payroll linkage, frontend/API/service/schema/migration/test parity.
+
+### New source-confirmed findings
+
+#### GAP-0201 — Expense claim UI sends rupees into paise storage without conversion (P1)
+
+- `ExpensesPage.jsx` labels the input “Amount (₹)” and sends the raw item amount through `submitClaim` and `expensesApi.createClaim`.
+- The controller forwards the body unchanged. `expenses.service.js::createClaim` stores `parseInt(item.amount)` directly in `expense_items.amount` and sums it into `expense_claims.total_amount`; no rupee-to-paise conversion occurs.
+- The page renders stored claim/item amounts divided by 100. Existing PostgreSQL tests use values such as 12,500 as paise, and policy amounts are also compared directly to stored integers.
+- A user entering ₹100 therefore sends 100, which is later rendered as ₹1. The same mismatch makes max-amount and receipt-threshold comparisons operate on inconsistent units.
+- The server also lacks strict positive-safe-integer validation for submitted claim amounts; `parseInt` accepts prefixes and negative integers.
+- **Required acceptance:** define one explicit wire/storage unit, convert exactly once at the boundary, validate safe positive integer paise server-side, and add UI→API→DB→render and policy-threshold tests for whole and fractional rupee inputs.
+
+#### GAP-0202 — Unvalidated expense categories allow category-policy bypass (P1)
+
+- The UI exposes a fixed category list, but `createClaim` does not validate the submitted category against that list or another server-owned category catalogue.
+- It queries active policies using caller-supplied categories and applies a policy only when `policy.category === item.category`.
+- A direct API caller can submit an unrecognized or differently-cased category and avoid the configured category-specific maximum and receipt threshold because no matching policy is selected.
+- **Required acceptance:** validate/normalize categories against the approved server-side company category catalogue, fail closed for unknown categories, and add tests showing that case/whitespace/unknown-category variants cannot bypass max-amount or receipt-required policy.
+
+#### GAP-0203 — Receipt-required policy null/zero semantics contradict the UI (P2)
+
+- The Policies tab renders a falsy `receipt_required_above` value (including null) as “Always”.
+- `createPolicy` converts a falsy `receiptRequiredAbove` (including zero, the natural representation for “required above ₹0”) to null.
+- `createClaim` enforces receipt presence only when `receipt_required_above != null` and amount is above the threshold. A null threshold therefore means no receipt enforcement, not “Always”.
+- The current API cannot persist the zero threshold needed to represent “always required”, while the UI tells the user that this policy is always enforced.
+- **Required acceptance:** define explicit policy states for always/threshold/never, persist them unambiguously, align UI labels and backend enforcement, and test null/zero/positive thresholds.
+
+### Existing cross-cutting GAPs revalidated — no duplicate IDs
+
+- **GAP-0009 P1 — approval object/actor scope:** `pendingApprovals` applies `resolveEmployeeDataScope`, but `approveClaim` and `rejectClaim` receive only company/claim/approver IDs and do not re-check the acting employee's hierarchy or exclude self-approval. Seeded Manager and Accountant roles both have `expenses.approve`. A manager can therefore submit a direct decision for a same-company claim outside the manager's visible reporting scope; the service also does not enforce the self-claim exclusion applied by the pending list. Extend the existing cross-cutting RBAC/object-ownership acceptance; do not create a duplicate route-permission GAP.
+- **GAP-0028 P1 — receipt lifecycle remains partial:** server-side permission, 5 MiB/one-file limit, PDF/JPEG/PNG signature checks, fail-closed ClamAV scan, company-prefixed UUID object key validation and company/claim/item-bound five-minute signed reads are present. However, the active Expenses page has no receipt upload or receipt-preview caller, so employees cannot attach a receipt through the normal UI even when a configured policy requires one. Claim deletion removes item rows but does not delete associated MinIO objects; abandoned uploads/orphan cleanup and retention remain unverified.
+- **GAP-0056 — route helper fix retained:** `expensesApi.uploadReceipt` now posts to `/expenses/upload` with multipart field `file`, matching the backend. The helper is not called by the active Expenses page; do not treat API helper parity as completed user workflow.
+- **GAP-0083 P1 — source correction retained:** current approval validates the complete supplied item-ID set against the selected claim, rejects duplicate IDs, updates by `id + claim_id`, and performs item/claim state transition in one transaction with a pending-state compare-and-set. Current exact-head CI expense subtests passed. No new finding was added for the historical item-to-claim defect.
+- **GAP-0046 / GAP-0102:** claim creation now validates employee ID + authenticated company + non-deleted state; claim detail/approval/rejection resolve ownership by joining Employee to the authenticated company. The schema still stores `expense_claims.employee_id` and `payslip_id` as scalar references without a declared Employee/Payslip relation or direct company key; retain the existing cross-module reference/ownership workstream and do not duplicate it.
+- **GAP-0014 P1 — module completeness:** the active UI has no receipt upload/preview, no per-item partial approval/rejection UI, no policy create/update interface (only active-policy listing), and no expense reports, department budget-vs-actual, or per-diem workflow. The service/controller also has no manager notification call on claim creation. The backend has a partial-approval API path, but the page's Approve action sends no `approveItems` payload and approves the full claim. Track these as capability gaps under the existing module-completeness umbrella; do not claim them implemented from schema fields or unused API helpers.
+- **Payroll reimbursement remains a candidate, not a new confirmed GAP:** current `payroll.service.js` has no `expense_claims` consumer and does not read approved unreimbursed claims or write `payslip_id/reimbursed_at`. The Blueprint describes reimbursement linkage, but prior Phase 53 left launch/deferred product scope Unknown / Not Verified. Preserve that disposition until the approved scope is clarified.
+
+### Positive controls
+
+- Expense router is mounted and applies authentication, company context, module entitlement and explicit action permissions.
+- Claim creation verifies the authenticated employee belongs to the authenticated company and is not deleted.
+- Claim listing/detail and receipt reads use company/hierarchy scope; company ownership is resolved before sensitive claim/item reads.
+- Approval/rejection are transactional and conditionally transition only pending claims; submitted item IDs are bound to the claim.
+- Receipt upload is bounded, signature-validated, scanned before MinIO storage, and signed reads are short-lived and ownership-bound.
+- Expense policy reads/writes are company-scoped.
+
+### Schema, migration and test evidence
+
+- Prisma contains `expense_claims`, `expense_items` and `expense_policies`. `expense_items.claim_id` has a Prisma relation to its claim; claim employee/payslip and policy company references remain scalar.
+- The current Operational manifest has 15 additive migrations and no Expense-specific migration. The legacy Prisma migration directory is SQL Server/MSSQL and is not a valid PostgreSQL migration history. The migration README still states that a fully verified empty Central + Operational PostgreSQL clean-install/bootstrap sequence is not established; keep the global GAP-0003 baseline/release blocker open.
+- Inspected tests: `expenses-company-ownership.integration.test.js`, `expenses-company-query-ownership.test.js`, and `expenses-receipt-upload.test.js`. They cover company ownership, claim/item binding, approval amount bounds, receipt signatures, object-key ownership, route permission and scan ordering. They do not cover currency conversion, category-policy bypass, null/zero receipt-threshold semantics, manager hierarchy approval, page-level receipt upload, partial approval UI or policy administration UI.
+- Exact source HEAD CI run (Backend Tests run `52934354322`, job `163884688899`): Expense subtests 420–425 and the expense-reference integration subtest 934 passed. Overall Backend Tests: 1,143 passed, 2 failed, 1 skipped; the two failures were Central KYC upgrade RLS and migration-manifest count, outside Expenses. Frontend Build and Tenant Migration PostgreSQL Integration passed. No tests were manually executed in this audit.
+- No source/test/schema/SQL changes, live MinIO/ClamAV operations, production/customer DB access, migration execution, deployment, payment or destructive operation was performed.
+
+**Expense Management source-analysis status:** complete for the bounded source scope above. This is not remediation, runtime-provider acceptance, browser E2E certification or production-readiness approval.
+
+
+## 54. Performance Management source-audit reconciliation — 2026-12-31
+
+**Audited branch HEAD:** `2513d64aadcc41b5242121f5add90e3ffa207364` (Performance application source is unchanged from `0894c9ecf74510ec0166d0c3f35da266ec58db8f`; intervening commits update audit documentation only).  
+**Scope:** appraisal cycle setup/activation/closure, goal creation/update/approval, self and manager appraisal submission, finalization, dashboard/team visibility, frontend/API wiring, Prisma schema, Operational migration manifest, and existing Performance tests.
+
+### New source-confirmed findings
+
+#### GAP-0204 — Appraisal cycle workflow deadlines are stored but not enforced (P1)
+
+- `appraisal_cycles` stores `goal_setting_end`, `self_appraisal_start`, `self_appraisal_end` and `manager_review_end`; the cycle-creation UI collects these dates.
+- `createGoal` / `updateGoal` validate company/cycle ownership and goal weightage but do not enforce the goal-setting deadline or cycle status.
+- `submitSelfAppraisal` selects the active cycle but does not enforce `self_appraisal_start` or `self_appraisal_end`.
+- `submitManagerAppraisal` selects the active cycle but does not enforce the manager-review deadline.
+- Consequently, direct API requests can create or modify goals outside the configured goal window and submit self/manager appraisals before or after their configured review windows. UI-side state does not provide server-side enforcement.
+- **Acceptance evidence required:** endpoint-level tests for before/inside/after each configured window, boundary timestamps, absent optional deadlines, and attempts against upcoming/closed cycles; verify rejected requests leave existing rows unchanged.
+
+#### GAP-0205 — Configurable appraisal rating scale is not applied consistently (P2)
+
+- Cycle creation persists caller-supplied `ratingScale` using `parseInt(...) || 5`, without validating a positive supported scale.
+- The self-appraisal UI computes `overallRating` as average achievement divided by 20, which hardcodes a 5-point scale regardless of `appr.cycle.rating_scale`.
+- `submitSelfAppraisal` and `submitManagerAppraisal` persist `parseFloat(data.overallRating)` without checking it against the cycle's rating scale; goal-rating payloads are serialized without validating their values or goal membership.
+- `finalizeAppraisal` does validate its final overall rating against the cycle scale, so the same appraisal lifecycle currently applies different validation rules at submission and finalization.
+- **Impact:** a cycle configured with a non-5 scale can receive self-ratings calculated on a 5-point basis, while direct API self/manager submissions can persist out-of-scale or malformed rating data. The final record may then be normalized from inconsistent source inputs.
+- **Acceptance evidence required:** validate cycle scale at creation/update, enforce the same scale and valid goal-ID set on self/manager/final submissions, and add UI→API→DB tests for each supported scale and malformed/out-of-range values.
+
+### Existing GAPs revalidated — no duplicate root-cause IDs
+
+- **GAP-0166 P1 — actor hierarchy scope:** current Performance dashboard, team-goal/appraisal reads, manager appraisal submission, goal approval and finalization use authenticated manager employee identity and direct-report scope; trusted HR retains company-wide scope. This is the Phase 133 source correction. It remains subject to the broader GAP-0166 role/hierarchy acceptance and is not re-opened as a new finding here.
+- **GAP-0169 P1 — approval action permission:** current goal-approval and appraisal-finalization routes require `performance.approve`; the role-template/seed parity correction is recorded in Batch 184. No new route-permission finding.
+- **GAP-0191 P2 — finalization lifecycle:** current finalization creates a separate `type='final'` record, requires submitted self and manager records, validates the final rating against the cycle scale, serializes finalization and rejects a second final record. Existing two-company integration coverage verifies preservation of the source records and dashboard final count. Keep the existing verified-closed disposition; the new GAP-0205 concerns upstream rating validation, not the finalization root cause.
+- **GAP-0133 — appraisal submission concurrency:** self/manager submission paths use transaction-scoped advisory locks. Existing concurrency evidence/remaining acceptance stays with GAP-0133.
+- **GAP-0134 — goal weightage concurrency:** goal create/update use transaction-scoped advisory locks and enforce a 100% ceiling. Existing concurrency evidence/remaining acceptance stays with GAP-0134.
+- **GAP-0046 / GAP-0002 — relational and database tenant isolation:** `performance_goals` and `appraisals` store scalar `employee_id` references and rely on company-owned cycle relations plus service predicates; there is no declared composite same-company Employee↔Cycle constraint. The current company-ownership integration covers corrupted foreign employee references at service level. Retain the broader existing ownership/RLS workstreams; do not add duplicate Performance-specific ownership IDs.
+
+### Module-completeness residual under GAP-0014
+
+- Blueprint Section B and `06_MODULES.md` describe manager appraisal, HR rating normalization/bell-curve distribution and salary increment linked to rating. The current `PerformancePage.jsx` provides Overview, My Goals, My Appraisal, Team (read-only status/rating table) and Cycles; it has no manager-rating submission form or HR finalization/normalization interface.
+- `performanceApi.submitManagerAppraisal` and `performanceApi.finalizeAppraisal` exist, and backend routes/services are mounted, but the active Performance page does not call either method.
+- The Blueprint's `pip_plans` table is not present in the current Prisma schema; no mounted PIP route/service/UI was found.
+- No Performance service consumer or salary-revision write path was found for `increment_recommended`; the field is carried from manager appraisal to the final appraisal record only. No evidence of an approved increment-to-`employee_salaries` workflow was found.
+- Keep these capability/lifecycle omissions under the existing cross-cutting **GAP-0014** product-completeness workstream. Do not count them as extra standalone GAPs until product scope and dependency handoff are reconciled.
+
+### Schema, migration and test evidence
+
+- Prisma models `appraisal_cycles`, `performance_goals` and `appraisals` exist. The child models have a relation to `appraisal_cycles`; employee references remain scalar fields. No `pip_plans` model is present.
+- The current Operational migration manifest contains 15 additive migrations and no Performance-specific migration. The legacy Prisma initial migration is SQL Server/MSSQL and is not a valid PostgreSQL clean-install history. Performance schema availability therefore remains inside the global GAP-0003 baseline/clean-install acceptance boundary; no Performance migration was created or executed.
+- Inspected tests: `backend/test/performance-tenant-ownership.test.js` and `backend/test/performance-company-ownership.integration.test.js`. They cover company/cycle ownership, manager direct-report scope, foreign employee rejection, dedicated approval-route guards, final-record creation/preservation and duplicate finalization. They do not cover configured workflow deadlines, configurable rating-scale consistency, manager/HR page journeys, bell-curve normalization, PIP lifecycle or salary-increment handoff.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No appraisal/goal records were created or modified; no production/customer database, live migration, deployment or provider operation was accessed.
+
+**Performance Management source-analysis status:** complete for the bounded source scope above. This is not remediation, browser/API E2E certification, clean-install certification or production-readiness approval.
+
+
+## 55. Training & Development source-audit reconciliation — 2026-12-31
+
+**Audited branch HEAD:** `e81643b89eb9111125a70932970194991ec3cf27`.  
+**Scope:** Training route/controller/service, active Training page and API client, training schema/models, Operational migration manifest, Training ownership/count/capacity tests, prior Training ownership remediation and existing GAP history.
+
+### New source-confirmed findings
+
+#### GAP-0206 — Attendance submission marks a training completed regardless of session state or completeness (P2)
+
+- `training.service.js::markAttendance` validates that the Training exists, all submitted Employee IDs belong to the company, and every submitted employee has a nomination.
+- After processing only the records supplied in that request, the method unconditionally updates the parent Training status to `completed`.
+- It does not check whether the training's start/end dates have passed, whether all nominated participants have attendance rows, or whether the request represents the final attendance batch.
+- The API accepts a subset of nominated employees; therefore a partial attendance call can complete the Training while other nominated participants have no attendance record. A future-dated session can also be completed through an early attendance request.
+- The current UI normally submits a batch built from all nominations shown in the detail view, but that does not enforce completeness or session timing at the server boundary. The existing integration test asserts completion after attendance is marked, but does not test partial batches or future-dated sessions.
+- **Acceptance evidence required:** lifecycle tests for partial and complete attendance batches, zero-attendance sessions, future/current/past dates, repeat attendance edits and attempts after completion; verify that status changes only under the intended completion rule.
+
+#### GAP-0207 — Training feedback rating values are not range-validated (P2)
+
+- `training.service.js::submitFeedback` parses `contentRating`, `trainerRating`, `venueRating` and `overallRating` with `parseInt`, then persists them without checking integer range or allowed values.
+- The active UI limits the three visible rating controls to 1–5, but the API route accepts authenticated requests and the service has no equivalent server-side validation. Direct API callers can persist values outside the stated 1–5 rating scale; malformed and fractional strings are also silently coerced by `parseInt`.
+- The service correctly checks same-company Training and Employee ownership, nomination and attended status, and binds an existing feedback update to the same feedback/Training/Employee IDs. Those controls do not validate the rating domain.
+- **Acceptance evidence required:** reject missing/invalid/out-of-range/non-integer ratings according to the product's required-field policy; test all four rating fields through the service and authenticated API, and verify invalid requests do not create or mutate feedback rows.
+
+### Existing GAPs revalidated — no duplicate root-cause IDs
+
+- **GAP-0026 P1 — Training ownership and lifecycle acceptance:** selected source corrections and exact-head CI for ownership writes remain recorded. Current service still validates company-owned Training/Employee references for nomination, attendance and feedback; reads scope manager-visible participants to direct reports. The GAP remains open for authenticated API E2E and the certificate lifecycle disposition. Do not create a duplicate ownership GAP.
+- **GAP-0192 P2 — nomination capacity:** current `nominate` uses a company/training-scoped transaction advisory lock and enforces `max_participants` against active same-company nominations. The existing integration test covers sequential and concurrent over-capacity attempts. Retain the existing verified-closed disposition; no new capacity finding.
+- **GAP-0166 P1 — actor hierarchy scope:** current Training list/detail/nomination/attendance paths derive manager scope from the authenticated manager employee identity and direct reports; trusted HR retains company-wide scope. Existing restricted-role integration exercises manager participant visibility and rejects self/out-of-scope nomination and attendance writes. Keep the broader cross-module GAP disposition; no duplicate Training scope finding.
+- **GAP-0046 / GAP-0002 — relational and database tenant isolation:** Training child models relate to the parent Training, while employee references remain scalar fields. Service-level same-company checks and restricted-role integration cover selected paths; they do not create a composite same-company database constraint. Keep this within the existing broader relational/RLS workstreams.
+- **GAP-0014 — product completeness:** no new standalone IDs for missing module capabilities below; retain the cross-cutting completeness workstream.
+
+### Module-completeness residual under existing GAPs
+
+- Blueprint Section C specifies a monthly Training Calendar, audience targeting by Department/Designation/All, employee self-nomination, post-training feedback across content/trainer/venue/overall, certificate generation and employee-document availability, employee skill matrix and training cost tracking.
+- The active page provides Upcoming, All and My Trainings list tabs, a create form, HR/manager nomination, attendance marking and feedback. It does not provide a monthly calendar, employee self-nomination, designation-based targeting, certificate issue/download UI, skill matrix or training-cost reporting.
+- Backend routes/services expose Training CRUD, nominations, attendance, feedback and employee history. No active certificate issue/list/download route or service method exists. The Prisma `training_certificates` model is schema-only in the inspected mounted module; this was previously documented and remains an explicit GAP-0026 residual, not a new active endpoint defect.
+- The Training update service only updates a subset of fields and the active page exposes no edit workflow. This remains part of GAP-0014 module completeness rather than a separate defect in this audit.
+
+### Schema, migration and test evidence
+
+- Prisma declares `trainings`, `training_nominations`, `training_attendance`, `training_feedback` and `training_certificates`. Child rows relate to Training; employee IDs are scalar references. `training_certificates` remains without a mounted lifecycle.
+- The current Operational migration manifest contains 15 additive migrations and no Training-specific migration. No Training migration was created or executed. Clean-install/bootstrap parity remains under global GAP-0003.
+- Inspected tests include `backend/test/training-tenant-ownership.test.js`, `backend/test/training-company-ownership.integration.test.js` and `backend/test/training-list-count-ownership.test.js`. They cover company-bound Training writes, foreign Employee rejection, manager-scoped participant reads/writes, feedback ownership, list counts and sequential/concurrent nomination capacity. They do not cover partial/future attendance completion semantics or feedback rating-domain validation.
+- Historical CI evidence for GAP-0026 / Training ownership is exact to source/test head `815317a6e36665d69fe30ef02983928c699393c0`: Backend Tests 819/819 passed, Frontend Build passed and Tenant Migration PostgreSQL Integration passed. This is historical evidence only, not a CI claim for the currently audited HEAD.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No training, nomination, attendance or feedback records were created or modified; no production/customer database, live migration, deployment or provider operation was accessed.
+
+**Training & Development source-analysis status:** complete for the bounded source scope above. This is not remediation, authenticated API/browser E2E certification, certificate lifecycle acceptance, clean-install certification or production-readiness approval.
+
+
+## 56. Assets Management source-audit reconciliation — 2026-12-31
+
+**Audited branch HEAD:** `b1e1a0c64264732035cf639001c7ee676c4b1289`.  
+**Scope:** Assets routes/controller/service, active Assets page and API client, asset and allocation Prisma models, Operational migration manifest, Blueprint asset lifecycle, Employee Exit/Full & Final integration, existing Asset tests and prior GAP history.
+
+### New source-confirmed findings
+
+#### GAP-0208 — Full & Final can proceed while assets remain allocated to the exiting employee (P1)
+
+- Blueprint Section D states that all company assets must be returned before Full & Final.
+- `employees.exit.service.js::calculateFnF` reads returned asset allocations only when calculating approved and pending recovery amounts. It does not query active allocations (`returned_at: null`).
+- `employees.exit.service.js::processSettlement` checks exit completion state, checklist completion and prior settlement; it then collects approved returned-asset recoveries. It does not verify that the employee has returned all allocated assets.
+- No other consumer in the inspected Employee Exit service adds an active-allocation blocker. Therefore, if the exit checklist is marked complete, a draft F&F settlement can be created while an asset remains assigned to the employee.
+- This is distinct from GAP-0193: that GAP covers approval and one-time accounting of returned-asset recovery amounts. GAP-0208 concerns the missing outstanding-asset clearance gate.
+- **Acceptance evidence required:** tests for one/multiple active allocations, fully returned assets, soft-deleted assets, foreign-company/corrupt allocations, concurrent return vs settlement, and unchanged settlement state when clearance fails.
+
+#### GAP-0209 — Asset purchase price and condition/category values lack server-side domain validation (P2)
+
+- `assets.service.js::create` stores `purchasePrice` using `parseInt` without validating a positive safe integer or rejecting malformed suffixes; values such as a numeric prefix followed by non-numeric text are silently truncated, and negative values are accepted by this path.
+- The service also accepts caller-supplied category and condition strings without checking the active UI's supported values. `update` accepts arbitrary condition values, and `allocate` accepts arbitrary `conditionAtAlloc` values.
+- The frontend's fixed dropdown options are not a server-side boundary; direct API callers can persist inconsistent inventory classifications and invalid purchase-price values.
+- **Acceptance evidence required:** service/API tests for missing, malformed, negative, fractional, unsafe, and valid purchase prices; category and condition allowlists; and no-write assertions for rejected values.
+
+### Existing GAP reconciliation
+
+- **GAP-0027 P1 — asset return ownership:** current branch source includes the company-owned asset and company-owned allocated Employee checks before mutation. The restricted-role PostgreSQL corruption test covers rejection without changing the foreign Employee allocation. The historical CI evidence in the existing row is for code head `908b659a...`; no exact-current-head CI was run during this audit. Do not duplicate.
+- **GAP-0084 P2 — branch ownership:** source validates supplied branch ID against authenticated company, active state and non-deleted state before asset creation. Existing test covers foreign-branch rejection and same-company success. Existing source disposition remains complete; no new branch ownership defect was found in asset creation.
+- **GAP-0193 P2 — FnF asset recovery:** current source includes Finance permission-gated pending recovery queue, requester/reviewer separation, approved-only F&F calculation, and one-time settlement linkage. Keep open only for controlled live-tenant migration/acceptance as recorded; do not reopen the old missing-consumer finding.
+- **GAP-0166 P1 — employee hierarchy scope:** current `list`, `get` and `byEmployee` paths call `resolveEmployeeDataScope`; non-HR allocation reads are limited to scoped employee IDs and projections omit recovery fields. No duplicate same-company actor-scope finding was confirmed in these inspected paths.
+- **GAP-0046 / GAP-0002:** `asset_allocations.asset_id` has a Prisma relation to `assets`; `employee_id` and `assets.company_id/branch_id` remain scalar references without a composite same-company database constraint. Keep this in the broader relational/RLS workstreams; do not create an Asset-only duplicate.
+- **GAP-0014 — module completeness:** the Blueprint calls for an `asset_maintenance` history model and workflow, allocation-letter PDF generation and employee digital acknowledgement. Current Prisma schema has no `asset_maintenance` model; no mounted maintenance route/service or active maintenance UI exists. Damaged returns can set status to `under_repair`, but the mounted service has no repair-completion or retirement transition, and generic update explicitly rejects status changes. The allocation schema has `allocation_letter_url`, but no active generation/signature workflow was found. Retain these capability gaps under GAP-0014 rather than splitting them into standalone IDs.
+
+### Schema, migration and test evidence
+
+- Prisma declares `assets` and `asset_allocations`. The allocation model relates to the parent Asset; Employee, allocator/reviewer identities and branch references remain scalar fields. No maintenance-history model is present.
+- Operational migration manifest contains 15 additive migrations, including `20261227090000_asset_fnf_recovery_finance_approval.sql`; no separate Asset maintenance or allocation-letter lifecycle migration exists. The global GAP-0003 clean-install/bootstrap boundary remains open. No migration was created or executed.
+- Inspected tests: `backend/test/assets-tenant-ownership.test.js`, `backend/test/assets-company-ownership.integration.test.js` and `backend/test/asset-fnf-recovery.test.js`. They cover foreign-company Employee/Branch references, return atomicity and rollback, allocation/return ownership, FnF amount validation, dedicated Finance permission and requester/reviewer separation. They do not cover active-asset F&F blocking, asset purchase-price/category/condition domain validation, maintenance lifecycle, repair completion, retirement or allocation-letter acknowledgement.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed in this audit. No source, test, schema or SQL files were changed. No assets were created, allocated, returned, repaired or retired; no F&F settlement or finance decision was created; no production/customer database, live migration, deployment or provider operation was accessed.
+
+**Assets Management source-analysis status:** complete for the bounded source scope above. This is not remediation, authenticated API/browser E2E certification, live-tenant rollout acceptance, clean-install certification or production-readiness approval.
+
+
+## Batch 211 — Document Management source audit (2026-12-31)
+
+**Audited source HEAD:** `31379e77dba8778fdee9386ac4333fe396da0b74`  
+**Audit report:** `HRMS_Blueprint/57_DOCUMENT_MANAGEMENT_MODULE_SOURCE_AUDIT.md`  
+**Status:** Static source audit complete; no application code changed.
+
+- **GAP-0210 P2 — Employee document object retention/cleanup lifecycle:** `employees.service.js::deleteDocument` performs a conditional soft-delete of the `employee_documents` row only. It does not delete or enqueue cleanup of the associated MinIO object. The upload controller's object deletion is only failure compensation after a metadata insert failure. No employee-document retention/purge worker was found. Define legal-minimum/customer retention and legal-hold behavior, then implement audited, idempotent, retryable cleanup; do not equate soft-delete with immediate irreversible deletion.
+- **GAP-0211 P2 — Employee document expiry alerts missing:** `expiry_date` is persisted and displayed, but no employee-document expiry worker/scheduler or deduplicated HR/employee notification path was found. `HRMS_Blueprint/12_EMPLOYEE_FLOWS.md` specifies a daily BullMQ expiry-alert job. Add configurable horizon, date/timezone semantics, deduplication, retry and company-scoped notification audit.
+- **GAP-0014 residual:** no complete document template/versioning, HR letter generation/bulk generation, digital-signature/acknowledgement, bulk vault download or employee self-service document view/download workflow was found. Keep these capability omissions under GAP-0014 rather than creating duplicate narrow IDs.
+- **GAP-0033 revalidated:** superseded at source level. `brand.routes.js` now implements tenant company-document upload/list/download and Platform Admin review queue/download/history/review routes matching the frontend paths. Runtime/storage/browser verification remains pending.
+- Revalidated positive controls and existing findings: GAP-0011 (fail-closed upload scanning), GAP-0136 (sensitive document read permission), GAP-0137 (dedicated verification permission), GAP-0176 (actor-attributed sensitive-read audit) and GAP-0177 (sensitive permission configuration). No duplicate root-cause IDs were created.
+- Inspected tests: employee-document ownership/security, candidate-onboarding document access and company-document storage ownership. Existing tests do not cover GAP-0210/0211 or the GAP-0014 lifecycle capabilities.
+- No tests, CI workflows, builds, Prisma commands or runtime operations were executed. No source/test/schema/SQL file was changed. No production/customer DB, live document, object storage, migration or deployment was accessed.
+
+**Document Management source-analysis status:** complete for the bounded source scope above. This is not remediation, runtime/browser acceptance, clean-install certification or production-readiness approval.
+
+
+## Batch 212 — Communication module source audit (2026-12-31)
+
+**Audited source HEAD:** `6111159897a92fd00bef9c2442a60bbd08ba93df`  
+**Status:** Static source analysis complete for mounted Communication/Notifications paths; no application source/test/schema/SQL changes.
+
+### Current implementation confirmed
+
+- `backend/server.js` mounts `/api/v1/notifications` to `notifications.routes.js`; it also mounts notification configuration at `/api/v1/config/notifications`.
+- Feed endpoints are active: `GET /feed`, `GET /feed/unread-count`, `POST /feed/read-all`, `POST /feed/:id/read`, and `POST /feed`. All require authentication and company context; publish additionally requires `requireAttendancePolicyAdminRole`.
+- `frontend/src/App.jsx` mounts `/notifications` in both tenant route trees. `HRLayout.jsx` and `MainLayout.jsx` contain the Announcements navigation item.
+- Announcement service validates selected user IDs as active, non-deleted users belonging to the authenticated company. Reads filter by company and audience; `markRead` checks exact membership for specific-user audiences. WebSocket delivery filters exact tenant + company identity.
+- Notification configuration read/write is company-scoped through `notification.config.service.js`; encrypted email/SMS/WhatsApp credential fields are stored without returning secrets. Existing company-ownership tests cover conditional config writes.
+
+### GAP-0093 residual — announcements are only partially implemented
+
+- Current service supports audience types `all` and `specific` (explicit user IDs). It does not resolve department/branch/designation audiences. The active publish UI sends title/body/type/priority only and offers no targeted audience picker.
+- `announcement_reads` provides a read receipt, but there is no separate acknowledgement state/action, acknowledgement version/text, or HR acknowledgement report.
+- Prisma includes `attachment_url`, `is_pinned`, `expiry_date`, `notify_email` and `notify_whatsapp`; the active create service does not persist these options. The list/unread SQL does not filter `expiry_date`, so expiry does not auto-hide records.
+- Manual announcement creation only creates an in-app announcement and WebSocket push. It does not queue/send email or WhatsApp. Generic event-notifier paths can send email/SMS for selected internal events, but are not an announcement broadcast delivery pipeline.
+- WhatsApp test route explicitly returns HTTP 501; no WhatsApp send path was found in `event-notifier.service.js`.
+- Survey schema models (`surveys`, `survey_questions`, `survey_responses`) exist, but no active survey routes, controller, service or UI workflow was found. Create/respond/results/anonymous response handling/response-rate reporting/export are not implemented.
+- Blueprint B2 birthday/anniversary daily communication automation was not found in the active notification worker/scheduler source inventory.
+- `backend/modules/platform/moduleCapabilities.js` still reports Communication as unavailable and says notification feed APIs are not mounted, which conflicts with the current mounted feed source. Its capability inventory is stale and should be reconciled with source evidence.
+- Operational migration manifest has 15 entries and no notification/announcement/survey-specific additive migration. The legacy Prisma initial migration is SQL Server/MSSQL history and is not valid PostgreSQL deployment evidence. Physical PostgreSQL table/constraint parity and clean-install/upgrade behavior remain under GAP-0003; no DDL was run.
+
+### Existing GAP reconciliation
+
+- **GAP-0093 P2:** downgrade prior “complete at source” claim to **Partially implemented**. The in-app company/specific-user feed is wired; the owner-approved branch/department announcement scope, acknowledgements, survey lifecycle and external broadcast delivery remain incomplete. No new GAP ID.
+- **GAP-0085 P3:** old “dormant/unmounted” description is stale. Feed read routes are now mounted and service validates company + specific audience. Preserve old phase notes as historical; exact-head CI and authenticated route acceptance remain pending.
+- **GAP-0009 P1:** frontend `canPublish` includes `admin`, while backend allows only trusted `super_admin` and `hr_admin`. Record as cross-cutting UI/server RBAC mismatch under GAP-0009, not a new ID.
+- **GAP-0034 P2:** frontend notification-settings paths now match the mounted `/api/v1/config/notifications/notifications` routes; existing focused ownership tests are present. Exact-head verification remains pending.
+- **GAP-0020 P0:** source WebSocket helpers filter exact tenant/company identity and fake-socket tests cover that boundary. Real endpoint/upgrade, ticket expiry/replay, reconnect and multi-replica routing remain unverified; no closure claimed.
+- **GAP-0014 P1:** keep broad product completeness and stale capability inventory reconciliation cross-cutting; do not create duplicate standalone module IDs.
+
+### Tests and safety boundary
+
+Inspected `notifications-company-ownership.integration.test.js`, `notifications-mark-read-audience.test.js`, `notifications-websocket-scope.test.js`, `event-notifier-company-ownership.integration.test.js`, and notification-config unit/integration tests. They cover selected service-level company/audience isolation, WebSocket tenant/company filtering and notification-config conditional writes. They do not certify complete route-level role matrix, survey workflows, branch/department audiences, acknowledgement, expiry, attachment, outbound announcement delivery or WhatsApp integration.
+
+No tests, builds, CI workflows, Prisma commands, runtime/browser operations or database operations were executed. No source, test, schema or SQL was changed. No migration was created or executed; no production/customer database, provider, payment, deployment or destructive action was touched.
+
+**Communication module source-analysis status:** complete for the bounded current source scope above. Feature completeness remains partial; no release/runtime acceptance is implied.
+
+
+## Batch 213 — Browser Automation module source audit (2026-12-31)
+
+**Audited source HEAD:** `fca2a7d11bdba28b1a3b4ba4ebf0581f569a3f4c`  
+**Status:** Static source analysis complete for the mounted Automation/GST and canonical KYC task paths; no application source/test/schema/SQL changes.
+
+### Active route and capability inventory
+
+- `backend/server.js` mounts GST directly at `/api/v1/gst` and mounts the shared Automation router through `safeUse('/api/v1/automation', './modules/automation/index')`.
+- `backend/modules/automation/index.js` mounts the canonical root Automation router, Management router and GST router. The legacy nested KYC router is deliberately not mounted; `uidai-automation-release-gate.test.js` asserts this topology.
+- `frontend/src/pages/automation/AutomationPage.jsx` exposes GST central lookup, live lookup trigger and status polling. Aadhaar OTP/CAPTCHA portal controls are absent; the page presents candidate-led identity guidance.
+- GST lookup uses Playwright against the official GST portal, with an assisted CAPTCHA browser-session path. No active EPFO/ESIC/LWF portal automation, generic portal credential CRUD/consumer, or scheduled automation reader/writer was found. `automation_credentials` and `automation_schedules` remain schema/blueprint-only in the active route/service inventory; their model-manifest entries remain NOT_ASSESSED. Do not report the blueprint's EPFO/ESIC scheduled flows as implemented.
+- UIDAI portal automation is independently hard-disabled in the root routes, Management routes and worker. The UI does not expose HR-operated OTP/CAPTCHA submission. XML upload/save routes are also blocked by the release gate while signature-verification capability remains unavailable.
+
+### GAP-0150 residual — GST task boundary and lifecycle (P1; partially implemented)
+
+- The previous unauthenticated-route claim is stale. GST router now applies router-wide `auth`, `requireCompanyContext` and `checkModuleEnabled('compliance')`; action routes apply compliance view/create permission checks.
+- Lookup and status routes apply express-rate-limit middleware (30 reads/minute and 10 lookups/hour per default limiter key). These limiters use the default in-process store; no shared Redis/distributed limiter or explicit tenant/GSTIN composite key was found.
+- GST task cache is capped at 500 entries and pruned after 24 hours; assisted-session owner metadata is capped at 100 entries and expires after 10 minutes. This resolves the former unbounded-retention claim at the single-process source level.
+- Triggered task metadata stores both `companyId` and `userId`, but `GET /automation/status/:taskId` checks only `task.companyId === req.user.companyId`; it does not compare the stored userId with the authenticated user. The current API therefore provides company-level visibility to users with compliance.view, not creator-only task ownership. The intended audience policy is not established by a source contract.
+- GST task and assisted-session stores, and the underlying Playwright assisted-session map, are process-local. Status/session continuity is not shared across replicas and is lost on process restart. The active UI's “Cancel” action only clears the task ID/polling state; it does not cancel the background scrape. No cancellation endpoint exists for a triggered scrape task (assisted CAPTCHA session cancellation is a separate endpoint).
+- Audit attribution no longer accepts request-body tenantId in the active GST route calls; metadata is derived from the authenticated tenant/user context. No caller-controlled tenant attribution was found in the inspected active trigger/assisted/lookup paths.
+- **Disposition:** retain GAP-0150 as partially implemented rather than complete. Residual acceptance: decide company-wide versus creator-only task visibility; test foreign company and unauthorized actor reads; establish shared/distributed rate limits and concurrency/resource bounds; define restart/multi-replica behavior; and make the UI cancellation action cancel the actual scrape or label it accurately as “stop monitoring”. No duplicate GAP ID created.
+
+### GAP-0061 — KYC queue durability
+
+- Current `automation.queue.js` uses BullMQ with Redis; no in-memory fallback exists. It configures three attempts, exponential backoff, bounded completed/failed job retention and worker concurrency. Job payload stores Aadhaar encrypted; worker resolves the tenant DB by Central tenant ID and revalidates tenant, active company, active originating user and task/company/triggered_by binding.
+- Worker task updates use task ID + company ID. Log/screenshot writes revalidate and lock the parent task with `SELECT ... FOR SHARE` inside a transaction. Focused source tests cover missing context, worker DB binding, child-write ownership and reassignment. Historical CI evidence exists at PR head `b82e053691c7b8671b2381e05a990f420e07ebf5`, not at the current audit HEAD.
+- Server starts the worker and has graceful shutdown handling. However, worker startup occurs after HTTP listen and a missing Redis URL is caught as a warning; the application continues serving. The `/ready` probe does not include Redis/Automation worker health. KYC enqueue then fails closed when the queue is unavailable, but readiness can still report the application ready. Redis restart/stalled-job recovery, dead-letter/retry behavior and multi-replica runtime coordination remain unverified.
+- **Disposition:** keep GAP-0061 as “Complete (code changed)” with runtime/recovery/readiness acceptance outstanding; do not claim durable queue runtime verification.
+
+### Existing GAP reconciliation
+
+- **GAP-0088:** source revalidated. Root task list requires trusted HR and excludes `aadhaar_kyc`; root task detail requires trusted HR and is blocked by the UIDAI release gate. Management routes are router-wide HR-only. Generic task result exposure is therefore restricted at current source; restricted-role HTTP verification at current HEAD remains unexecuted.
+- **GAP-0089:** source revalidated. Root and Management cancellation both require trusted HR and update by task ID + authenticated company + active task statuses; affected-row count rejects completed/replayed cancellation. Existing tests cover company-scoped helper behavior; no current-HEAD concurrent HTTP cancellation test was executed.
+- **GAP-0148:** source revalidated. Both active XML/ZIP upload handlers authorize HR before Multer persistence, use bounded upload limits and finally cleanup. UIDAI route release gates remain closed.
+- **GAP-0149:** source revalidated. Root upload handler checks entry count, aggregate expansion, per-XML expansion and compression ratio. Shared worker ZIP reader additionally checks compressed file size before parsing, entry count, total expansion, exactly one XML entry, per-entry size/ratio and returned buffer length. Dedicated ZIP fixture/runtime tests were not executed in this audit.
+- **GAP-0151:** remains Open / release-blocked. `requireVerifiedUidaiPayload` requires a server-created attestation but explicitly does not verify XMLDSig; no authoritative UIDAI signature verifier/trust-anchor verification is wired. Keep UIDAI automation disabled.
+- **GAP-0152:** source revalidated; canonical root router is mounted and duplicate nested KYC router is not mounted.
+- **GAP-0014:** retain umbrella residual for absent EPFO/ESIC/LWF portal automation, portal credential lifecycle, scheduled automation and owner-approved module completeness. Do not create duplicate feature IDs from schema-only tables.
+
+### Verification boundary
+
+- Inspected current route mounts, frontend Automation page, GST routes/service, BullMQ queue/worker wiring, KYC route gates, ZIP safety helper, task ownership helper, Prisma/model inventory excerpts and focused tests.
+- Tests inspected: `automation-worker-company-context.test.js`, `automation-task-child-write-ownership.test.js`, `automation-task-update-ownership.test.js`, `automation-task-company-ownership.integration.test.js`, `automation-role-authorization.test.js`, `uidai-automation-release-gate.test.js` and `operational-route-company-context.test.js`.
+- No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No GST scrape, CAPTCHA session, UIDAI workflow, KYC task, provider call, customer data or production database was accessed.
+- No new GAP ID was assigned. GAP-0150 was reclassified from “Complete (code changed)” to **Partially implemented** because creator-level task visibility, distributed resource controls, process-local state and truthful cancellation remain unresolved.
+
+**Browser Automation source-analysis status:** complete for the bounded current mounted source scope above. This is not runtime acceptance, legal approval to enable UIDAI automation, EPFO/ESIC portal implementation, migration certification or production-readiness approval.
+
+
+## Batch 214 — Reports & Analytics module source audit (2026-12-31)
+
+**Audited source HEAD:** `df3fff4d04777b59c48be3636c92864c88a765f7`  
+**Status:** Static source analysis complete for the active Reports, Dashboard and Payroll report paths. No application source/test/schema/SQL changes.
+
+### Active route and capability inventory
+
+- `backend/server.js` mounts `/api/v1/reports` and `/api/v1/dashboard`. The Reports router applies authentication, company context and Reports module entitlement. Its only mounted handlers are `GET /attendance/monthly` and `GET /payroll/summary`.
+- The active Reports controller implements only those two summary queries. Attendance summary applies `resolveEmployeeDataScope`; payroll summary filters employee rows by authenticated company and optional department, but does not apply `resolveEmployeeDataScope` or a trusted-HR role gate. The route requires `reports.view` and explicit `employees.view_sensitive`.
+- Payroll has a separate Reports UI at `/payroll/reports` with Monthly Summary, Bank Transfer, PF Statement and ESI Statement. These call four payroll endpoints, not the Reports module API. Monthly report requires `requireTrustedHRDataAccess`; bank-transfer, PF and ESI routes require `payroll.view` plus `employees.view_sensitive`, but do not apply `requireTrustedHRDataAccess` or an employee hierarchy scope. Their service queries are company-wide. Bank Transfer decrypts and returns primary bank account numbers; PF/ESI statements decrypt and return UAN/IP identifiers. This is a sensitive-data authorization/scope residual under GAP-0166, not a new report-specific GAP.
+- The general Reports Center, report categories/history/favorites, employee master report, statutory report catalogue, custom report builder, generic preview/export routes, PDF/XLSX/CSV file generation, scheduled reports and recurring email delivery described in `17_REPORTS_FLOWS.md` were not found as active mounted routes or UI journeys. The main application has a payroll reports route, but no corresponding general `/reports` page was found in the active route declarations inspected.
+- Dashboard routes are mounted separately. They require `requireSettingsAdminRole` and `reports.view`; stats/activity queries are company-scoped. Dashboard currently exposes employee count, present/leave/pending counts, open positions, upcoming birthdays and recent audit activity; it does not implement the Blueprint's full analytics set (attrition, payroll cost trend, leave trend, department strength and date-range chart suite).
+- Prisma contains `temp_exports` with company_id, file_url, file_name, format, expires_at, created_by and created_at only. No active writer, signed-download reader, expiry/cleanup lifecycle or report-export route was found. `custom_reports`, `scheduled_reports` and `report_history` were not found as Prisma models or active persistence consumers. No scheduled-report queue/worker path was found.
+- Platform capability inventory already reports Reports as limited, with summary queries only and import/export unavailable. Its Reports entry has no related GAP IDs; reconcile the module-level omissions under existing GAP-0014 rather than creating duplicate IDs.
+
+### Existing GAP reconciliation
+
+- **GAP-0014 P1 — module completeness:** retain the Reports Center, general report catalogue, custom builder, generic previews, PDF/XLSX/CSV exports, scheduled reports/email, report history/favorites and missing dashboard analytics as module-completeness residuals. Do not treat the `temp_exports` schema row or payroll-specific report UI as evidence that the general export/scheduling lifecycle exists.
+- **GAP-0166 P1 — employee-data access:** Reports payroll summary and Payroll bank-transfer/PF/ESI endpoints use explicit sensitive permission but do not enforce the trusted-HR system-role gate or hierarchy-scoped employee data access in their route/controller/service paths. A custom role granted the sensitive permission can reach company-wide records unless another upstream control prevents it; no source contract here narrows those queries by manager/supervisor scope. Bank account numbers and statutory identifiers are returned decrypted. Keep this within GAP-0166's existing role + hierarchy + permission workstream; no duplicate GAP ID.
+- **GAP-0009 — RBAC:** existing report routes have permission middleware, but the above scope issue is not merely a missing action permission. Keep it with GAP-0166's employee-data scope contract rather than duplicate RBAC findings.
+- **GAP-0010 / GAP-0011:** no new Excel import/export or upload-scanning finding from this module audit. General Reports export is absent, not a partially wired upload path; existing controlled employee workbook import/export remains separately scoped under GAP-0010.
+- **GAP-0046 / GAP-0102:** payroll/report employee references are scalar-linked in places and rely on company predicates. No new relational-integrity ID is assigned; retain broader cross-module same-company reference work under the existing ownership/RLS ledgers.
+
+### Tests and verification boundary
+
+- Inspected `backend/test/reports-sensitive-access.test.js`, `backend/test/dashboard-company-ownership.integration.test.js`, `backend/test/payroll-bank-transfer.test.js` and `backend/test/payroll-integration.test.js`.
+- Existing Reports sensitive-access test asserts the payroll-summary sensitive permission middleware but does not exercise manager/supervisor hierarchy scope. Dashboard integration source covers company isolation for dashboard stats/activity and attendance summary. Payroll bank-transfer tests assert explicit sensitive permission and decryption behavior; PF/ESI tests assert sensitive permission and decryption, but do not test trusted-HR role or hierarchy restrictions.
+- Payroll integration source includes company-isolation and monthly-report relation-sanitization cases. No test was executed during this audit; historical CI was not treated as current-head evidence.
+- No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No customer data, production database, export artifact, signed URL, email delivery or provider was accessed.
+- No new GAP ID was assigned. No existing GAP was closed or reclassified in this batch.
+
+**Reports & Analytics source-analysis status:** complete for the bounded active Reports, Dashboard and Payroll report paths above. This is not runtime acceptance, export/scheduling delivery acceptance, dashboard analytics completeness, or production-readiness approval.
+
+
+## Batch 215 — System & Configuration module source audit (2026-12-31)
+
+**Audited source HEAD:** `72c4f59e1a2204f28eea9e5120db566c8a39bb17`  
+**Status:** Static source analysis complete for tenant Settings, organization configuration, Roles, tenant/platform notification configuration, Platform Admin settings, audit-log access, backup configuration and related retention/activation helpers. No application source/test/schema/SQL changes.
+
+### Active surface and architecture
+
+- `backend/server.js` mounts tenant `/settings`, `/roles`, `/audit-logs`, `/config/notifications`, Platform Admin `/platform/admin` and other platform configuration routes. The tenant Settings router is auth + company-context bound. The Platform Admin settings router is protected by auth + `requirePlatformAdmin`.
+- Tenant Settings currently exposes company profile, departments, designations, branches, shifts, holidays and account-deletion readiness/permanent deletion. Legacy tenant DB-config GET/PUT/test routes remain mounted only to return HTTP 410; no direct database connection or credential persistence is performed.
+- Platform Admin Settings reads environment/database configuration, recursively masks secret-bearing fields, validates section/field allowlists and bounded nested values, encrypts SMTP/SMS/GST secrets, and records a Central Platform Admin audit event with section and changed-field names. Platform Admin route remains platform-admin-only.
+- Tenant notification settings use company-bound reads/writes and encrypted secret fields. Test-email uses the shared guarded SMTP transport builder. The frontend settings API path now matches the mounted `/config/notifications/notifications` routes.
+- Roles CRUD is mounted under auth + company context and settings permissions; create/update/delete/assignment also require setup-complete and the HR settings-admin role. Service writes are company-bound, system roles are immutable, role assignment rejects self-assignment and restricts Super Admin assignment, and permission ceilings are checked when actor permissions are supplied.
+- Audit-log list/export/detail routes require settings permissions and bind the company ID; sensitive values are restricted to trusted system roles. Company actor lookups are also company-scoped.
+- Backup execution uses Central `backup_config`, encrypted backup envelopes/keyring, staged recovery helpers, tenant object-key validation, retention holds and archive evidence. Scheduler source has a startup integration and schema-aligned daily/weekly/monthly IST evaluation. These source paths do not establish production provider, key-custody or restore-drill acceptance.
+
+### New confirmed finding — GAP-0212 P1: active tenant Settings route renders a stale, nonfunctional HRSettings surface
+
+- On tenant domains, `frontend/src/App.jsx` mounts `/settings` to `frontend/src/pages/hr/HRSettings.jsx`. The fuller `frontend/src/pages/settings/SettingsPage.jsx` is mounted only in the separate `IS_PLATFORM_ROOT` route tree; it is not the tenant-domain Settings page.
+- In the active tenant `HRSettings` component, the Company Profile form's “Save Changes” button has no click handler and the component does not call `PUT /settings/company`; entered company name/email/phone/address are local React state only and are never persisted.
+- The tenant page's Shifts tab is an explicit placeholder (“Connect backend to configure work shifts”) even though authenticated shift list/create/update/delete and assignment APIs are mounted.
+- The tenant page exposes a holiday type option `regional`, but the backend accepts only `national`, `state`, `optional` and `company`; submitting the visible Regional option is rejected by `normalizeHolidayType` as `INVALID_HOLIDAY_TYPE`.
+- The active tenant Settings page does not expose the mounted Branches management surface. It also provides only add/list affordances for several organization settings rather than the fuller management operations available in the other Settings component.
+- **Impact:** Tenant administrators are routed to a stale Settings UI that cannot persist core company-profile changes, cannot manage shifts from this screen, omits branch management and offers a holiday option that the API rejects. This is an active frontend/backend contract and product-operability defect, not merely an unimplemented blueprint item.
+- **Acceptance:** Connect the tenant Company Profile form to the company API with server response/error handling; expose supported branch and shift configuration journeys with role-aware affordances; align holiday type values to the backend's canonical enum and cover every visible option with API contract tests; add tenant-domain route/component tests. Do not change production settings or customer data as part of the audit.
+- No duplicate GAP ID was found in the current Master GAP Register before assigning GAP-0212.
+
+### Existing GAP reconciliation
+
+- **GAP-0087 P2:** current Settings GET routes for departments, designations and branches require `settings.view`. Retain “Complete (code changed)” source disposition; role-matrix/HTTP verification remains deferred. No duplicate read-permission issue.
+- **GAP-0071:** current Attendance shift wrapper argument-order correction is separate from tenant Settings. Do not reopen it based on the legacy HRSettings placeholder; current canonical Settings shift APIs and service methods are present.
+- **GAP-0034:** frontend notification settings calls `/config/notifications/notifications`, matching the active server mount and route. Retain “Complete (code changed)”.
+- **GAP-0128 / GAP-0129 / GAP-0153:** current shared SMTP transport builder enables TLS verification, validates host/port and guards DNS destinations; notification config create/update invalidates the shared transporter cache. Keep GAP-0128 consolidated under GAP-0153 and GAP-0129 source-complete. Test and deployment DNS/egress evidence remain deferred; no SMTP connection was made.
+- **GAP-0147:** current logger hardening remains source-present; nested/provider-path tests and deployment log-access/retention review are still separate acceptance items.
+- **GAP-0153:** retain “Complete (code changed)” for source hardening; do not infer managed-cloud egress policy is operationally deployed.
+- **GAP-0160:** remains partial. The current audit did not make DNS/SSL changes or contact Cloudflare; certificate provisioning, ingress target and deployment integration remain outside this source-only review.
+- **GAP-0006:** remains Partial / P0 and paused by owner instruction. Do not resume backup/restore code corrections. Current backup retention helpers do not prove provider access, key custody, shared-tenant backup coverage or a production restore drill.
+- **GAP-0076 / GAP-0077:** retain “Complete (code changed)” source disposition for scheduler startup and configured-time/frequency handling; multi-replica coordination and missed-window behavior remain unverified. No scheduler was started in this audit.
+- **GAP-0170:** current holiday source supports branch applicability and atomic actor-attributed audit records, but this review did not find a maker-checker approval workflow or an immutable legal/statutory exception process for changing mandatory holidays. Retain this residual within GAP-0170; do not create a duplicate holiday-policy ID.
+- **GAP-0014:** retain remaining Settings Blueprint capabilities not found as active journeys, including approval-workflow builder, custom-field builder, general integration lifecycle, notification template/rule builder and the full settings navigation/role-scope UX. Do not treat Central platform settings or schema-only references as customer-facing implementation.
+- **GAP-0166 / GAP-0177:** role permission and sensitive-field configuration remain tied to the existing role/hierarchy/sensitive-permission workstreams. Current Roles service contains permission-ceiling and sensitive-default logic, but the audit does not claim complete usable-role UI coverage or end-to-end role matrix verification.
+
+### Tests and verification boundary
+
+- Inspected focused source tests: `settings-company-ownership.integration.test.js`, `attendance-settings-admin-guard.test.js`, `attendance-settings-route-policy.test.js`, `settings-department-count-ownership.test.js`, `settings-org-reference-count-ownership.test.js`, `settings-shift-assignment-ownership.test.js`, `legacy-db-config-disabled.test.js`, `platform-admin-settings-security.test.js`, `platform-settings-validation.test.js`, `tenant-activation-policy.test.js`, `retention-policy.test.js`, `minio-config.test.js`, `notification-config-company-ownership.test.js` and `notification-config-company-ownership.integration.test.js`.
+- The inspected Settings ownership integration covers company isolation for department/designation/branch/shift/holiday paths; it does not cover the active tenant `HRSettings` UI contract. Platform settings tests cover recursive secret masking and section validation. Notification tests cover company-bound writes and transporter cache behavior; SMTP transport tests exist but were not executed.
+- No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No tenant setting was changed, no backup was run, no provider/SMTP/DNS/SSL request was made, no customer data or production database was accessed, and no deletion/recovery workflow was invoked.
+- One new finding, GAP-0212 P1, was assigned. No existing GAP was closed or reclassified in this batch.
+
+**System & Configuration source-analysis status:** complete for the bounded active surfaces above. This is not end-to-end Settings UI acceptance, role-matrix verification, backup/restore acceptance, DNS/SSL rollout, or production-readiness approval.
+
+
+## Batch 216 — SaaS Platform Layer module source audit (2026-12-31)
+
+**Audited source HEAD:** `bb834a603862f9150835f4792dd0f7ecd0668926`  
+**Status:** Static source analysis complete for the bounded SaaS Platform Layer paths covering tenant registration/provisioning and recovery, Central tenant identity and storage resolution, plan/entitlement configuration, paid subscription checkout/verification, payment webhook processing, billing renewal, migration inventory/job-state controls, custom-domain lifecycle surfaces and Platform Admin provisioning UI. No application source/test/schema/SQL changes.
+
+### Active platform controls and positive evidence
+
+- Tenant registration validates company identifiers, subdomain/custom-domain syntax and database mode; it performs PostgreSQL catalog preflight, creates a Central tenant and inactive Central user index under a bounded provisioning lease, provisions the operational company/admin bootstrap, and activates the tenant/index only after the seed path succeeds.
+- Tenant resolution separates Central `tenants.id` from operational `companies.id`. Ordinary authenticated users resolve Central tenant identity from the authenticated identity context rather than selecting a tenant by request-host fallback. Tenant middleware resolves the storage descriptor and blocks inactive/suspended tenant access except the explicit invoice-recovery paths.
+- Paid subscription checkout calculates price server-side, requires an active tenant and verified dedicated paid storage, persists a server-created Razorpay order and immutable pricing snapshot, and rejects non-Razorpay checkout. Verification re-fetches the gateway order/payment and checks amount, currency, tenant notes, captured status and the stored order snapshot before atomically recording the captured ledger, activating plan/module entitlements, updating backup retention and creating the paid invoice.
+- Razorpay webhook handling verifies the raw-body signature and event ID, stores a durable Central event-inbox record, checks payload hash, atomically claims processing with a lease, and fences terminal updates to the claim owner. PhonePe and JioPay checkout/callback paths are explicitly disabled rather than accepting unverified state mutation.
+- Plan configuration and Platform Admin mutations are permission-gated and audited. Plan saves validate slugs, module catalogue membership, pricing integer bounds and trial metadata. Current price calculation has removed employee overage from the fixed plan calculation; Trial entitlement construction now enables the standard trial module set independently of the selected paid plan and stores no employee cap/overage.
+- Provisioning recovery now has a guarded Platform Admin review/retry path. It claims only eligible failed/expired leases, limits attempts, checks existing company/admin/Super Admin role and Central identity linkage, and refuses to create missing users, roles or passwords. Permanent tenant deletion fails closed pending independently verified restore and approval controls.
+- Migration job-state helpers implement conditional queue/lease/heartbeat/phase transitions with hashed lease tokens and `SKIP LOCKED`; enqueue/claim remain restricted to inventory records explicitly marked copy-eligible with no blockers. The current migration inventory and source do not establish a live shared-to-dedicated data-copy/cutover/rollback workflow.
+
+### Existing GAP reconciliation
+
+- **GAP-0003 P0 — PostgreSQL release baseline:** remains Open. The active operational Prisma migration history still contains the legacy MSSQL initial migration, while the separate release-migration framework/manifests and Central/Operational additive migrations do not by themselves establish a reviewed clean-install baseline plus populated-tenant adoption and rollback evidence. No migration command or database was run.
+- **GAP-0004 P0 — paid tenant promotion:** remains Open / release-blocking. Checkout is deliberately gated by `isPaidStorageReady`; current migration inventory/job-state code only admits copy-eligible, blocker-free inventory and does not establish the owner-approved fully automated shared-to-dedicated copy, reconciliation, atomic cutover and rollback lifecycle. Do not treat the paid checkout guard or migration lease primitives as completed migration automation.
+- **GAP-0005 P1 — provisioning recovery:** remains Partially Implemented. Guarded manual recovery/reclaim and exact-one existing identity checks are now present in the Platform Admin UI/service. Missing or inconsistent bootstrap records still require credential-safe support recovery; no automatic creation/reset of company, role, user or password is performed. Runtime concurrency/crash-window acceptance remains deferred.
+- **GAP-0006 P0 — backup/restore:** remains Partial / release-blocking under its existing scope. Tenant deletion is fail-closed before backup or database wipe because a completed backup is not treated as proof of a successful independent restore. Shared/Central/MinIO restore coverage and owner-approved restore drills remain outside this source audit.
+- **GAP-0042 — customer-owned PostgreSQL:** registration accepts customer-managed modes only when the deployment feature gate is enabled and routes through the storage resolver. This does not prove the approved allowlisted TLS/VPN/private-connectivity policy is deployed or verified for customer networks. Keep the existing operational/network acceptance residual; no customer DB connection was attempted.
+- **GAP-0079 P1 — fixed-plan employee pricing:** current `savePlan` forces `employee_cap = null` and `per_employee_excess_paise = 0`; `calculatePriceFromCatalog` sets employee excess to zero while allowing selected per-employee add-ons to be priced from the contracted workforce snapshot. Retain the existing **implementation-complete for source** disposition; exact-current-head tests and downstream commercial reconciliation are not claimed by this audit.
+- **GAP-0080 P1 — full-feature Trial:** current `buildTrialPlanEntitlements` uses the standard module catalogue plus valid selected optional modules, preserves the registration-owned trial expiry and persists null employee cap/zero overage. Retain **Complete (code changed)** source disposition; no test execution is claimed.
+- **GAP-0078 / GAP-0003 — release migration stage:** the release runner and separate migration stage are distinct from application startup, but the underlying reviewed PostgreSQL operational baseline/adoption prerequisite remains the GAP-0003 blocker. No release migration was invoked.
+- **GAP-0160 P2 — DNS/SSL:** custom-domain lifecycle and ownership verification source exists, including the previously documented Cloudflare integration surface. Certificate provisioning, approved ingress target, provider credential/zone rollout and deployment integration remain open. No DNS, Cloudflare or SSL provider call/mutation was made.
+- **GAP-0014 P1 — platform capability completeness:** retain only the broader remaining capability/operational lifecycle scope not already represented by the narrower canonical GAPs. Platform Admin capability inventory and provisioning UI do not establish completion of the full SaaS customer journey, customer-facing lifecycle and operational acceptance. Do not create duplicate IDs for the residuals above.
+
+### Tests and verification boundary
+
+- Inspected source/test coverage includes `tenant-registration-http-postgres.integration.test.js`, `auth-provisioning-readiness.test.js`, `tenant-provisioning-lease-schema.test.js`, `provisioning-recovery.service.test.js`, `provisioning-recovery.audit.test.js`, `tenant-activation-policy.test.js`, `subscription-entitlements.test.js`, `subscription-calculator.test.js`, `subscription-payment-verification.test.js`, `razorpay-payment-verification.test.js`, `razorpay-webhook-claim.test.js`, `platform-tenant-billing.integration.test.js`, `platform-plan-transaction.test.js`, `tenant-migration-inventory.test.js`, `tenant-migration-job-state.test.js` and `tenant-migration-jobs-trigger.integration.test.js`.
+- These tests were inspected as source only. No tests, CI workflows, builds, browser/runtime requests, Prisma commands, SQL/DDL or migrations were executed. No tenant was registered, activated, suspended, deleted or migrated; no payment/order/invoice was created; no gateway/provider, DNS/SSL or customer database was contacted; no customer or production data was accessed.
+- No new GAP ID was assigned. GAP-0003, GAP-0004 and GAP-0006 remain blockers; GAP-0005 remains partial; GAP-0079 and GAP-0080 were revalidated against current source without changing their existing source dispositions.
+
+**SaaS Platform Layer source-analysis status:** complete for the bounded active surfaces above. This is not tenant migration acceptance, payment-provider certification, restore-drill acceptance, network-policy deployment verification, DNS/SSL rollout or production-readiness approval.
+
+
+## Batch 217 — GAP-0003 code-correction start (2026-12-31)
+
+**Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
+**Starting code head:** `7f651ed40c303e0b1809328583533db2a2a3dc3e`  
+**Correction commit:** `526376e6831803b78ff60e0e78e7dc319e36f7f3`
+
+- Corrected the stale Central migration-manifest regression assertion in `backend/test/migration-manifests.test.js`: expected manifest count changed from 20 to 22, matching the current canonical Central manifest. No migration SQL or runtime behavior was changed.
+- This is a narrow source-test correction under existing GAP-0003 release-manifest evidence; no new GAP ID was created.
+- **GAP-0003 remains Open / P0.** The clean-install baseline bootstrap/adoption path, reviewed PostgreSQL Operational baseline including SQL-owned security objects, safe populated-schema adoption, and upgrade/rollback acceptance remain unresolved. Do not claim the release baseline complete from this assertion correction.
+- No test, build, Prisma command, CI workflow, database connection, SQL/DDL, migration, deployment, provider action or production/customer operation was executed. Any CI triggered automatically by the commit is separate evidence and has not been asserted here.
+- Next code-correction step remains GAP-0003 only. Continue from existing audit evidence; do not start GAP-0002 until GAP-0003 is corrected as far as safely possible or its exact remaining owner/runtime dependency is recorded.
+
+
+## Batch 218 — GAP-0003 migration target configuration correction (2026-12-31)
+
+**Working branch:** `audit/platform-admin-and-deployment-readiness-2026-12-31`  
+**Starting head:** `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`  
+**Source correction commits:** `77bf7e0f3345b934d8640f32ed4c6f5458886692`, `5e3314cd726e27c090fa931d7460bdd0cf25f27e`, `deaf2c4678a8bacbc2f1e48adb884bad4a6f249c`
+
+- Updated `backend/scripts/migration-runner.js` to consume the documented `CENTRAL_DATABASE_DIRECT_URL` first, with the existing `CENTRAL_DIRECT_URL` and `CENTRAL_DATABASE_URL` compatibility fallbacks retained.
+- Removed the shared `MIGRATION_SCHEMA` selection from target resolution. Central now uses `CENTRAL_MIGRATION_SCHEMA` (default `public`); Operational uses `OPERATIONAL_MIGRATION_SCHEMA` and still requires an explicit schema. The CLI `--schema` argument remains a per-invocation override and no longer mutates a shared environment variable.
+- Added source regression coverage for Central/Operational schema separation, direct URL precedence and the explicit CLI override; documented the target-specific variables in `backend/.env.example`.
+- This corrects the source-level configuration mismatch recorded as AUD-DB-012. It does not prove the Railway release orchestration, least-privileged migration identity, or disposable PostgreSQL behavior. No test/build/Prisma command or database operation was run in this batch.
+- **GAP-0003 remains Open / P0.** The reviewed Central and Operational clean-install baseline orchestration, complete SQL-owned security-object baseline, first Operational schema bootstrap, safe populated-schema adoption and upgrade/rollback acceptance remain unresolved. No new GAP ID was created and GAP-0002 was not started.
+
+
+## Batch 219 — GAP-0003 baseline/bootstrap correction and disposable acceptance (2026-12-31)
+
+**Verified source head:** `0159edb256f50bb0e12a85ce08b50f813f0ac4d6`  
+**Disposition:** Source correction complete for canonical Central and shared/dedicated-schema Operational baseline paths; production release remains gated by existing dedicated-database migration-credential and release-governance residuals. No new GAP ID.
+
+- Added an atomic empty-Central bootstrap from `backend/prisma/central_schema.sql` and an Operational PostgreSQL baseline generated from the current Prisma schema under the selected schema search path. Both apply their ordered manifests (22 Central, 15 Operational) through the checksum-protected runner.
+- Added schema fingerprinting for relational and security catalog surfaces, explicit baseline records, populated-schema fingerprint adoption, checksum-ledger validation, migration-order validation and fail-closed behavior when a schema is non-empty but unbaselined.
+- The direct migration runner now refuses a missing baseline before creating any metadata tables. Production release validates separate Central/Operational migration URLs, validates direct/runtime database-name parity, and performs read-only Central target-tier preflight before schema changes.
+- Shared and dedicated-schema managed Operational targets use the direct migration identity. Production release rejects ready dedicated-database targets until per-target migration credentials are implemented; it does not fall back to customer/runtime credentials.
+- `npm run migrate` now delegates to `npm run migrate:release`, which validates manifests, preflights targets, bootstraps Central and Operational, then runs ready-tenant migrations.
+- Disposable PostgreSQL CI on the verified code head passed: Backend Tests 1,165 passed / 0 failed / 1 skipped; Frontend Build passed; Tenant PostgreSQL Baseline Generation passed; Tenant Migration PostgreSQL Integration passed. Backend CI includes fresh bootstrap/repeat-run, injected transaction rollback/replay, populated-schema fingerprint mismatch refusal and successful reviewed adoption.
+- No production/customer database, live infrastructure, deployment or customer data was accessed. No production migration was executed. PR #35 remains unmerged.
+
+**GAP-0003 status:** The code correction and disposable acceptance are complete for the canonical baseline path. Keep production rollout blocked until the dedicated-database migration-credential contract and separate production release approvals are satisfied. GAP-0002 was not started in this batch.
+
+
+## Batch 220 — GAP-0002 same-company Shift Swap referential integrity (2027-01-01)
+
+- Added composite PostgreSQL foreign keys so a Shift Swap request's company must match both employee references and both shift references. This closes a concrete cross-company reference gap without changing the approved tenant topology or relying on a session GUC.
+- Added the matching Prisma compound relations and the (company_id, id) unique key for shifts.
+- Registered the additive Operational migration 20270101000000_shift_swap_company_integrity.sql; catalog guards make it compatible with clean-install baselines generated from the current Prisma schema. Existing cross-company data causes the migration to fail closed rather than being silently rewritten.
+- Added manifest regression assertions and advanced the Operational manifest count from 15 to 16.
+- GAP-0002 / Issue #18 remains OPEN / P0. This correction covers Shift Swap references only; it does not prove the 91-model matrix, implement Operational RLS, or verify runtime-role isolation. No tests/Prisma generation/build/CI result is claimed in this batch. No database was connected or migrated.
+
+
+### Batch 221 — GAP-0002 Attendance regularization company ownership (2027-01-01)
+
+- Added an explicit `company_id` owner key to `regularization_requests` and a composite PostgreSQL foreign key to `employees(company_id, id)`. The migration backfills ownership only from the referenced employee, rejects orphaned or cross-company references, then enforces NOT NULL and the FK.
+- Added the corresponding Prisma relation, updated regularization submission/list/approval/rejection and notification lookup paths to bind to the request company, and retained employee-company verification in the joins and compare-and-set writes.
+- Updated the Operational migration manifest to 17 entries and adjusted the schema, employee-binding, notification, integration and manifest regression tests.
+- Source commit: `26c5b8454bbf016a8337a8e03b582878f2ba0f48`; test-assertion follow-up: `95251f3cbef76d1d3aabee9ed9ba7742bcc30d39`.
+- GAP-0002 / Issue #18 remains OPEN / P0. This closes one explicit child-to-parent ownership reference only; it does not verify the 91-model matrix, implement Operational RLS, or establish restricted runtime-role guarantees. No production/customer database was accessed and no migration was executed.
+
+- Follow-up commit `32b765155f95e1b8532cbd11ecd4009455978822` also scopes the regularization duplicate-pending lookup by `company_id` and updates its regression assertion.
+
+- Final regression follow-up commit `029038cc98348b5c78dca61011ff34bf09faf45a` aligns the compare-and-set test with the company-bound lookup and asserts `company_id` in the approval write.
+
+
+### Batch 222 — GAP-0002 Leave Encashment company ownership (2027-01-01)
+
+- Added required `company_id` to `leave_encashments` and Prisma relations/composite foreign keys to the same-company employee and leave type. Added an employee-bound optional payslip relation so an encashment cannot be linked to another employee's payslip.
+- Added Operational migration `20270101010000_leave_encashment_company_integrity.sql`, registered as migration 18. Existing company ownership is derived from the employee only; orphaned/cross-company leave types, orphaned payslips and cross-employee payslip links fail closed. No employee or leave-type reference is silently rewritten.
+- Updated Payroll processing/reprocessing/delete predicates to include `company_id`; retained parent-row locking and ownership checks as defense in depth. Updated disposable PostgreSQL integration cases to assert invalid cross-company references are rejected by database constraints.
+- Updated the 91-model ownership inventory and model verification matrix: `leave_encashments` now has direct `company_id`, but remains NEEDS_RECHECK (not VERIFIED).
+- Source commit: `89442bb149ed34ac820546c37347ce9881979c63`. GAP-0002 / Issue #18 remains OPEN / P0. This does not complete the 91-model access-path review, Operational RLS or restricted runtime-role proof. No production/customer DB, migration or deployment was accessed or executed.
+
+- Batch 222 follow-up: `14295e8162487b3e13b66ddd0d58208e07b40c10` restores the disposable payroll integration test's next-run fixture and updates the ownership inventory to include Batch 221's `regularization_requests` company_id classification. Neither model is promoted to VERIFIED.
+
+- Batch 222 inventory reconciliation commit: `a5bb820c17d84466c6055e08ea958b85efcf8840` updates the executable migration model scope, Prisma relation manifest/snapshot, and compound-reference evidence for the two newly company-bound models. Direct/dependent inventory is reconciled; GAP-0002 remains OPEN/P0.
+
+- Batch 222 clean-baseline FK naming follow-up: `c14b12504ac1e61580b063e6aa6b448d8ceb059f` aligns Prisma `@relation(map: ...)` names with the additive Shift Swap, Regularization and Leave Encashment SQL migration constraint names. Tenant-migration schema blob pins were refreshed. This avoids duplicate equivalent FK creation on clean baseline replay; Prisma validation and migration integration remain pending automatic CI.
+
+
+### Batch 223 — GAP-0002 Payroll Bonus company ownership (2027-01-01)
+
+- Added mandatory `company_id` to `payroll_bonuses` with composite same-company foreign keys to `payroll_runs(company_id, id)` and `employees(company_id, id)`. The additive migration `20270101013000_payroll_bonus_company_integrity.sql` backfills company_id from the referenced payroll run and fails closed for orphaned or cross-company run/employee references. Operational migration manifest count is 19.
+- Updated Payroll process, add/remove bonus and delete-run reads/writes to include company ownership; added PostgreSQL integration assertions that invalid cross-company bonus inserts fail at the database boundary.
+- Reconciled executable scope/relation/reference manifests and the 91-model ownership inventory. `payroll_bonuses` is Direct company_id / NEEDS_RECHECK, not VERIFIED. Inventory: 43 direct / 36 inherited / 12 unlinked; Operational Prisma relation count: 83.
+- Corrected the Prisma relation map names for employee photo consent and regularization so they match the existing SQL migration constraint names.
+- A prior exact-head Backend CI failure exposed a clean-baseline Shift Swap unique-index guard defect. It now uses `CREATE UNIQUE INDEX IF NOT EXISTS` so the Prisma baseline's pre-existing index is recognized.
+- Batch 223 source/test work is committed on PR #35. Automatic CI on the current source/test head was observed running; no results are claimed until all workflows complete. GAP-0002 / Issue #18 remains OPEN / P0. No production/customer database, manual migration, deployment or infrastructure action was performed.
+
+### Batch 224 — GAP-0002 TDS declaration company ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `tds_declarations`, the composite Prisma relation/FK to `employees(company_id, id)`, and the additive Operational migration `20270101020000_tds_declaration_company_integrity.sql` (manifest count 20). Existing orphaned or cross-company employee references fail closed; company ownership is backfilled only from the referenced Employee.
+- TDS self-service reads, existing-row lookup, update, return lookup and create now carry the authenticated `company_id` in addition to the validated active Employee. Added positive create/update unit assertions and a migration idempotency CI step.
+- Reconciled tenant-migration model scope, Prisma relation and logical-reference manifests, model inventory tests and the 91-model matrix. TDS is Direct company_id / NEEDS_RECHECK. Matrix counts: 44 direct / 36 inherited / 11 unlinked; executable tenant model scope: 44 direct / 40 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count: 84.
+- Batch 223 regression follow-ups: Shift Swap's clean-baseline unique index guard now uses `CREATE UNIQUE INDEX IF NOT EXISTS`; attendance regularization and payroll bonus regression assertions were aligned with company-bound predicates; migration counts were corrected; the multi-hop leave-encashment fixture now includes `company_id`; the manual-accrual assertion uses the IST year to avoid UTC/IST year-boundary drift.
+- Exact-head automatic CI is running/queued on `00dccf13b2f4eddbedc1f549a0d204a7586c8849`: Backend Tests #5638, Frontend Build #2557, Tenant PostgreSQL Baseline Generation #1463, Tenant Migration PostgreSQL Integration #4979. Do not claim success until all four complete on the exact final HEAD.
+- GAP-0002 remains OPEN / P0. `tds_declarations` remains NEEDS_RECHECK, not VERIFIED. Operational RLS and runtime-role architecture remain unapproved; do not implement them. No production/customer database, migration execution, deployment or infrastructure action was performed.
+- Next candidate: active `expense_claims` ownership boundary. Keep `fnf_settlements` dormant/unmounted unless a mounted caller is established. Continue GAP-0002 only; do not advance to GAP-0102.
+
+### Batch 224 follow-up — clean-baseline index naming and CI checkpoint
+
+- The TDS composite index now has an explicit Prisma `map: "tds_declarations_company_employee_idx"` matching the additive SQL migration. The model/relation manifest schema blob pins were refreshed; clean Prisma baselines and migration replay therefore use the same index name without creating an equivalent duplicate index.
+- Latest code commit: `0e99d9dd8662e3048ab5b918742f5ef20ecfb6a4`; documentation/pin commit: `abcfa2cb1b4dfe7b2ed83d303630a4dc9edd9334`. Automatic exact-code-head CI was queued at last poll: Backend Tests #5642, Frontend Build #2561, Tenant Migration PostgreSQL Integration #4983, Tenant PostgreSQL Baseline Generation #1467. Older runs on code head `00dccf13b2f4eddbedc1f549a0d204a7586c8849` had Frontend Build and Baseline Generation pass, while Backend Tests and Tenant Migration Integration were still running; those are not final-head certification.
+- Continue GAP-0002 only. The next active employee-owned scalar candidate is `expense_claims`; inspect its mounted reader/writer and payslip linkage before changing schema. `fnf_settlements` remains dormant/unmounted in the available source evidence. Do not implement RLS/runtime-role design without owner approval, and do not run production/customer migrations or deployments.
+
+### Batch 224 route-inventory correction — FnF is active, not dormant
+
+- Correction to the preceding note that called `fnf_settlements` dormant/unmounted: the current branch's `backend/modules/employees/employees.routes.js` mounts GET preview and POST finalize/approve/payment routes (lines 271–274) to `employees.exit.controller`, which calls `employees.exit.service`. The older Phase 72 disposition is superseded by this current route evidence.
+- `fnf_settlements` is an active Employee Exit/Payroll data path. It is the next GAP-0002 ownership correction after TDS; bind the settlement's company and employee, its Exit to the same employee, and optional Payslip to the same employee. Update all mounted service paths, asset FnF recovery lookup, PostgreSQL integration fixtures, model/relation manifests and handover.
+- `expense_claims` remains a later active candidate. Do not mark FnF dormant or skip it based on the older audit note. GAP-0002 remains OPEN/P0; no RLS/runtime-role architecture approval is inferred.
+
+### Batch 225 — GAP-0002 active Employee Exit / FnF ownership correction (2027-01-01)
+
+- Reconciled the active route tree: `employees.routes.js` mounts FnF preview, finalize, approve and payment endpoints to `employees.exit.controller` / `employees.exit.service`. The earlier Phase 72 dormant disposition is superseded.
+- Added mandatory `company_id` to `fnf_settlements`; composite PostgreSQL/Prisma constraints bind (1) settlement company + employee to `employees(company_id,id)`, (2) settlement exit + employee to `employee_exits(id,employee_id)`, and (3) optional payslip + employee to `payslips(id,employee_id)`. Added mapped unique/index names and the additive migration `20270101023000_fnf_settlement_company_integrity.sql` (Operational manifest count 21). Migration fails closed for orphaned or cross-employee legacy references.
+- Updated mounted Employee Exit service settlement lookup, create, approve and payment CAS predicates to include authenticated company; updated the asset FnF recovery lookup and the legacy lifecycle helper's settlement read/write paths. Existing separation-of-duties and state-transition rules remain intact.
+- Reworked restricted-role PostgreSQL integration coverage: DB rejects cross-company employee/exit settlement and foreign-employee payslip linkage; same-company create → approve → pay remains exercised. Updated unit tests, asset recovery tests, migration manifest assertions and a CI double-apply idempotency step.
+- Reconciled tenant migration model, schema-relation and multi-hop reference manifests. `fnf_settlements` is Direct company_id / NEEDS_RECHECK. Current 91-model matrix: 45 direct / 36 inherited / 10 unlinked; executable model-scope counts: 45 direct / 39 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count: 87.
+- Exact code commit `d51f683dc9f9fe38fd6525eea090c09606538bcf` has automatic CI queued at last poll: Backend Tests #5668, Frontend Build #2587, Tenant PostgreSQL Baseline Generation #1493, Tenant Migration PostgreSQL Integration #5009. No pass/fail conclusion yet. Earlier TDS Backend Tests failure was a compliance integration fixture missing the newly required `company_id`; the fixture now supplies the employee's Company B ID and is included in this exact-code-head CI.
+- GAP-0002 remains OPEN / P0; no model is promoted to VERIFIED. Operational RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
+- Next active scalar-only candidate after FnF is `expense_claims`; inspect all mounted service and receipt/reimbursement paths, including optional payslip pairing. Continue GAP-0002 only; do not switch to GAP-0102.
+
+### Batch 226 — GAP-0002 Expense Claim company ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `expense_claims`; composite PostgreSQL/Prisma FK binds (company_id, employee_id) to `employees(company_id,id)`, and optional (payslip_id, employee_id) to `payslips(id,employee_id)`. Added mapped indexes and additive migration `20270101030000_expense_claim_company_integrity.sql` (Operational manifest count 22). Existing orphaned/cross-company employee or cross-employee payslip references fail closed.
+- Updated mounted expense list/detail/create/approve/reject/delete and receipt-ownership paths to include the authenticated company in database predicates. Claim item operations remain behind the company-validated parent claim.
+- Added PostgreSQL integration assertions that direct cross-company claim inserts and foreign-employee payslip links are rejected; updated model/relation/reference manifests, inventory tests and 91-model matrix. `expense_claims` is Direct company_id / NEEDS_RECHECK. Current matrix: 46 direct / 36 inherited / 9 unlinked; executable scope counts: 46 direct / 38 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count: 89.
+- The prior Batch 225 exact-head CI had Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration pass; Backend Tests failed because the synthetic multi-hop fixture omitted new direct `company_id` columns on `fnf_settlements` and `expense_claims`. The fixture now supplies both columns and the correct company ID in commit `a7426714a23fd2857105ca36e5386ed0d9de3409`. A fresh exact-head CI result is not yet available; do not claim Backend Tests passed.
+- GAP-0002 remains OPEN / P0; these models remain NEEDS_RECHECK, not VERIFIED. RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
+- Next candidate is not selected yet: inspect the remaining unlinked employee-related models and prove their mounted call paths before changing them. Continue GAP-0002 only; do not switch to GAP-0102.
+
+### Batch 226 verification checkpoint — exact code head passed
+
+- Exact code commit `a7426714a23fd2857105ca36e5386ed0d9de3409` passed all four automatic workflows:
+  - Backend Tests — run #5685, success.
+  - Frontend Build — run #2604, success.
+  - Tenant PostgreSQL Baseline Generation — run #1510, success.
+  - Tenant Migration PostgreSQL Integration — run #5026, success.
+- Backend Tests included the full Operational clean-install baseline/manifest verification, idempotency replay of the TDS, FnF and Expense Claim migrations, and the backend test suite. Tenant Migration PostgreSQL Integration passed with the direct company columns in the synthetic multi-hop fixtures.
+- Documentation-only commits after `a7426714...` do not change the tested code. Do not treat this as production migration or deployment approval.
+
+### Batch 226 — GAP-0002 Expense Claim company ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `expense_claims`; Prisma/PostgreSQL composite FK binds (`company_id`, `employee_id`) to `employees(company_id,id)`. Optional (`payslip_id`, `employee_id`) is bound to `payslips(id,employee_id)`. Mapped names and supporting indexes are aligned.
+- Added additive migration `20270101030000_expense_claim_company_integrity.sql`; it backfills from the employee, fails closed on orphaned or mismatched employee/payslip references, then enforces NOT NULL and composite FKs. Operational migration manifest now contains 23 migrations.
+- Updated mounted Expense service list/detail/create/approve/reject/delete/receipt ownership paths to include authenticated company_id. HR-scoped lists now filter claims by company and visible employee IDs; claim create persists company_id; status transitions use conditional company-bound writes. Existing item-level claim ownership checks and receipt validation remain in place.
+- Added restricted-role PostgreSQL integration assertions for cross-company Employee and foreign-employee Payslip rejection, while retaining existing same-company positive controls, receipt validation, employee visibility, claim-item substitution and approval/rejection checks. Migration manifest tests and CI double-apply idempotency step include the new migration.
+- Updated tenant model-scope, Prisma relation and multi-hop reference manifests and the 91-model verification matrix. `expense_claims` remains NEEDS_RECHECK, not VERIFIED. Matrix: 47 direct / 35 inherited / 9 unlinked; executable scope manifest: 47 direct / 37 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count 89.
+- Exact PR head `a14f66d16c0e25a583018ae313d20d50e60aec4f` has all four automatic CI workflows successful: Backend Tests #?; Frontend Build; Tenant PostgreSQL Baseline Generation; Tenant Migration PostgreSQL Integration. This head includes the Batch 226 Expense changes and later same-branch schema/manifest reconciliation. No failing or pending workflow was reported at this exact head.
+- GAP-0002 remains OPEN / P0. No model is promoted to VERIFIED. RLS/runtime-role architecture remains unapproved. No production/customer DB, migration execution, deployment or infrastructure action was performed.
+- Next in-scope candidates remain under GAP-0002; inspect the current schema and mounted paths before selecting the next scalar-reference model. Continue this GAP only; do not switch to GAP-0102.
+
+### CI checkpoint clarification for Batch 226
+
+- The four CI workflows were confirmed successful on code head `a14f66d16c0e25a583018ae313d20d50e60aec4f`: Backend Tests, Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration.
+- The subsequent documentation-only handover commits move PR #35 to `f5358d95b565f34692a33488b981431dff2d32bc`. Automatic workflows for this newer exact PR head are queued/in progress at the current checkpoint; do not treat the earlier green result as final-head certification.
+
+### Batch 227 — GAP-0002 Employee Salary company-integrity correction (2027-01-01)
+
+- Added mandatory `company_id` to `employee_salaries`. Prisma/PostgreSQL composite FKs bind (`company_id`, `employee_id`) to `employees(company_id,id)` and (`company_id`, `salary_structure_id`) to `salary_structures(company_id,id)`. Added the mapped composite unique index on Salary Structures and mapped FK/index names aligned with the additive SQL migration.
+- Added `20270101040000_employee_salary_company_integrity.sql`; it backfills company ownership from Employee, fails closed for orphaned Employee/Salary Structure references and cross-company pairings, then enforces NOT NULL, composite indexes and both FKs. Operational migration manifest count is now 24.
+- Updated Payroll salary assignment/read/count/update/delete/LOP lookup paths, Employee lifecycle salary-revision close/create paths, and Attendance overtime salary lookup to persist/filter the authenticated company_id. Existing salary structure and Employee ownership checks remain defense in depth.
+- Updated PostgreSQL integration fixtures and adversarial cases: cross-company salary/structure links now fail at the DB boundary; same-company promotion salary revision and normal payroll/attendance paths remain covered. Updated salary structure unit predicates, model ownership inventory, migration/relation/multi-hop manifests, migration-count tests and CI migration double-apply idempotency.
+- 91-model matrix now records 48 direct / 34 inherited / 9 unlinked; executable model scope manifest: 48 direct / 36 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root; Operational Prisma relation count 91. `employee_salaries` remains NEEDS_RECHECK, not VERIFIED. No model has been promoted to VERIFIED.
+- Exact PR #35 head `a1e021bd8db446a479213f76107e9e03b7d345df`: all four automatic CI workflows passed — Backend Tests run 5744, Frontend Build run 2663, Tenant PostgreSQL Baseline Generation run 1569, Tenant Migration PostgreSQL Integration run 5085. This head includes the Batch 227 schema, migration, service, test and manifest corrections.
+- GAP-0002 remains OPEN / P0. RLS/runtime-role architecture remains unapproved. Only disposable CI PostgreSQL databases were used; no production/customer database migration, deployment or infrastructure action was performed.
+- Continue GAP-0002 only. Next candidate selection must follow a fresh scan of remaining active model paths; do not switch to GAP-0102.
+
+### Batch 228 — GAP-0002 Leave Balance and Leave Application ownership correction (2027-01-01)
+
+- Added mandatory `company_id` to `leave_balances` and `leave_applications`. Composite Prisma/PostgreSQL FKs bind each row's company + employee and company + leave type to the same-company parent. Leave Applications additionally bind optional (`leave_type_id`, `policy_version_id`) to a version belonging to that exact Leave Type.
+- Added additive migration `20270101050000_leave_balance_application_company_integrity.sql`. It backfills company_id from Employee, fails closed for orphan/cross-company Employee or Leave Type references and policy-version/leave-type mismatch, then enforces NOT NULL, indexes and five composite FKs. Operational migration manifest count is now 25.
+- Updated Leave service dashboard/list/calendar/apply/approve/reject/cancel/correct/read/accrual/balance adjustment paths to include company_id. Updated Attendance comp-off accrual, Payroll leave deductions and Employee Exit/FnF leave balance reads. Existing employee/leave-type parent locks and policy snapshot checks remain.
+- Updated PostgreSQL fixtures and tests for direct DB rejection of cross-company Employee/Leave Type links and cross-Leave-Type policy snapshots; retained same-company leave lifecycle, manual accrual, transactional rollback, dashboard isolation and attendance/FnF/Payroll controls. Updated migration inventory, Prisma relation inventory, compound reference manifest, 91-model matrix and migration idempotency CI step.
+- Matrix: 50 direct / 32 inherited / 9 unlinked. Executable model scope manifest: 50 direct / 34 dependent / 1 keyed / 3 global-reference / 2 retained-shared / 1 root. Operational Prisma relation count 96. `leave_balances` and `leave_applications` remain NEEDS_RECHECK, not VERIFIED; `leave_policy_versions` remains inherited and NEEDS_RECHECK.
+- Exact PR #35 code head `6a98e7a102a597aabae628f9f07e8f3f57fd1604`: all four automatic CI workflows passed — Backend Tests #5774, Frontend Build #2693, Tenant PostgreSQL Baseline Generation #1599, Tenant Migration PostgreSQL Integration #5115. This exact head includes Batch 228 schema, migration, service, fixtures, manifest and test changes.
+- GAP-0002 remains OPEN / P0. RLS/runtime-role architecture remains unapproved. Only disposable CI PostgreSQL databases were used; no production/customer database migration, deployment or infrastructure action was performed.
+- Continue GAP-0002 only. Re-scan remaining active scalar/reference paths before selecting the next correction; do not switch to GAP-0102.
+
+
+### Batch 229 — GAP-0002 Employee Shift and Shift Swap override company ownership (2027-01-01)
+
+- Added direct `company_id` ownership to `employee_shifts` and `employee_shift_overrides`. Composite PostgreSQL/Prisma foreign keys bind standing assignments to the same-company Employee and Shift; overrides additionally bind to the same-company source Shift Swap Request and its employee/shift pairing.
+- Added `20270101060000_employee_shift_company_integrity.sql`; Operational migration manifest count is now 26. Existing orphaned, cross-company and mismatched override references fail closed.
+- Updated Settings shift assignment writes, Employee soft-delete assignment closure, and Attendance, Leave and Payroll shift readers to use authenticated company ownership. Added restricted-role PostgreSQL integration coverage for cross-company assignment rejection and foreign-shift reader isolation.
+- Reconciled the 91-model ownership inventory: 52 direct company-scoped / 30 inherited / 9 unlinked. Both shift models remain NEEDS_RECHECK, not VERIFIED. No model is promoted to VERIFIED.
+- Exact PR #35 head `a437de051239e5b916f2164fa6c30f52517685e2` has Frontend Build, Tenant PostgreSQL Baseline Generation and Tenant Migration PostgreSQL Integration successful; Backend Tests failed with seven stale test/fixture assertions, including the migration count (25→26), the two shift-model ownership classifications, company-bound query expectations and a Shift Swap negative fixture reusing a unique employee/date pair. Regression follow-up commit `2bcfdf400dfb906900fb45f2cff36b53bbe64eeb` updates these test/fixture expectations; automatic CI was in progress when the handover was updated, so no green Backend Tests result is claimed yet.
+- GAP-0002 / Issue #18 remains OPEN / P0. Operational RLS/runtime-role architecture remains unapproved. No production/customer database, migration execution, deployment or infrastructure action was performed.
+
+
+### Owner decision 1 — GAP-0002 Operational RLS architecture (2027-01-01)
+
+- **APPROVED: Option A — Automated Hybrid RLS + Tenant Runtime Roles.** This supersedes earlier statements in this document/register that the Operational RLS/runtime-role architecture was awaiting owner approval.
+- Free/Trial tenants sharing a database/schema must use tenant-specific least-privileged PostgreSQL runtime roles with database-enforced RLS. Do not rely solely on a user-settable custom GUC or application predicates as the tenant-isolation boundary.
+- Standard Paid tenants using separate schemas must use schema-limited runtime roles. Enterprise/Premium tenants using dedicated databases must use dedicated database credentials.
+- Provisioning/administrative credentials must be separate from application runtime credentials. Role creation, rotation, revocation and connection-pool lifecycle/selection must be automated and fail closed.
+- Runtime roles must not be SUPERUSER, BYPASSRLS, table owners of protected objects, or members of other tenants' runtime roles. Tenant-to-role binding and policy enforcement must be verified against actual PostgreSQL privileges and pooled/concurrent connection behavior.
+- This is an architecture approval for source implementation and disposable dummy-data testing only. It does **not** authorize production/customer DB access, live grants/role changes, migrations, deployment or infrastructure changes. Those remain separately gated.
+- GAP-0002 remains OPEN / P0 until all 91 model dispositions, ownership paths, actual role privilege checks, Operational RLS policies and adversarial two-company PostgreSQL tests are evidenced and accepted. Do not mark models VERIFIED without the full matrix evidence.
+
+### Owner decision 2 — First Platform Admin bootstrap authority (2027-01-01)
+
+- **APPROVED by owner: assistant-recommended Option A — one-time bootstrap with dual security approval.** The owner delegated technical architecture choices to the assistant's recommendations, with explicit priorities of product safety, legal-risk reduction and near-zero recurring cost.
+- After the Central baseline is established, the first production Platform Admin must be enrolled through a separate, owner-authorized, one-time ceremony. Use an offline/CLI-generated, short-lived, single-use bootstrap token with anti-replay protection; verify the owner/authorized authority and registered email; require MFA and re-authentication; and require approval by an independent authorized security custodian.
+- No public signup, hard-coded/default credential, reusable bootstrap secret or unilateral support-staff bootstrap. Record the initiating authority, approving custodian, identity/verification evidence references, token lifecycle, timestamps, outcome and relevant security events in immutable audit history. Do not place raw tokens or secrets in logs.
+- Keep this production first-Platform-Admin ceremony distinct from tenant Super Admin recovery (GAP-0005) and emergency backup-key recovery. Do not reuse the development seed as a production bootstrap path.
+- Prefer standard PostgreSQL/application cryptography, existing HRMS-controlled infrastructure and open-source components. Do not introduce a paid identity/KYC/security vendor or recurring per-admin service dependency unless a separate legal/security assessment proves it necessary and the owner approves it. MFA delivery/provider cost must be evaluated before implementation; provide a secure, low-cost option without weakening MFA or identity assurance.
+- This is approval to implement and test the source design using disposable environments and dummy data only. It does **not** authorize production/customer database access, bootstrap execution, live credentials/role changes, deployment or infrastructure changes. Production launch remains gated on legal review, threat-model validation, operational runbooks and explicit release authorization.
+
+
+### Batch 230 — GAP-0002 OTP explicit tenant/company ownership (2027-01-01)
+
+- Operational `otp_store` now has explicit required `tenant_id` and `company_id`, a same-company FK, identifier/ownership CHECK and composite index. Legacy identifier parsing is strict; malformed or orphaned records fail closed.
+- OTP create, resend, verify, failed-attempt and consume operations include explicit tenant/company predicates. Added schema, migration, auth-service and manifest contract tests.
+- Migration manifest count: 27. `otp_store` is Direct company_id / NEEDS_RECHECK; no false VERIFIED promotion. GAP-0002 remains OPEN / P0 pending complete model-path, runtime-role/RLS and adversarial two-company evidence.
+- Source implementation and disposable CI testing only; no production/customer database or infrastructure action.
+
+
+### Batch 230 verification — exact code head passed
+
+- Exact code head: `3a2ce9a8cfe9a0c833b36337b372aa08ee739010`.
+- Backend Tests — run `53117924986`, success: 1,171 passed, 0 failed, 1 skipped (1,172 total). The OTP tenant/company migration was applied twice successfully by the explicit idempotency step.
+- Frontend Build — run `53117924909`, success.
+- Tenant PostgreSQL Baseline Generation — run `53117924908`, success.
+- Tenant Migration PostgreSQL Integration — run `53117924899`, success.
+- The migration clean-install bootstrap, manifest replay and OTP migration idempotency checks passed on this exact code head. These are disposable CI database results only, not production migration/deployment authorization.
+- GAP-0002 remains OPEN / P0; `otp_store` remains NEEDS_RECHECK, not VERIFIED. PR #35 remains Draft and unmerged.
+
+ 
+### Batch 237 — GAP-0002 unlinked-model source dispositions (2027-01-01)
+
+- Extended `backend/db-migrations/operational/tenant-ownership-inventory.json` with source-backed evidence, tenant-isolation requirements and bounded next actions for all seven previously unlinked models.
+- `temp_auth_tokens`: identified as a dormant user-derived record; the migration reference manifest maps `user_id` to `users.id`, so tenant scope must derive from the parent user's company. No active Operational auth consumer was found; do not expose it to tenant runtime until the FK/catalog and lifecycle are reconciled.
+- `compoff_records`: identified as a dormant employee-derived record; the migration reference manifest maps `employee_id` to `employees.id`. No mounted Comp-Off route/service was found. No company_id or FK was blindly added.
+- `pt_slabs` and `lwf_rules`: confirmed compliance-service state-based reads; retained as global-reference candidates with tenant writes excluded pending explicit disposition.
+- `portal_urls`: retained as a dormant global-reference candidate; no active consumer or tenant mutation path was evidenced.
+- `sync_conflict_logs` and `system_logs`: retained as dormant shared-source records; tenant runtime access remains excluded because no reliable tenant ownership key/lifecycle exists.
+- Extended `backend/test/tenant-ownership-inventory.test.js` with a source-contract assertion that every unlinked model has evidence, isolation requirements and a bounded action, while the RLS generation gate remains closed.
+- No model schema, database migration, FK, role grant or RLS policy was changed. No tests/builds/Prisma commands/manual CI were run. No database or production operation was performed.
+- GAP-0002 remains OPEN / P0. Next: verify concrete parent FK/catalog paths for inherited and dormant parent-derived tables, then build complete explicit RLS predicates and worker/raw-SQL coverage before enabling any policy.
+
+### Batch 238 — GAP-0002 runtime-role identity binding integration (2027-01-01)
+
+- Connected the existing protected Operational role-to-tenant/company mapping to the Standard Paid dedicated-schema runtime-role provisioner.
+- Provisioning now refuses a tenant without a resolved operational_company_id, returns that company identity in the lease claim, and binds the deterministic PostgreSQL login through bindTenantRuntimeRole after privilege post-checks and before Central credentials can transition to ready.
+- The mapping remains keyed by PostgreSQL session_user; the runtime login receives no mapping-table privileges. A conflicting role-to-tenant/company mapping fails closed through the existing immutable binding helper.
+- Added a source-contract assertion for the company prerequisite and ordering of identity binding before runtime credential activation.
+- This does not implement Free/Trial shared-schema provisioning, does not enable Operational RLS, and does not prove the per-table policy set or complete pool/worker coverage. GAP-0002 remains OPEN / P0; no activation readiness claim is made.
+- No tests, builds, Prisma commands or manual CI were run. No database connection, migration execution, role/grant operation, production/customer DB access or infrastructure action was performed.
+
+### Batch 239 — GAP-0002 ownership inventory category reconciliation (2027-01-01)
+
+- Reconciled the 91-model inventory into mutually exclusive source categories: 1 tenant root, 53 direct company-scoped, 30 Prisma-relation inherited, 2 logical-parent-scoped, 3 global-reference candidates and 2 retained shared-source records. Total remains 91.
+- Reclassified temp_auth_tokens and compoff_records as logical-parent-scoped rather than Prisma-inherited: each has a scalar parent key but no Prisma @relation. Their company ownership still depends on a verified database FK/catalog and lifecycle contract; this correction does not mark either RLS-ready.
+- Classified pt_slabs, lwf_rules and portal_urls separately as global-reference candidates, and sync_conflict_logs/system_logs as retained shared-source records. No global-reference write access or retained-shared tenant access is authorized by this inventory.
+- Updated inventory source-contract tests for exclusive counts and logical-parent FK prerequisites. RLS remains NOT_ENABLED and policy generation remains blocked.
+- No tests/builds/Prisma commands/manual CI were run; no database, migration, role/grant, production/customer or infrastructure operation was performed.
+
+### Batch 241 — GAP-0002 runtime-role failure cleanup hardening (2027-01-01)
+
+- Added exact-tuple deactivation for protected runtime identity mappings: role name, Central tenant UUID and Operational company ID must all match before the mapping can be disabled.
+- Dedicated-schema provisioning now attempts to deactivate its protected mapping if identity binding succeeded but Central credential persistence or lease completion later fails. Cleanup failure is surfaced through a non-secret failure code in Central rather than silently discarded.
+- This prevents a failed finalization path from leaving an active session_user-to-company mapping behind. It does not revoke/drop the PostgreSQL role or replace complete rotation/revocation lifecycle work; runtime credentials remain fail-closed through Central status and mapping state.
+- Added source-contract coverage for exact-tuple deactivation and cleanup ordering. No tests/builds/Prisma/manual CI were run; no database connection, migration, role/grant, production/customer DB or infrastructure operation was performed.
+
+
+### Batch 242 — GAP-0002 provisioning cleanup ownership guard (2027-01-01)
+
+- Corrected the dedicated-schema runtime-role failure path to track whether the current provisioning attempt successfully bound the protected tenant/company/session_user mapping.
+- Cleanup deactivation now runs only after this attempt's bind succeeded. Failures before binding no longer deactivate a pre-existing mapping belonging to an earlier successful runtime-role generation or concurrent recovery path.
+- Kept exact-tuple matching and the existing fail-closed Central lease/status behavior. This is a source-level race/outage hardening correction; it does not implement PostgreSQL role revocation/rotation lifecycle or shared-schema RLS.
+- No tests, builds, Prisma commands, manual CI, database connections, migrations, role/grant operations, production/customer DB or infrastructure actions were performed.
+
+
+### Batch 243 — GAP-0002 runtime identity rollback ownership (2027-01-01)
+
+- Hardened `bindTenantRuntimeRole` to serialize per-role binding with a transaction-scoped advisory lock, lock/read the existing exact mapping, reject tenant/company conflicts before mutation, and commit the activation atomically.
+- The binding result now reports whether this attempt changed an inactive/missing mapping to active. Provisioner cleanup deactivates only when that flag is true; an already-active mapping from a prior valid runtime generation is preserved if later Central credential persistence or lease finalization fails.
+- Added source-contract coverage for advisory-lock/transaction ordering and preservation of an already-active mapping. The change does not add shared-schema provisioning, RLS policies, PostgreSQL role revocation, or complete pool/worker isolation.
+- No tests/builds/Prisma commands/manual CI were run; no database connection, migration, role/grant execution, production/customer DB or infrastructure action was performed.
+
+
+### Batch 244 — GAP-0002 schema-correct runtime identity binding (2027-01-01)
+
+- Corrected the protected Operational runtime identity mapping migration: removed its hard-coded foreign key to `public.companies`. A single database-level mapping table serves both the shared `public` schema and Standard Paid dedicated tenant schemas; a fixed-schema FK cannot validate company rows stored in different tenant schemas.
+- Added `assertOperationalCompanyExists(client, schemaName, companyId)` to the privileged dedicated-schema runtime-role provisioner. It validates the company against the safely quoted, resolved tenant schema and parameterizes the company ID before any PostgreSQL role mutation or protected identity binding. Missing company rows fail closed with `TENANT_RUNTIME_ROLE_COMPANY_NOT_FOUND`.
+- Preserved the protected `session_user` mapping, immutable tenant/company tuple, restricted role privileges, and the existing activation/cleanup sequence. This is not RLS policy coverage and does not enable shared-schema tenant access.
+- Added source-contract tests for removal of the fixed `public.companies` dependency, schema-qualified company lookup, parameter binding, missing-company rejection and preflight ordering.
+- Source files updated on the existing PR #35 branch. Tests, builds, Prisma commands and CI were not run, per the current session restriction. No database connection, migration execution, role/grant operation, production/customer DB or infrastructure action was performed.
+- GAP-0002 remains OPEN / P0. Next: continue explicit per-table RLS predicate design only after reconciling the complete ownership graph and catalog/FK prerequisites; do not enable policies from schema-graph classification alone.
+
+
+## GAP-0002 — Batch 245 inherited ownership-path reconciliation
+
+- Reconciled all 30 `inherited_company_scoped` Prisma models into explicit parent paths ending at a direct company-scoped ancestor; the source graph contains 32 relation edges.
+- The ownership predicate contract for each inherited row is recursive: the complete enforced parent chain must resolve to a direct company-scoped ancestor whose `company_id` equals `hrms_security.current_runtime_company_id()`. A missing, ambiguous, or cross-company parent must deny access.
+- This is not proof of PostgreSQL FK catalog integrity. The Prisma relations are not uniformly tenant-composite, and some paths pass through inherited parents (for example exit checklist items and interview feedback). `attendance` also has a composite relation to leave applications; both child-to-parent column pairs must be preserved exactly.
+- Explicit blockers: compare deployed FK definitions/validation/actions to the Prisma relation graph; verify every parent key and recursive path; inspect write services for cross-company parent references; and build adversarial two-company tests before any RLS policy generation.
+- `backend/db-migrations/operational/tenant-ownership-inventory.json` now carries per-model ownership paths and predicate contracts, with source schema blob SHA. `policy_generation_allowed` remains `false`; Operational RLS remains disabled. No migration, database connection, test, build, Prisma command, or CI workflow was run.
+
+
+### Batch 246 — GAP-0002 complete relation/FK inventory and organization integrity correction (2027-01-01)
+
+- Corrected the Prisma relation parser to include named relations such as the employee reporting hierarchy and department hierarchy. The source inventory now records **all 91 owning-side Prisma relation edges**, their ordered child/parent columns, declared delete/update actions, constraint names and company-scope classifications.
+- Added an inventory of **69 scalar identifier-like fields across 47 models** that are not covered by owning-side Prisma relations. These are deliberately classified as unverified candidates, not assumed foreign keys; service, worker, queue, export and raw-SQL writer/reader traces remain required.
+- Added a 91-model RLS design matrix: tenant root, direct company scope, inherited parent-chain guards, logical-parent scope, global-reference candidates and platform-only retained shared tables. It is design-only. `policy_generation_allowed=false` and Operational RLS remains disabled.
+- Reconciled the seven company-qualified organization/employee relationships in Prisma: department parent, employee branch/department/designation/manager, user-to-employee and onboarding-draft-to-employee. Added unique company-qualified parent keys and the idempotent migration `20270101130000_company_organization_reference_integrity.sql`, with preflight rejection of missing or cross-company references, replacement of the old single-column FKs and seven composite FKs. Registered it as Operational migration 29.
+- Five direct-to-direct references remain explicitly under review: `users.role` (global system-role exception), leave-encashment/payslip, payroll-publication-delivery/payslip, FnF/payslip and expense-claim/payslip. The latter four have potentially transitive employee/payroll-run company guarantees, but those must be confirmed against actual FK catalog and write paths. Do not flatten or remove their composite column mappings.
+- Added `backend/test/tenant-ownership-path-contract.test.js` to protect full relation inventory parity, scalar candidate coverage, inherited paths, logical-parent gating, the seven composite FK declarations, policy-matrix completeness and runtime identity security contracts. The test file was added/updated but **not executed** under the current no-test/no-build instruction.
+- Source-only limitation: Prisma declarations and migration source do not prove the deployed PostgreSQL catalog, constraint validation/actions, existing data compatibility, effective role privileges, or application/worker isolation. The shared-schema runtime-role provisioning and RLS enforcement lifecycle still need exact end-to-end source/runtime proof. No Operational RLS policy migration was generated or enabled.
+- No tests/builds/Prisma commands/CI, database connection, migration execution, role/grant operation, production/customer database access or infrastructure action was performed. GAP-0002 remains **OPEN / P0**; PR #35 remains draft/open/unmerged.
+
+
+- **Batch 246 addendum — shared runtime role gate:** `tenantStorageResolver.js` requires a ready tenant runtime login for managed cloud routing, while the inspected `tenantRuntimeRoleProvisioner.js` claims only `storage_tier='dedicated_schema'` and grants all tables in that schema. A shared-schema Free/Trial role lifecycle is therefore not evidenced in the inspected path. The existing resolver fails closed when credentials are not ready; this behavior is preserved. Do not reuse the dedicated-schema grant-all provisioner for the shared `public` schema. A separate RLS-bound shared role lifecycle remains a P0 completion blocker; a static regression contract was added, not executed.
+
+### Batch 247 — GAP-0002 scalar-reference source trace and direct payslip-link reconciliation (2027-01-02)
+
+- Added a source-trace ledger for 22 scalar-reference groups drawn from the 69 identifier-like fields across 47 models. The reviewed groups distinguish:
+  - same-company scalar parent candidates (departments.head_id, compliance_files.filing_id, candidate_onboarding_invites.created_by, audit_logs.user_id);
+  - JSON actor/audience collections (interviews.interviewer_ids, interview_feedback.interviewer_id, announcements.audience_ids, surveys.audience_ids);
+  - polymorphic audit/shared-record identifiers (audit_logs.record_id, sync_conflict_logs.record_id);
+  - cross-database/provider identifiers (employees.central_kyc_id, notification provider IDs, backup provider IDs); and
+  - dormant logical-parent references (temp_auth_tokens.user_id, compoff_records.employee_id); and
+  - authenticated workflow actor scalars in photo consent, attendance regularization, leave approval/policy versioning, payroll processing, employee exit/FnF and recruitment approval.
+- The trace records the source contract and required next control for each group. A service-side same-company check or manifest entry is not treated as a database FK; JSON arrays and polymorphic IDs are not assigned naive FKs; dormant records remain gated. All unlisted scalar candidates remain UNVERIFIED_NEEDS_WRITER_AND_DOMAIN_TRACE.
+- Reconciled the four payslip-related items from Batch 246's direct-to-direct review against current schema and migration source:
+  - leave_encashments.payslip_id is paired with employee_id and references payslips(id, employee_id);
+  - fnf_settlements.payslip_id is paired with employee_id and references payslips(id, employee_id);
+  - expense_claims.payslip_id is paired with employee_id and references payslips(id, employee_id); and
+  - payroll_publication_deliveries binds (company_id, payroll_run_id) to the same-company Payroll Run and (payroll_run_id, payslip_id) to the Payslip from that exact run.
+- These composite mappings are retained in their exact ordered column pairs. They are source-level guarantees only until the deployed PostgreSQL catalog, constraint validation and migration execution are verified. The three employee-mediated links and delivery ledger do not need duplicate single-column constraints.
+- users.role is now the sole remaining item in this direct-to-direct review. The application role catalogue/assignment boundary permits company-owned roles and explicitly global system roles (company_id IS NULL AND is_system = true), but the Prisma relation is still users.role_id -> roles.id only. A naive composite FK would reject legitimate global roles. A database design must enforce both membership and role-scope changes transactionally; this remains unresolved.
+- Added regression contracts for the 22 scalar source-trace groups, retained unresolved candidates and exact composite payslip column mappings. Tests were authored but NOT executed. No tests/builds/Prisma commands/manual CI were run.
+- Shared-schema Free/Trial runtime-role provisioning remains unevidenced. No shared-schema runtime role, Operational RLS policies, grants, database roles or migrations were created or activated in this batch. policy_generation_allowed=false; Operational RLS remains NOT_ENABLED.
+- No database connection, migration execution, production/customer DB access, role/grant operation, deployment or infrastructure change was performed. GAP-0002 remains OPEN / P0; PR #35 remains draft/open/unmerged.
+
+### Batch 248 — GAP-0002 scalar-reference expansion and asset actor tenant guards (2027-01-02)
+
+- Expanded the source-trace ledger from 22 to **51 reviewed groups**, covering all **69 unique scalar identifier-like fields** across 47 models. Each candidate now has one source/domain disposition; this is source classification, not deployed-catalog certification. Newly classified source paths include Training trainer/department references, nomination actors, attendance attribution, feedback/certificate employee IDs, asset branch and allocation references, performance approver/self-submitter identifiers, and Recruitment actor fields.
+- Corrected important identifier semantics rather than treating every `_by` field as a user FK: `appraisals.submitted_by` is populated with the same employee ID as `appraisals.employee_id`; `training_attendance.marked_by` is not populated by the mounted attendance writer; and `asset_allocations.deduction_fnf_settlement_id` has no active writer/reader in the inspected service path.
+- Added active same-company user validation to Asset allocation/FnF recovery actors, Employee Lifecycle probation/transfer/exit/FnF/checklist actors, payroll bonus creators, Shift Swap create/respond/decision actors, Notification read-receipt users, Employee Onboarding draft creators (creator row held `FOR SHARE` in the insert transaction), and Expense claim approvers for both approve/reject. Expense and Asset controllers supply authenticated `req.user.id` values.
+- Added focused source tests for foreign/same-company Asset actors, foreign FnF reviewer/requester, foreign Expense approver, and expanded master source-contract assertions for all new actor guards and 69 scalar dispositions. Updated PostgreSQL onboarding-draft and Expense integration fixtures to create and use real same-company creator/approver users. Tests were authored/updated but **not executed** under the current instruction.
+- The source review classified `otp_store.tenant_id` as a Central tenant UUID (not an Operational FK), `appraisals.submitted_by` as an employee ID equal to `employee_id`, and `training_attendance.marked_by`, `asset_allocations.deduction_fnf_settlement_id`, `leave_encashments.approved_by`, `compliance_filings.filed_by`, `temp_exports.created_by`, Comp-Off actor metadata and survey models as dormant/unwritten in the inspected paths. `job_postings.external_ids` is an opaque external identifier. Recruitment requisition organization references are validated; Performance, Training, Asset and Automation employee/actor references have corresponding company-scoped service or worker checks. The 69 fields are now classified exactly once; deployed FK catalog proof remains outstanding.
+- `users.role` remains the single direct-to-direct relationship exception: service assignment locks and validates a company-owned role or an explicitly global system role and locks the target user in the same transaction, but the database still has only `users.role_id -> roles.id`. Database enforcement must preserve legitimate global roles and protect role-scope changes; no unsafe composite FK was added.
+- Shared-schema Free/Trial runtime-role provisioning and complete Operational RLS remain unimplemented. No policy generation, RLS enablement, database role/grant operation, migration execution or production/customer DB access occurred. `policy_generation_allowed=false`; RLS remains `NOT_ENABLED`.
+- No tests, builds, Prisma commands or CI were run. GAP-0002 remains **OPEN / P0**; PR #35 remains Draft/Open/Unmerged.
+
+
+### Batch 249 — GAP-0002 role-scope writer trace (2027-01-02)
+
+- Re-traced the remaining `users.role` direct-to-direct exception across the current Prisma schema, role service, employee account-creation path and development seed. The schema has a nullable `roles.company_id` and the only declared relation is `users.role_id → roles.id`; it does not encode the company/global-role exception.
+- Confirmed the active role-assignment service takes a transaction-scoped row lock on an eligible role (same-company role or explicitly global system role), locks the destination user under the authenticated company, then updates only that company-owned user. The role service also scopes role edits/removal to company-owned non-system roles and serializes those operations with assignment.
+- Confirmed employee account creation resolves the role within the current company before creating the user. The development seed upserts its role templates with the tenant's company ID; it is explicitly development-only. These writer checks reduce application-path exposure but do not protect direct SQL, unreviewed workers, or a future writer that bypasses the service.
+- Did not add a naive composite FK or speculative trigger. A valid database guard must allow `roles.company_id IS NULL AND roles.is_system = true`, reject every other cross-company role assignment, and remain correct when role ownership/system/deletion state changes. Trigger visibility and privileged execution must be designed against the eventual RLS policy model; otherwise a trigger can either reject legitimate global roles or silently miss cross-tenant memberships.
+- Inventory status is updated to `WRITER_TRACE_COMPLETE__APPLICATION_GUARDS_PRESENT__DATABASE_COMPANY_BINDING_UNRESOLVED`. This is not catalog verification. The shared-schema runtime-role lifecycle is still absent from the inspected dedicated-schema-only provisioner; do not reuse its grant-all behavior for `public`.
+- No tests/builds/Prisma/CI were run. No SQL migration was added or executed, no database role/grant was provisioned, no RLS policy was generated/enabled, and no production/customer database or infrastructure was touched. `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 250 — GAP-0002 shared-schema runtime-role gate hardening (2027-01-02)
+
+- Rechecked the complete managed-cloud storage resolver and runtime-role provisioner boundary. The resolver requires `runtime_role_status=ready`, an encrypted runtime connection URL, a recorded PostgreSQL role name, and an exact URL-username/recorded-role match before routing. This same gate applies to Free/Trial shared `public` tenants; a shared storage descriptor alone does not authorize a database connection.
+- Added a focused resolver regression contract for shared-schema tenants: Free/shared/public routing must reject pending runtime-role status, missing encrypted runtime credentials, and a credential username that does not match the recorded role. The test was authored but **not executed**.
+- Reconfirmed that the only current provisioning entry point claims `db_mode='cloud'` and `storage_tier='dedicated_schema'`. It provisions a role scoped to that tenant schema and grants all tables/sequences in that schema. The provisioner explicitly excludes shared-schema roles. Widening this claim or reusing its grant-all behavior for `public` would create a cross-company privilege boundary failure.
+- Rechecked protected identity binding: the role map is resolved from PostgreSQL `session_user`; binding uses a deterministic role identity and only reactivates an existing mapping when both Central tenant UUID and Operational company UUID match. It does not rewrite either mapping identity on conflict. The runtime role is not granted direct access to the mapping table.
+- Expanded the static source-contract test to protect the dedicated-schema-only claim, its schema-wide grant boundary, immutable tenant/company mapping behavior, and `session_user` identity lookup. Tests remain authored only and were not run.
+- Expanded `backend/db-migrations/operational/tenant-ownership-inventory.json` with Batch 250 evidence and the explicit shared-role activation prerequisites: complete 91-model policy semantics, catalog/FK verification, ENABLE+FORCE RLS for all tenant-visible tables, non-owner/no-BYPASSRLS least-privilege login, no memberships/object ownership/cross-schema grants, verified HTTP/worker/pool/raw-SQL identity propagation, and adversarial two-company PostgreSQL proof.
+- **No shared-schema provisioner was implemented or activated.** Policy semantics and deployed catalog state are not yet sufficiently proven to grant any tenant role access to shared `public`. No RLS policies/migration, role/grants, DB connection, migration execution, production/customer DB access or infrastructure changes occurred.
+- `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**. No tests/builds/Prisma/CI were run.
+
+### Batch 251 — GAP-0002 complete 91-model policy-design disposition recheck (2027-01-02)
+
+- Reconciled the explicit policy-design matrix against the current Operational Prisma schema. It contains exactly 91 unique model entries and matches the 91 declared Prisma models. Scope counts: 1 tenant root, 52 direct company-scoped, 1 direct company-scoped with the global-role exception, 30 inherited, 2 logical-parent, 3 global-reference candidates and 2 retained-shared/platform-only.
+- Rechecked the two logical-parent tables. `temp_auth_tokens.user_id` derives ownership from `users.company_id`, but the table has no Prisma relation, no verified PostgreSQL FK and no active Operational auth consumer in the current model manifest. `compoff_records.employee_id` derives ownership from `employees.company_id`, but has no Prisma relation/verified FK and no mounted Comp-Off route/service in the current model manifest; current overtime comp-off accrual writes company-owned `leave_balances` instead. Both remain denied to tenant runtime pending catalog and lifecycle proof. No speculative FK or company column was added.
+- Rechecked global-reference candidates. The mounted Compliance routes expose GET-only PT slab and LWF rule lookups; the inspected service methods perform state-filtered/ordered reads. These remain blocked from tenant-runtime SELECT until their global statutory-reference/read-only domain disposition is confirmed; tenant writes remain denied. `portal_urls` has no active backend module consumer recorded in the current model manifest; its automation references are blueprint-only in the inspected evidence, so tenant SELECT and writes remain denied.
+- `sync_conflict_logs` and `system_logs` remain platform-only/retained-shared: no active Operational model consumer is recorded, and neither has a tenant/company ownership key. Tenant-runtime SELECT and writes remain denied.
+- Preserved the `roles` global-system-role exception. Company-owned roles remain tenant scoped; global system-role rows are only a read-only candidate. The `users.role_id` database invariant remains unresolved because a naive composite FK would reject legitimate global roles. Application writer guards do not establish a database invariant.
+- Added Batch 251 evidence to `backend/db-migrations/operational/tenant-ownership-inventory.json` and expanded `backend/test/tenant-ownership-path-contract.test.js` to assert exact 91-model/schema parity, all seven scope counts, blocked logical/global scopes, platform-only exclusions and the unresolved global-role exception.
+- These are source and static-contract changes only. No deployed PostgreSQL catalog/FK proof, RLS policy, role/grant, migration execution, database connection or production action was performed. Tests were authored but not run; no build, Prisma or CI was run.
+- `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+### Batch 252 — GAP-0002 database guard contract for the global system-role exception (2027-01-02)
+
+- Rechecked the current `users` and `roles` Prisma models. `users.company_id` and `users.role_id` are both required, but the declared role relation is only `role_id → roles.id`. `roles.company_id` is nullable and `is_system` defaults false; this nullable company scope is intentional for approved global system roles.
+- Reconciled active source writers:
+  - `roles.service.assignRole` locks a destination role only when it is company-owned by the target company or is explicitly global with `company_id IS NULL AND is_system = true`; it locks the target user under the same company and updates `role_id` in one transaction.
+  - Employee login creation selects a company-owned, non-deleted system Employee/Staff role and creates the user with that role.
+  - The development seed creates company-owned role templates; its role upsert updates permissions only, and the admin-user upsert updates password only.
+  - The application source guards do not cover direct SQL, external DB clients or future unreviewed writers. No active additional application role_id writer was evidenced in the source paths searched.
+- Specified the required database invariant in the inventory: a user may reference only a role owned by the same company, or a global role whose company_id is NULL and is_system is true. New assignments must reject missing/deleted/foreign/non-system-global roles. Role scope/system/deletion changes must be rejected if they invalidate existing user assignments. Assignment and role-scope mutation must serialize against concurrent direct SQL.
+- Documented why a naive composite FK is unsafe: global system roles have NULL company_id, and PostgreSQL composite FK NULL semantics can bypass a simple company-pair check unless a separate invariant is enforced. A NOT NULL roles.company_id change would also violate the approved global-role exception.
+- **No trigger migration was created.** The trigger needs a privileged execution model that can safely inspect all existing user assignments even after ENABLE/FORCE RLS. The actual migration/function owner, BYPASSRLS/row-security behavior, table ownership, catalog state and effective privileges have not been verified. Guessing these could create a bypass or a false sense of database enforcement.
+- Added a static regression contract for the current Prisma relation, application writer predicates, employee login creation, seed behavior and the required future DB guard. Tests were authored but not run.
+- No database connection, catalog inspection, migration execution, RLS policy, role/grant, build, Prisma or CI action occurred. No production/customer infrastructure was touched.
+- `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 253 — GAP-0002 concrete runtime-role privilege correction (2027-01-02)
+
+- Implemented a concrete least-privilege correction in `backend/shared/utils/tenantRuntimeRoleProvisioner.js`: both the existing-role preflight and the post-provision verification now reject runtime roles with `CREATE` on the PostgreSQL `public` schema or `CREATE` on the current database. These capabilities are unnecessary for tenant DML and could let a tenant role create objects outside its dedicated schema or create additional schemas.
+- The same preflight/postcheck now explicitly verifies `NOINHERIT` and `LOGIN`, alongside the existing superuser, database/role creation, replication, BYPASSRLS, membership, object ownership, target-schema CREATE and cross-schema object-access checks.
+- Added a static regression contract in `backend/test/tenant-ownership-path-contract.test.js` covering the public/database CREATE checks and NOINHERIT/LOGIN verification. The test is authored only and was not run.
+- Recorded the correction and its exact scope in `backend/db-migrations/operational/tenant-ownership-inventory.json`. No migration is required for this provisioner-side guard; no database role was inspected or changed.
+- This is a completed code correction for the existing dedicated-schema role lifecycle. It does **not** provision shared-schema roles, enable Operational RLS or resolve the privileged `users.role` database trigger owner. Those remain genuine security blockers; no speculative trigger or public-schema grant was added.
+- No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, production/customer DB access or infrastructure changes occurred. GAP-0002 remains **OPEN / P0** until shared-schema RLS and the remaining database-enforced isolation evidence are completed.
+
+
+### Batch 254 — GAP-0002 centralized runtime-role privilege contract (2027-01-02)
+
+- Refactored the dedicated-schema runtime-role provisioner to use one fail-closed `hasUnsafeRuntimeRolePrivileges(role)` predicate for both existing-role preflight and post-provision verification. This prevents the two security gates from drifting as privilege checks evolve.
+- The shared predicate rejects absent role state, SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS, INHERIT, NOLOGIN, any role membership, owned objects, CREATE on the target tenant schema, CREATE on `public`, CREATE on the database, and any detected table/sequence access outside the tenant schema. Post-provision verification separately requires target-schema USAGE.
+- Added unit coverage in `backend/test/tenant-runtime-role-provisioner.test.js` for the safe least-privilege login shape, every prohibited flag/privilege class and missing role state. Updated `backend/test/tenant-ownership-path-contract.test.js` to assert the same predicate is used at both gates. Tests were authored but not run.
+- Updated the ownership inventory with Batch 254 implementation and test status. No migration is needed for this application-side predicate refactor.
+- This closes a concrete maintainability/security-contract gap in the existing dedicated-schema provisioner. It does not implement shared-schema provisioning or RLS, and it does not claim to resolve the privileged `users.role` trigger-owner issue. Those remain explicit blockers rather than reasons to grant unsafe privileges.
+- No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, role/grant change, production/customer DB access or infrastructure changes occurred. GAP-0002 remains **OPEN / P0**.
+### Batch 255 — GAP-0002 deterministic runtime-role tenant binding (2027-01-02)
+
+- Hardened managed-cloud tenant routing so the accepted PostgreSQL runtime role name is derived from the immutable Central tenant UUID using the same deterministic naming convention as the privileged provisioner.
+- Previously, the resolver checked only that the decrypted URL username matched the Central row's runtime_role_name. A consistently misbound pair of Central role-name and encrypted URL could therefore pass that comparison even when the role name belonged to a different tenant UUID.
+- The resolver now rejects a role-name/tenant-UUID mismatch with TENANT_RUNTIME_ROLE_TENANT_MISMATCH before decrypting or using the runtime credential. The existing URL-username-to-recorded-role comparison remains in place as a second identity check.
+- Added regression coverage for a URL username and Central role-name that agree with each other but both belong to another tenant. Added a static source-contract assertion and recorded the correction in the Operational ownership inventory.
+- Corrected the production tenant middleware to pass req/res into resolveTenantDB. This enables the existing bounded Prisma pool's active-request lease tracking in production; previously, an in-flight production client could remain marked idle and become eligible for eviction under pool pressure. Added a source-contract assertion for the production call and finish/close release hooks.
+- Tests were authored but not run. No database connection/catalog inspection, migration, role/grant change, production/customer DB access, build, Prisma or CI action occurred.
+- This is a concrete application-side tenant credential binding correction. GAP-0002 remains **OPEN / P0** because shared-schema RLS and its full database-enforced ownership prerequisites remain incomplete.
+
+### Batch 256 — GAP-0002 external-schema CREATE privilege denial (2027-01-02)
+
+- Extended `hasUnsafeRuntimeRolePrivileges(role)` to reject CREATE privilege on every non-target, non-system PostgreSQL schema, not only the target schema, `public`, and the current database.
+- Both existing-role preflight and post-provision verification now query the same `external_schema_create` condition using `has_schema_privilege(role, schema_oid, 'CREATE')`. This closes the gap where a runtime role could retain CREATE on a custom platform/extension schema outside its assigned tenant schema.
+- Added unit coverage for the new unsafe privilege flag and a source-contract assertion that the SQL query and centralized predicate remain wired together.
+- Updated the Operational ownership inventory. Tests were authored but **not run** under the current instruction. No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, role/grant change, production/customer DB access or infrastructure action occurred.
+- Scope is dedicated-schema runtime-role privilege hardening only. Shared-schema provisioning and Operational RLS remain blocked until the full policy, catalog/FK and runtime propagation prerequisites are complete. GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 257 — GAP-0002 external routine EXECUTE privilege denial (2027-01-02)
+
+- Extended the centralized dedicated-schema runtime-role privilege predicate to reject executable routines outside the assigned tenant schema. Both the preflight and post-provision catalog queries inspect `pg_proc` joined to `pg_namespace`, excluding the assigned tenant schema and PostgreSQL system schemas, and reject any routine for which `has_function_privilege(role, routine.oid, 'EXECUTE')` is true.
+- Added unit coverage for the new `external_routine_execute` unsafe flag and a source-contract assertion that both catalog query paths feed the same fail-closed predicate.
+- Rationale: table/sequence ACL checks did not cover functions or procedures. An externally owned SECURITY DEFINER routine could expose operations beyond the tenant's dedicated schema even when table and sequence grants were clean.
+- This is a provisioner-side source guard only. It does not remove PUBLIC routine grants or prove deployed ACLs; no role catalog was queried and no role/grant was changed. Shared-schema provisioning and Operational RLS remain blocked. The privileged `users.role` database invariant remains unresolved.
+- Tests were authored but **not run**. No build, Prisma, CI, database connection, migration execution, production/customer DB access or infrastructure action occurred. `policy_generation_allowed=false`; Operational RLS remains `NOT_ENABLED`; GAP-0002 remains **OPEN / P0**.
+
+
+### Batch 258 — GAP-0002 runtime identity cleanup row-version fencing (2027-01-02)
+
+- Corrected a concurrency hazard in the existing dedicated-schema runtime-role lifecycle. A provisioning lease can expire while the earlier worker is still active; a newer worker may rebind the same deterministic role and persist fresh credentials before the older worker reaches its failure cleanup.
+- Previously, cleanup deactivated the mapping using only role name, tenant UUID and company UUID. Those values are intentionally stable across retries, so stale cleanup could deactivate the newer worker's mapping.
+- Runtime identity binding now returns the mapping row's PostgreSQL `xmin` transaction-version token. The provisioning worker retains that exact token and supplies it to cleanup. Deactivation now requires the exact `xmin::text` value in addition to the role/tenant/company tuple; if a newer bind has changed the row version, stale cleanup affects zero rows. Deactivation fails closed when the version token is missing.
+- Added unit coverage for version propagation, stale-version no-op behavior and missing-token rejection; added a source-contract assertion for production bind-to-cleanup propagation. Tests were authored but **not run**.
+- No schema migration is required. No database connection/catalog inspection, migration execution, role/grant change, production/customer DB access, build, Prisma or CI action occurred. Operational RLS remains `NOT_ENABLED`, `policy_generation_allowed=false`, and GAP-0002 remains **OPEN / P0**.
+
+
+## GAP-0002 — Batch 259: runtime identity mapping transactional lifecycle
+
+- Scope completed at source-review/regression-contract level: the existing dedicated-schema mapping bind/deactivate path was traced across input validation, transaction boundaries, role-scoped advisory serialization, row locking, tenant/company collision rejection, upsert row-version return, rollback, and exact-version cleanup fencing.
+- Added regression cases for fresh mapping activation and version return, cross-tenant role collision with rollback/no INSERT, mapping-write failure rollback, and missing provisioning-client rejection. Added a source-contract test tying the transactional and row-version guarantees to the implementation.
+- No production/customer database, PostgreSQL catalog, role/grant, migration, build, Prisma or CI action was performed. Tests were authored but not run by owner instruction.
+- This batch closes only the source/test-contract review of the mapping transaction lifecycle; it does not certify live PostgreSQL behavior, actual runtime privileges, RLS activation, or shared-schema runtime-role provisioning. GAP-0002 remains OPEN / P0.
+
+
+## GAP-0002 — Batch 260: protected runtime identity SQL-object contract
+
+- Reviewed the existing Operational migration and its manifest entry as one SQL-object boundary: mapping-table keys/check/index, deliberate absence of a fixed-schema company FK, session_user-based active mapping lookup, SECURITY DEFINER attributes and fixed search path, and PUBLIC table/function/schema grants.
+- Added regression assertions for the SQL DDL/function/grant contract and manifest ordering. Documented the remaining deployment dependency: actual SECURITY DEFINER function owner, role memberships, effective ACLs and catalog state must be verified in disposable PostgreSQL before Operational RLS can be enabled.
+- No migration SQL was changed or executed. No production/customer database, role/grant, build, Prisma or CI action was performed. Tests were authored but not run under owner instruction.
+- Batch 260 completes source-level review of this SQL-object contract only; live catalog/owner/ACL proof and Operational RLS remain outstanding. GAP-0002 remains OPEN / P0.
+
+
+### GAP-0002 — Batch 261: Operational tenant RLS policy source set (2027-01-02)
+- Added `backend/db-migrations/operational/20270101140000_operational_tenant_rls_policies.sql` as a complete source-level policy set. It is deliberately **not registered** in the release manifest yet.
+- The migration covers all 91 Operational Prisma models and applies both `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` to every table.
+- Policy coverage: company-root predicate for `companies`; mapped `company_id` predicates for direct company-scoped tables; all-parent-path predicates for 30 inherited tables; explicit parent predicates for `temp_auth_tokens` and `compoff_records`; read-only global-system-role exception; explicit deny policies for three unresolved global-reference candidates and two retained platform-only log tables.
+- The migration preflights all 91 expected tables and the protected `hrms_security.current_runtime_company_id()` function before policy DDL. No application-supplied GUC is trusted; tenant identity remains derived from protected `session_user` mapping. It is held out of the release manifest because shared tenants still use a generic DB login; applying FORCE RLS before per-tenant login roles exist would deny all shared-tenant requests.
+- Added `backend/test/operational-rls-policy-migration.test.js` for source-level coverage of manifest order, all-model RLS/FORCE coverage, direct and inherited predicates, logical-parent predicates, role exception and default-deny dispositions. Tests were authored but not run, per owner instruction.
+- **Not certified or enabled:** no migration was executed and no PostgreSQL catalog was queried. `rls_status` remains `NOT_ENABLED`; policy execution and manifest registration remain gated. Disposable PostgreSQL catalog/ACL checks, actual SECURITY DEFINER owner and runtime role verification, shared-schema runtime-role lifecycle, adversarial two-company tests, and the separate `users.role` database guard remain outstanding. No production/customer DB or infrastructure was changed.
+
+
+### GAP-0002 — Batch 262: Shared runtime identity lifecycle, role guard and RLS postflight (2027-01-02)
+- Extended `backend/shared/utils/tenantRuntimeRoleProvisioner.js` to provision managed-cloud tenants in both `shared/public` and `dedicated_schema` allocations. Both use deterministic per-tenant login names and the protected `session_user` → tenant/company mapping.
+- Shared runtime roles receive DML only on the exact 91 inventoried Operational Prisma tables and USAGE/SELECT/UPDATE only on sequences owned by those tables. Shared default privileges and Operational migration-ledger/SQL-only object grants are withheld. Dedicated-schema role grants remain schema-local.
+- Fixed the external-routine privilege preflight to allow only the protected `hrms_security.current_runtime_company_id()` function while still rejecting other external routine execution.
+- Integrated managed-cloud tenant registration: storage is marked ready while the tenant remains inactive, runtime login/mapping/encrypted Central credential are provisioned, and only then can the tenant and Central admin index be activated. Failed role provisioning leaves the tenant inactive and its runtime-role state retryable.
+- Added `backend/scripts/provision-tenant-runtime-roles.js`: dry-run by default; `--apply` additionally requires `TENANT_RUNTIME_ROLE_PROVISIONING_ENABLED=true`. It pre-stages existing shared/dedicated managed tenants and reports any active managed tenant still missing a ready runtime role. The script was not run.
+- Completed the `users.role` database guard source: preflight rejects cross-company/missing assignments; serialized SECURITY INVOKER triggers validate user assignments and role classification. Company-owned seeded system roles (including Super Admin/Employee) remain valid; global roles require `company_id IS NULL` and `is_system=true`.
+- Added an atomic SQL postflight to the RLS migration verifying ENABLE + FORCE and at least one policy for all 91 tables, both role-guard triggers, and SECURITY DEFINER/non-runtime ownership of the protected company lookup function.
+- Added/updated source regression contracts for shared grants, provisioning order, pre-stage gating, role-scope enforcement and RLS catalog postflight. Tests remain authored but not run.
+- **Still not activated/certified:** the RLS migration remains outside the release manifest. Existing active tenants have not been pre-staged; no PostgreSQL catalog/ACL/ownership/BYPASSRLS proof or adversarial two-company integration has been run. Background workers/non-HTTP database consumers and password-rotation rollback still need explicit verification. `rls_status` remains `NOT_ENABLED`, `policy_generation_allowed=false`, and GAP-0002 remains OPEN/P0. No production/customer DB, migration, grant, deployment or PR merge was performed.
+
+
+- Batch 262 follow-up: runtime-role provisioning is now wired into new managed-cloud tenant registration before activation; legacy `not_configured` tenants are included in the dry-run/apply pre-stage. Rotation/finalization failure cleanup captures and fences the exact prior active identity mapping version before changing a role password. The internal SECURITY INVOKER role-guard trigger function has PUBLIC EXECUTE revoked. These remain source-only corrections; concurrency, lost-commit and live PostgreSQL behavior are unverified.
+
+- Runtime-role privilege postchecks additionally reject executable SECURITY DEFINER routines in the target tenant schema; only the exact protected company lookup helper is allowlisted outside the tenant schema. Shared grant helper validates role-name/storage-tier inputs before emitting explicit table/sequence grants.

@@ -141,6 +141,7 @@ exports.getPayrollSummary = async (req, res) => {
     }
 
     const payslipWhere = {
+      company_id: companyId,
       payroll_run_id: run.id,
       employee: {
         is: {

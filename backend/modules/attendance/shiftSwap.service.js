@@ -16,6 +16,7 @@ function parseDate(value) {
 async function getAssignment(tx, companyId, employeeId, date) {
   return tx.employee_shifts.findFirst({
     where: {
+      company_id: companyId,
       employee_id: employeeId,
       effective_from: { lte: date },
       OR: [{ effective_to: null }, { effective_to: { gte: date } }],
@@ -25,6 +26,15 @@ async function getAssignment(tx, companyId, employeeId, date) {
     include: { shift: true },
     orderBy: { effective_from: 'desc' },
   });
+}
+
+async function assertCompanyActor(tx, companyId, actor) {
+  if (!actor?.userId) throw new Error('EMPLOYEE_LOGIN_REQUIRED');
+  const user = await tx.users.findFirst({
+    where: { id: actor.userId, company_id: companyId, is_active: true, deleted_at: null },
+    select: { id: true },
+  });
+  if (!user) throw new Error('NOT_FOUND');
 }
 
 async function assertManagerScope(tx, companyId, actor, employeeIds) {
@@ -126,6 +136,7 @@ const service = {
     if (!targetId || targetId === actor.employeeId) throw new Error('INVALID_SWAP_TARGET');
     const date = parseDate(data.shiftDate);
     return db.$transaction(async (tx) => {
+      await assertCompanyActor(tx, companyId, actor);
       const employees = await tx.employees.findMany({
         where: { id: { in: [actor.employeeId, targetId] }, company_id: companyId, status: 'active', deleted_at: null },
         select: { id: true, branch_id: true, department_id: true },
@@ -165,6 +176,7 @@ const service = {
   },
 
   respond: async (db, companyId, actor, id, decision, reason = null) => db.$transaction(async (tx) => {
+    await assertCompanyActor(tx, companyId, actor);
     const request = await tx.shift_swap_requests.findFirst({ where: { id, company_id: companyId } });
     if (!request || request.target_employee_id !== actor.employeeId || request.status !== 'pending_peer') throw new Error('NOT_FOUND');
     const next = decision === 'accept' ? 'pending_approval' : 'rejected';
@@ -178,6 +190,7 @@ const service = {
   }),
 
   decide: async (db, companyId, actor, id, decision, reason = null) => db.$transaction(async (tx) => {
+    await assertCompanyActor(tx, companyId, actor);
     const request = await tx.shift_swap_requests.findFirst({ where: { id, company_id: companyId } });
     if (!request || request.status !== 'pending_approval') throw new Error('NOT_FOUND');
     await assertManagerScope(tx, companyId, actor, [request.requester_employee_id, request.target_employee_id]);
@@ -199,8 +212,8 @@ const service = {
       throw new Error('SHIFT_CHANGED_SINCE_REQUEST');
     }
     await tx.employee_shift_overrides.createMany({ data: [
-      { employee_id: request.requester_employee_id, shift_id: request.target_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
-      { employee_id: request.target_employee_id, shift_id: request.requester_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
+      { company_id: companyId, employee_id: request.requester_employee_id, shift_id: request.target_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
+      { company_id: companyId, employee_id: request.target_employee_id, shift_id: request.requester_shift_id, shift_date: request.shift_date, shift_swap_request_id: request.id },
     ]});
     const changed = await tx.shift_swap_requests.updateMany({
       where: { id, company_id: companyId, status: 'pending_approval' },

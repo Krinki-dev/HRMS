@@ -3,11 +3,14 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {STORAGE_TIERS,STORAGE_STATUSES,buildStorageDescriptor}=require('../shared/utils/tenantStorageConfig');
-const {resolveTenantStorageTarget,buildLocalPostgresUrl}=require('../shared/utils/tenantStorageResolver');
+const {resolveTenantStorageTarget: resolveTenantStorageTargetRaw,buildLocalPostgresUrl}=require('../shared/utils/tenantStorageResolver');
 
 const tenantId='2c6b9b7a-8d52-4b2f-9d47-8c1e6b8b1a10';
 const cloudUrl='postgresql://hrms:secret@db.example.test:5432/hrms';
+const runtimeRoleName='hrms_rt_2c6b9b7a8d524b2f9d478c1e6b8b1a10';
+const runtimeUrl='postgresql://' + runtimeRoleName + ':runtime-secret@db.example.test:5432/hrms';
 const decryptValue=(value)=>value.replace('enc:','');
+const resolveTenantStorageTarget=(value,options={})=>resolveTenantStorageTargetRaw(value,{decryptValue,...options});
 
 function tenant(overrides={}) {
   return {
@@ -15,6 +18,9 @@ function tenant(overrides={}) {
     plan:'pro',
     db_mode:'cloud',
     db_url:null,
+    runtime_db_url_enc:'enc:' + runtimeUrl,
+    runtime_role_name:runtimeRoleName,
+    runtime_role_status:'ready',
     schema_name:'tenant_2c6b9b7a8d524b2f9d478c1e6b8b1a10',
     storage_tier:STORAGE_TIERS.DEDICATED_SCHEMA,
     storage_status:STORAGE_STATUSES.READY,
@@ -79,10 +85,13 @@ test('customer-local PostgreSQL preserves its customer-managed private-network T
   assert.equal(new URL(result.databaseUrl).searchParams.has('sslmode'), false);
 });
 
-test('resolves a ready dedicated-schema tenant to its exact PostgreSQL schema',()=>{
+test('resolves a ready dedicated-schema tenant with its own least-privileged runtime credential',()=>{
   const result=resolveTenantStorageTarget(tenant(),{cloudDatabaseUrl:cloudUrl});
+  const parsed=new URL(result.databaseUrl);
   assert.equal(result.schemaName,tenant().schema_name);
-  assert.equal(new URL(result.databaseUrl).searchParams.get('schema'),tenant().schema_name);
+  assert.equal(parsed.searchParams.get('schema'),tenant().schema_name);
+  assert.equal(decodeURIComponent(parsed.username),runtimeRoleName);
+  assert.equal(parsed.password,'runtime-secret');
 });
 test('resolves Free and Trial tenants only to public',()=>{
   for (const plan of ['free','trial']) {
@@ -116,8 +125,52 @@ test('refuses to route while provisioning or failed',()=>{
     assert.throws(()=>resolveTenantStorageTarget(tenant({storage_status:status}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_STORAGE_NOT_READY'});
   }
 });
-test('does not fall back when the platform cloud URL is missing',()=>{
-  assert.throws(()=>resolveTenantStorageTarget(tenant(),{}),/not configured/);
+test('Free and Trial shared-schema routing also requires its own ready runtime role identity', () => {
+  const shared = tenant({
+    plan: 'free',
+    storage_tier: STORAGE_TIERS.SHARED,
+    schema_name: 'public',
+  });
+  assert.throws(() => resolveTenantStorageTarget({
+    ...shared,
+    runtime_role_status: 'pending',
+  }, { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_NOT_READY' });
+  assert.throws(() => resolveTenantStorageTarget({
+    ...shared,
+    runtime_db_url_enc: null,
+  }, { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_CREDENTIAL_MISSING' });
+  assert.throws(() => resolveTenantStorageTarget({
+    ...shared,
+    runtime_role_name: 'hrms_rt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+  }, { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH' });
+});
+
+test('does not fall back to a shared platform credential when the runtime role credential is missing',()=>{
+  assert.throws(()=>resolveTenantStorageTarget(tenant({runtime_db_url_enc:null}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_CREDENTIAL_MISSING'});
+});
+
+test('managed cloud routing fails closed until its tenant runtime role is ready',()=>{
+  for(const status of ['not_configured','pending','provisioning','rotating','revoked','failed']){
+    assert.throws(()=>resolveTenantStorageTarget(tenant({runtime_role_status:status}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_NOT_READY'});
+  }
+});
+
+test('managed runtime credential must match the recorded PostgreSQL role identity',()=>{
+  assert.throws(()=>resolveTenantStorageTarget(tenant({
+    runtime_db_url_enc:'enc:postgresql://another_role:runtime-secret@db.example.test:5432/hrms',
+  }),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_IDENTITY_MISMATCH'});
+});
+
+test('managed runtime role must be deterministically bound to the immutable Central tenant UUID', () => {
+  const otherRole = 'hrms_rt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  assert.throws(() => resolveTenantStorageTarget(tenant({
+    runtime_role_name: otherRole,
+    runtime_db_url_enc: 'enc:postgresql://' + otherRole + ':runtime-secret@db.example.test:5432/hrms',
+  }), { cloudDatabaseUrl: cloudUrl }), { code: 'TENANT_RUNTIME_ROLE_TENANT_MISMATCH' });
+});
+
+test('managed runtime role names must be safe PostgreSQL identifiers',()=>{
+  assert.throws(()=>resolveTenantStorageTarget(tenant({runtime_role_name:'bad-role'}),{cloudDatabaseUrl:cloudUrl}),{code:'TENANT_RUNTIME_ROLE_NAME_INVALID'});
 });
 test('decrypts a configured external PostgreSQL URL using injected decryption',()=>{
   const result=resolveTenantStorageTarget(tenant({

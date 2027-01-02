@@ -534,7 +534,7 @@ const employeeService = {
     if (employeeUpdate.count !== 1) throw new Error('NOT_FOUND');
     // Preserve shift history while closing the Employee's current assignment.
     await tx.employee_shifts.updateMany({
-      where: { employee_id: emp.id, effective_to: null, deleted_at: null },
+      where: { company_id: companyId, employee_id: emp.id, effective_to: null, deleted_at: null },
       data: { effective_to: deletedAt },
     });
     const result = await tx.employees.findFirst({

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const DATABASE_URL = process.env.OPERATIONAL_RESTRICTED_TEST_DATABASE_URL;
 
-test('attendance and leave ignore a corrupt foreign-company employee shift assignment', {
+test('database rejects a foreign-company employee shift assignment and readers remain isolated', {
   skip: !DATABASE_URL && 'OPERATIONAL_RESTRICTED_TEST_DATABASE_URL not set',
 }, async (t) => {
   const { PrismaClient } = require('@prisma/client');
@@ -19,7 +19,6 @@ test('attendance and leave ignore a corrupt foreign-company employee shift assig
   let foreignShift;
   let assignment;
   t.after(async () => {
-    if (assignment) await db.employee_shifts.deleteMany({ where: { id: assignment.id } }).catch(() => {});
     if (employeeA) await db.attendance.deleteMany({ where: { employee_id: employeeA.id } }).catch(() => {});
     if (foreignShift) await db.shifts.deleteMany({ where: { id: foreignShift.id } }).catch(() => {});
     if (employeeA) await db.employees.deleteMany({ where: { id: employeeA.id } }).catch(() => {});
@@ -50,13 +49,17 @@ test('attendance and leave ignore a corrupt foreign-company employee shift assig
       is_active: true,
     },
   });
-  assignment = await db.employee_shifts.create({
-    data: {
-      employee_id: employeeA.id,
-      shift_id: foreignShift.id,
-      effective_from: new Date('2026-01-01T00:00:00.000Z'),
-    },
-  });
+  await assert.rejects(
+    () => db.employee_shifts.create({
+      data: {
+        company_id: companyA.id,
+        employee_id: employeeA.id,
+        shift_id: foreignShift.id,
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+      },
+    }),
+    (error) => error.code === 'P2003',
+  );
 
   await t.test('Leave working-day calculation does not consume Company B shift policy', async () => {
     const result = await leaveService.calculateDays(db, companyA.id, employeeA.id, {

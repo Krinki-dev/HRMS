@@ -63,3 +63,34 @@ test('operational orchestrator stops on a target failure and still closes its po
   }), /MIGRATION_FAILED/);
   assert.equal(closed, true);
 });
+
+
+test('shared and dedicated-schema targets use the separate Operational migration URL', () => {
+  const tenants = [{ id: 'shared-a' }, { id: 'schema-b' }, { id: 'enterprise-c' }];
+  const targets = resolveOperationalTargets(tenants, (tenant) => ({
+    databaseUrl: tenant.id === 'enterprise-c'
+      ? 'postgresql://runtime@enterprise-db.example/enterprise?schema=public'
+      : 'postgresql://runtime@pooler.example/hrms?schema=' + (tenant.id === 'shared-a' ? 'public' : 'tenant_b'),
+    schemaName: tenant.id === 'shared-a' ? 'public' : tenant.id === 'schema-b' ? 'tenant_b' : null,
+    storageTier: tenant.id === 'shared-a' ? 'shared' : tenant.id === 'schema-b' ? 'dedicated_schema' : 'dedicated_database',
+  }), { sharedDirectUrl: 'postgresql://migrator@direct.example/hrms' });
+  assert.equal(targets.find((target) => target.schema === 'public').connectionString, 'postgresql://migrator@direct.example/hrms');
+  assert.equal(targets.find((target) => target.schema === 'tenant_b').connectionString, 'postgresql://migrator@direct.example/hrms');
+  assert.equal(targets.find((target) => target.storageTier === 'dedicated_database').connectionString, 'postgresql://runtime@enterprise-db.example/enterprise');
+});
+
+test('shared migration URL must identify the same database as the resolved runtime target', () => {
+  assert.throws(() => resolveOperationalTargets([{ id: 'shared' }], () => ({
+    databaseUrl: 'postgresql://runtime@pooler.example/hrms?schema=public',
+    schemaName: 'public', storageTier: 'shared',
+  }), { sharedDirectUrl: 'postgresql://migrator@direct.example/another_db' }), /OPERATIONAL_DIRECT_URL_DATABASE_MISMATCH/);
+});
+
+
+test('production release refuses dedicated database migrations without a dedicated migration credential', () => {
+  assert.throws(() => resolveOperationalTargets([{ id: 'enterprise' }], () => ({
+    databaseUrl: 'postgresql://runtime@enterprise-db.example/enterprise',
+    schemaName: null,
+    storageTier: 'dedicated_database',
+  }), { requireDedicatedDatabaseDirectUrl: true }), /OPERATIONAL_DEDICATED_DATABASE_MIGRATION_CREDENTIAL_REQUIRED/);
+});

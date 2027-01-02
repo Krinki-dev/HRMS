@@ -151,9 +151,9 @@ test('regularization rejection filters foreign requests in the company-bound loo
     service.rejectRegularization(db, 'request-b', companyA, 'manager-a', 'Invalid'),
     /NOT_FOUND/
   );
-  assert.match(sql, /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(sql, /INNER JOIN employees AS e\s+ON e\.company_id = rr\.company_id AND e\.id = rr\.employee_id/);
   assert.match(sql, /e\.company_id =/);
-  assert.deepEqual(values, ['request-b', 'pending', companyA]);
+  assert.deepEqual(values, ['request-b', companyA, 'pending']);
   assert.equal(updateCalled, false);
 });
 
@@ -294,7 +294,7 @@ test('regularization rejection performs company-bound lookup and compare-and-set
       const sql = strings.join('');
       if (sql.includes('FROM employees')) return [{ id: params[0] }];
       calls.push(['lookup', sql, params]);
-      return [{ id: 'request-a', employee_id: 'employee-a' }];
+      return [{ id: 'request-a', company_id: companyA, employee_id: 'employee-a' }];
     },
     regularization_requests: {
       updateMany: async ({ where, data }) => {
@@ -314,10 +314,10 @@ test('regularization rejection performs company-bound lookup and compare-and-set
   const result = await service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry');
   assert.deepEqual(result, { rejected: true });
   assert.equal(transactionStarted, true);
-  assert.match(calls[0][1], /INNER JOIN employees AS e ON e\.id = rr\.employee_id/);
+  assert.match(calls[0][1], /INNER JOIN employees AS e\s+ON e\.company_id = rr\.company_id AND e\.id = rr\.employee_id/);
   assert.match(calls[0][1], /e\.company_id =/);
-  assert.deepEqual(calls[0][2], ['request-a', 'pending', companyA]);
-  assert.deepEqual(calls[1][1], { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
+  assert.deepEqual(calls[0][2], ['request-a', companyA, 'pending']);
+  assert.deepEqual(calls[1][1], { id: 'request-a', company_id: companyA, employee_id: 'employee-a', status: 'pending' });
   assert.deepEqual(calls[1][2], {
     status: 'rejected',
     approved_by: 'manager-a',
@@ -340,7 +340,7 @@ test('regularization rejection fails closed when another approver already decide
     service.rejectRegularization(db, 'request-a', companyA, 'manager-a', 'Duplicate entry'),
     { message: 'ALREADY_DECIDED' }
   );
-  assert.deepEqual(updateWhere, { id: 'request-a', employee_id: 'employee-a', status: 'pending' });
+  assert.deepEqual(updateWhere, { id: 'request-a', company_id: companyA, employee_id: 'employee-a', status: 'pending' });
 });
 
 test('regularization submission uses a Serializable transaction for duplicate protection', async () => {
@@ -352,6 +352,7 @@ test('regularization submission uses a Serializable transaction for duplicate pr
     regularization_requests: {
       findFirst: async ({ where }) => {
         assert.deepEqual(where, {
+          company_id: companyA,
           employee_id: 'employee-a',
           date: new Date('2026-11-28'),
           status: 'pending',

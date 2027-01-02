@@ -146,7 +146,7 @@ test('soft deleting an employee also disables their login in the same transactio
     },
     employee_shifts: {
       updateMany: async ({ where, data }) => {
-        assert.deepEqual(where, { employee_id: 'employee-a', effective_to: null, deleted_at: null });
+        assert.deepEqual(where, { company_id: 'company-a', employee_id: 'employee-a', effective_to: null, deleted_at: null });
         assert.ok(data.effective_to instanceof Date);
         return { count: 1 };
       },

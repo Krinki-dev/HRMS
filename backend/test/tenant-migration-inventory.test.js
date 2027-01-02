@@ -11,24 +11,26 @@ const { OPERATIONAL_PRISMA_RELATIONS, CENTRAL_PRISMA_RELATIONS, PRISMA_RELATION_
 
 test('classifies direct company tables and descendants through foreign keys', () => {
   const result = classifyTenantTables({
-    tables: ['companies', 'employees', 'attendance', 'leave_applications', 'lookup_values'],
+    tables: ['companies', 'employees', 'attendance', 'leave_types', 'leave_applications', 'lookup_values'],
     columns: [
       { table_name: 'companies', column_name: 'id' },
       { table_name: 'employees', column_name: 'company_id' },
       { table_name: 'attendance', column_name: 'employee_id' },
-      { table_name: 'leave_applications', column_name: 'employee_id' },
+      { table_name: 'leave_types', column_name: 'company_id' },
+      { table_name: 'leave_applications', column_name: 'company_id' },
       { table_name: 'lookup_values', column_name: 'id' },
     ],
     foreignKeys: [
       { table_name: 'attendance', foreign_table_name: 'employees', constraint_name: 'attendance_employee_fk', child_columns: ['employee_id'], parent_columns: ['id'] },
-      { table_name: 'leave_applications', foreign_table_name: 'employees', constraint_name: 'leave_employee_fk', child_columns: ['employee_id'], parent_columns: ['id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'employees', constraint_name: 'leave_employee_fk', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'leave_types', constraint_name: 'leave_type_fk', child_columns: ['company_id', 'leave_type_id'], parent_columns: ['company_id', 'id'] },
     ],
   });
   assert.equal(result.companies.scope, 'direct');
   assert.equal(result.employees.scope, 'direct');
   assert.equal(result.attendance.scope, 'dependent');
   assert.deepEqual(result.attendance.via, ['employees']);
-  assert.equal(result.leave_applications.scope, 'dependent');
+  assert.equal(result.leave_applications.scope, 'direct');
   assert.equal(result.lookup_values.scope, 'unclassified');
 });
 
@@ -237,43 +239,56 @@ test('builds a read-only inventory using the verified operational company UUID',
 test('uses explicit compound-manifest anchors for scalar child-table ownership', () => {
   const result = classifyTenantTables({
     tables: [
-      'employees', 'leave_types', 'users', 'payroll_runs',
-      'leave_applications', 'regularization_requests', 'compoff_records',
+      'employees', 'leave_types', 'users', 'payroll_runs', 'salary_structures', 'employee_salaries',
+      'leave_balances', 'leave_applications', 'regularization_requests', 'leave_encashments', 'compoff_records',
       'tds_declarations', 'temp_auth_tokens', 'payroll_bonuses',
     ],
     columns: [
       { table_name: 'employees', column_name: 'company_id' },
       { table_name: 'leave_types', column_name: 'company_id' },
+      { table_name: 'leave_balances', column_name: 'company_id' },
+      { table_name: 'leave_applications', column_name: 'company_id' },
       { table_name: 'users', column_name: 'company_id' },
       { table_name: 'payroll_runs', column_name: 'company_id' },
+      { table_name: 'salary_structures', column_name: 'company_id' },
+      { table_name: 'employee_salaries', column_name: 'company_id' },
+      { table_name: 'regularization_requests', column_name: 'company_id' },
+      { table_name: 'leave_encashments', column_name: 'company_id' },
+      { table_name: 'payroll_bonuses', column_name: 'company_id' },
+      { table_name: 'tds_declarations', column_name: 'company_id' },
     ],
     foreignKeys: [
-      { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
-      { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['leave_type_id'], parent_columns: ['id'] },
-      { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['employee_id'], parent_columns: ['id'] },
-      { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['payroll_run_id'], parent_columns: ['id'] },
+      { table_name: 'leave_balances', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_balances', foreign_table_name: 'leave_types', child_columns: ['company_id', 'leave_type_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'leave_applications', foreign_table_name: 'leave_types', child_columns: ['company_id', 'leave_type_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'payroll_bonuses', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'payroll_bonuses', foreign_table_name: 'payroll_runs', child_columns: ['company_id', 'payroll_run_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'tds_declarations', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'employee_salaries', foreign_table_name: 'employees', child_columns: ['company_id', 'employee_id'], parent_columns: ['company_id', 'id'] },
+      { table_name: 'employee_salaries', foreign_table_name: 'salary_structures', child_columns: ['company_id', 'salary_structure_id'], parent_columns: ['company_id', 'id'] },
     ],
   });
 
-  assert.equal(result.leave_applications.scope, 'dependent');
-  assert.deepEqual(result.leave_applications.via, ['employees']);
-  assert.equal(result.regularization_requests.scope, 'dependent');
-  assert.deepEqual(result.regularization_requests.via, ['employees']);
+  assert.equal(result.leave_balances.scope, 'direct');
+  assert.equal(result.leave_applications.scope, 'direct');
+  assert.equal(result.regularization_requests.scope, 'direct');
+  assert.equal(result.leave_encashments.scope, 'direct');
   assert.equal(result.compoff_records.scope, 'dependent');
   assert.deepEqual(result.compoff_records.via, ['employees']);
-  assert.equal(result.tds_declarations.scope, 'dependent');
-  assert.deepEqual(result.tds_declarations.via, ['employees']);
+  assert.equal(result.tds_declarations.scope, 'direct');
+  assert.equal(result.employee_salaries.scope, 'direct');
   assert.equal(result.temp_auth_tokens.scope, 'dependent');
   assert.deepEqual(result.temp_auth_tokens.via, ['users']);
-  assert.equal(result.payroll_bonuses.scope, 'dependent');
-  assert.deepEqual(result.payroll_bonuses.via, ['payroll_runs']);
+  assert.equal(result.payroll_bonuses.scope, 'direct');
 });
 
-test('classifies keyed OTP, global reference and retained shared tables explicitly', () => {
+test('classifies explicit OTP company ownership, global reference and retained shared tables', () => {
   const result = classifyTenantTables({
     tables: ['otp_store', 'pt_slabs', 'lwf_rules', 'portal_urls', 'system_logs', 'sync_conflict_logs'],
     columns: [
       { table_name: 'otp_store', column_name: 'identifier' },
+      { table_name: 'otp_store', column_name: 'company_id' },
       { table_name: 'pt_slabs', column_name: 'state' },
       { table_name: 'lwf_rules', column_name: 'state' },
       { table_name: 'portal_urls', column_name: 'portal' },
@@ -282,8 +297,7 @@ test('classifies keyed OTP, global reference and retained shared tables explicit
     ],
     foreignKeys: [],
   });
-  assert.equal(result.otp_store.scope, 'keyed');
-  assert.equal(result.otp_store.disposition.key, 'tenant_company_otp_identifier');
+  assert.equal(result.otp_store.scope, 'direct');
   assert.equal(result.pt_slabs.scope, 'global_reference');
   assert.equal(result.pt_slabs.disposition.copyMode, 'seed_all_rows');
   assert.equal(result.lwf_rules.scope, 'global_reference');
@@ -308,6 +322,30 @@ test('Operational and Central inventory manifests include current schema models 
   assert.equal(MODEL_MANIFEST_SNAPSHOT.centralModelCount, CENTRAL_MODEL_MANIFEST.length);
   assert.equal(OPERATIONAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.operationalRelationCount);
   assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === 'shift_swap_requests' && relation.field === 'company'), 'shift swap company_id must have an explicit Prisma relation');
+  for (const expected of [
+    ['regularization_requests', 'employee'],
+    ['leave_encashments', 'employee'],
+    ['leave_encashments', 'leave_type'],
+    ['leave_encashments', 'payslip'],
+    ['payslips', 'payroll_run'],
+    ['payslips', 'employee'],
+    ['payroll_bonuses', 'payroll_run'],
+    ['payroll_bonuses', 'employee'],
+    ['tds_declarations', 'employee'],
+    ['fnf_settlements', 'employee'],
+    ['fnf_settlements', 'exit'],
+    ['fnf_settlements', 'payslip'],
+    ['expense_claims', 'employee'],
+    ['expense_claims', 'payslip'],
+    ['employee_salaries', 'employee'],
+    ['employee_salaries', 'salary_structure'],
+    ['leave_balances', 'employee'],
+    ['leave_balances', 'leave_type'],
+    ['leave_applications', 'employee'],
+    ['leave_applications', 'leave_type'],
+    ['leave_applications', 'policy_version'],
+    ['otp_store', 'company'],
+  ]) assert.ok(OPERATIONAL_PRISMA_RELATIONS.some((relation) => relation.table === expected[0] && relation.field === expected[1]), expected.join('.') + ' must have an explicit Prisma relation');
   assert.equal(CENTRAL_PRISMA_RELATIONS.length, PRISMA_RELATION_SNAPSHOT.centralRelationCount);
   for (const name of ['backup_retention_holds', 'backup_retention_archive_evidence']) {
     assert.ok(CENTRAL_PRISMA_RELATIONS.some((relation) => relation.table === name && relation.field === 'tenant'), name + ' must bind to Central tenant identity');

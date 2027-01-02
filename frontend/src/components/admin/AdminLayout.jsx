@@ -66,7 +66,7 @@ export default function AdminLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/admin/login');
+    navigate('/login');
   };
 
   const displayName   = user?.name   ?? user?.email ?? 'Super Admin';
