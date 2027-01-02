@@ -147,7 +147,8 @@
     "Batch 252 specifies the users.role database-enforcement contract. Existing application role writers are guarded, but a cross-table database trigger must account for concurrent role-scope changes and FORCE RLS visibility. No trigger migration is authored until the privileged function owner and catalog state are verified; no production or database action is authorized.",
     "Batch 253 hardens the existing dedicated-schema runtime-role provisioner: role preflight and post-provision checks now reject public-schema CREATE and database CREATE privileges and verify NOINHERIT/LOGIN. This closes a concrete least-privilege gap in the application provisioner but does not activate shared-schema access, generate RLS policies or resolve the privileged users.role trigger owner. Static regression coverage was authored, not run; no database or production role was accessed.",
     "Batch 254 centralizes the dedicated-schema runtime-role least-privilege predicate in hasUnsafeRuntimeRolePrivileges and applies it to both existing-role preflight and post-provision verification. Added unit coverage for the safe role shape, every prohibited privilege/ownership/membership condition and missing role state; updated the source contract to protect both call sites. Tests were authored only and not run. Shared-schema RLS and the users.role database guard remain blocked; no database or production action occurred.",
-    "Batch 255 enforces the deterministic tenant-to-runtime-role binding in the managed-cloud routing resolver. The expected PostgreSQL role is derived from the immutable Central tenant UUID, so a mismatched Central role-name/credential pair fails closed even when the URL username matches the recorded role field. Regression tests are authored only and were not run."
+    "Batch 255 enforces the deterministic tenant-to-runtime-role binding in the managed-cloud routing resolver. The expected PostgreSQL role is derived from the immutable Central tenant UUID, so a mismatched Central role-name/credential pair fails closed even when the URL username matches the recorded role field. Regression tests are authored only and were not run.",
+    "Batch 255 also corrects production tenant middleware to pass req/res into the tenant DB resolver. This activates the existing per-request pool lease accounting in production, preventing active Prisma clients from being selected as idle eviction candidates when the bounded pool reaches capacity. Source contract authored only, not executed."
   ],
   "unlinked_review_evidence": {
     "pt_slabs": {
@@ -5781,9 +5782,16 @@
     "error_code": "TENANT_RUNTIME_ROLE_TENANT_MISMATCH",
     "tests": {
       "unit": "backend/test/tenant-storage-resolver.test.js: reject a runtime role and URL username that consistently identify a different tenant",
-      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: assert deterministic tenant UUID role derivation and fail-closed mismatch code",
+      "source_contract": "backend/test/tenant-ownership-path-contract.test.js: assert deterministic tenant UUID role derivation and fail-closed mismatch code; production tenant DB pool lease lifecycle is covered by backend/test/tenant-ownership-path-contract.test.js",
       "execution": "NOT_RUN_BY_USER_INSTRUCTION"
     },
-    "scope_note": "Application-side identity binding only. Does not create shared-schema roles, enable Operational RLS, prove deployed PostgreSQL catalog state, or authorize database/production operations."
+    "scope_note": "Application-side deterministic runtime-role binding plus production request lease tracking. No shared-schema role lifecycle or RLS activation; no deployed PostgreSQL catalog proof; no database/production operations.",
+    "production_pool_lease_correction": {
+      "source": "backend/shared/middleware/tenant.js",
+      "correction": "Production tenant middleware now passes req and res to resolveTenantDB. The existing leaseTenantClient lifecycle increments activeRequests and decrements it on response finish/close.",
+      "rationale": "Production previously called resolveTenantDB(tenant) without request/response objects, so active requests were not counted by the bounded pool and a client serving an in-flight request could be considered idle for eviction.",
+      "tests": "backend/test/tenant-ownership-path-contract.test.js asserts the production call passes req/res and both finish/close release listeners exist.",
+      "execution": "NOT_RUN_BY_USER_INSTRUCTION"
+    }
   }
 }
