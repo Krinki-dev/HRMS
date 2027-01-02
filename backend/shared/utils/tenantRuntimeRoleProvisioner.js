@@ -242,7 +242,7 @@ async function provisionDedicatedSchemaRuntimeRole(tenantId) {
       AND operational_company_id IS NOT NULL
       AND runtime_role_attempts < ${MAX_ATTEMPTS}
       AND (
-        runtime_role_status IN ('pending', 'failed')
+        runtime_role_status IN ('not_configured', 'pending', 'failed')
         OR (runtime_role_status = 'provisioning' AND runtime_role_lease_expires_at < NOW())
       )
     RETURNING id, operational_company_id, schema_name, storage_tier, runtime_role_generation, runtime_role_attempts
