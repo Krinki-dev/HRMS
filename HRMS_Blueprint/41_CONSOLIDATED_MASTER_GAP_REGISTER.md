@@ -3626,3 +3626,13 @@ No tests, builds, CI workflows, Prisma commands, runtime/browser operations or d
 - This is a completed code correction for the existing dedicated-schema role lifecycle. It does **not** provision shared-schema roles, enable Operational RLS or resolve the privileged `users.role` database trigger owner. Those remain genuine security blockers; no speculative trigger or public-schema grant was added.
 - No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, production/customer DB access or infrastructure changes occurred. GAP-0002 remains **OPEN / P0** until shared-schema RLS and the remaining database-enforced isolation evidence are completed.
 
+
+### Batch 254 — GAP-0002 centralized runtime-role privilege contract (2027-01-02)
+
+- Refactored the dedicated-schema runtime-role provisioner to use one fail-closed `hasUnsafeRuntimeRolePrivileges(role)` predicate for both existing-role preflight and post-provision verification. This prevents the two security gates from drifting as privilege checks evolve.
+- The shared predicate rejects absent role state, SUPERUSER, CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS, INHERIT, NOLOGIN, any role membership, owned objects, CREATE on the target tenant schema, CREATE on `public`, CREATE on the database, and any detected table/sequence access outside the tenant schema. Post-provision verification separately requires target-schema USAGE.
+- Added unit coverage in `backend/test/tenant-runtime-role-provisioner.test.js` for the safe least-privilege login shape, every prohibited flag/privilege class and missing role state. Updated `backend/test/tenant-ownership-path-contract.test.js` to assert the same predicate is used at both gates. Tests were authored but not run.
+- Updated the ownership inventory with Batch 254 implementation and test status. No migration is needed for this application-side predicate refactor.
+- This closes a concrete maintainability/security-contract gap in the existing dedicated-schema provisioner. It does not implement shared-schema provisioning or RLS, and it does not claim to resolve the privileged `users.role` trigger-owner issue. Those remain explicit blockers rather than reasons to grant unsafe privileges.
+- No tests/builds/Prisma/CI, database connection/catalog inspection, migration execution, role/grant change, production/customer DB access or infrastructure changes occurred. GAP-0002 remains **OPEN / P0**.
+
